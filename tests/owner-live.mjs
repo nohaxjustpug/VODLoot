@@ -169,6 +169,14 @@ try {
 	const rows = granted.body.report.sections.flatMap((section) => section.rows);
 	assert.equal(rows.find((row) => row.label === "Current accounts").value, "2");
 	assert.equal(rows.find((row) => row.label === "Current projects").value, "1");
+	assert.equal(
+		rows.find((row) => row.label === "Background workers").value,
+		"0 of 2 active",
+	);
+	assert.equal(
+		rows.find((row) => row.label === "Processing speed").value,
+		"Awaiting measurements",
+	);
 	const serialized = JSON.stringify(granted.body);
 	for (const sensitive of [
 		ownerEmail,

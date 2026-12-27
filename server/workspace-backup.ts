@@ -7,21 +7,20 @@ import {
 	mkdtempSync,
 	openSync,
 	realpathSync,
-	rmSync,
 	rmdirSync,
+	rmSync,
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { accountDirectory, createAccounts } from "./accounts.ts";
-import { interruptRestoredTranscriptions } from "./transcription-jobs.ts";
-
 import {
 	openSnapshot,
 	readBackupKey,
 	sealSnapshot,
 } from "./backup-envelope.ts";
-import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { readBackupMark, recordBackupMark } from "./backup-evidence.ts";
+import { assertEncryptedVolume } from "./encrypted-volume.ts";
+import { interruptRestoredTranscriptions } from "./transcription-jobs.ts";
 
 const databaseName = "accounts.sqlite";
 
@@ -80,6 +79,7 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 		throw new Error("Unsupported FIRSTCUT database version.");
 	const expected = schema(reference).filter((row) => {
 		if (row.tbl_name === "access_codes") return sourceVersion >= 2;
+		if (row.tbl_name === "recording_queue") return sourceVersion >= 4;
 		if (row.tbl_name === "transcription_jobs") return sourceVersion >= 3;
 		return true;
 	});
@@ -123,6 +123,7 @@ async function prepareCopy(source: string, stage: string) {
 		);
 		copy.exec("DELETE FROM sessions");
 		if (current >= 2) copy.exec("DELETE FROM access_codes");
+		if (current >= 4) copy.exec("DELETE FROM recording_queue");
 		if (current >= 3) interruptRestoredTranscriptions(copy);
 		copy.exec("COMMIT");
 		// Rebuild the detached file without free pages or stale credentials.

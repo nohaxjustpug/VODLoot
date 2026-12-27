@@ -8,9 +8,10 @@ import {
 } from "node:fs";
 import { join, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { studyCounts } from "../scripts/cohort-report.mjs";
 import { backupEvidence } from "./backup-evidence.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
-import { studyCounts } from "../scripts/cohort-report.mjs";
+import { queueMetrics, workerCount } from "./queue-store.ts";
 
 type Row = { label: string; value: string };
 type Section = { title: string; rows: Row[] };
@@ -88,6 +89,7 @@ export function buildOwnerReport(
 			ready = false;
 		}
 		const history = backupEvidence(directory);
+		const capacity = queueMetrics(db);
 		const job = (state: string) =>
 			Number(
 				db
@@ -103,8 +105,29 @@ export function buildOwnerReport(
 					"Speech tools",
 					ready ? "Installed on this Mac" : "Setup incomplete",
 				),
-				row("Processing now", job("running")),
-				row("Waiting", "No queue · busy submissions can retry"),
+				row(
+					"Background workers",
+					`${capacity.processing} of ${workerCount} active`,
+				),
+				row("Waiting", capacity.waiting),
+				row(
+					"Oldest pending upload",
+					capacity.oldest
+						? `${Math.max(0, Math.round((generatedAt - capacity.oldest) / 1000))} s`
+						: "Queue empty",
+				),
+				row(
+					"Average wait and processing time · 30 days",
+					capacity.samples
+						? `${(capacity.waitMs / 1000).toFixed(1)} s waiting · ${(capacity.timeMs / 1000).toFixed(1)} s processing · ${capacity.samples} completed without restart`
+						: "No completed background imports yet",
+				),
+				row(
+					"Processing speed",
+					capacity.msPerSecond
+						? `${(1000 / capacity.msPerSecond).toFixed(1)}× playback speed`
+						: "Awaiting measurements",
+				),
 				row(
 					"Recording outcomes in the past 30 days (latest per job)",
 					`${job("succeeded")} completed · ${job("failed")} failed · ${job("interrupted")} interrupted · ${job("canceled")} canceled`,

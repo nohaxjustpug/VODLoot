@@ -27,7 +27,8 @@
     "workspace": "node scripts/workspace-backup.ts",
     "study:report": "node scripts/cohort-report.mjs",
     "test:restore": "node tests/restore-browser.mjs",
-    "test:restart": "node tests/recording-restart.mjs"
+    "test:restart": "node tests/recording-restart.mjs",
+    "test:queue": "node tests/queue-live.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
@@ -36,5 +37,8 @@
     "playwright-core": "1.56.1",
     "typescript": "5.9.3",
     "vite": "7.3.8"
+  },
+  "dependencies": {
+    "mediabunny": "1.66.8"
   }
 }

@@ -1,12 +1,3 @@
-import { ownerAuth } from "./owner-auth.ts";
-import { assertEncryptedVolume } from "./encrypted-volume.ts";
-import { buildOwnerReport } from "./owner-report.ts";
-import {
-	isDeadWorker,
-	workerStarted,
-	transcriptionJobsSchema,
-} from "./transcription-jobs.ts";
-import { validateCutDraft } from "../src/cut-draft.ts";
 import {
 	createHash,
 	randomBytes,
@@ -17,8 +8,18 @@ import {
 import { chmodSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve, sep } from "node:path";
-import { localOrigin, isTls } from "./local-origin.ts";
 import { DatabaseSync } from "node:sqlite";
+import { validateCutDraft } from "../src/cut-draft.ts";
+import { assertEncryptedVolume } from "./encrypted-volume.ts";
+import { isTls, localOrigin } from "./local-origin.ts";
+import { ownerAuth } from "./owner-auth.ts";
+import { buildOwnerReport } from "./owner-report.ts";
+import { queueSchema, queueStore } from "./queue-store.ts";
+import {
+	isDeadWorker,
+	transcriptionJobsSchema,
+	workerStarted,
+} from "./transcription-jobs.ts";
 
 const limits = {
 	maxProjects: 20,
@@ -229,7 +230,12 @@ export function createAccounts(
 	}
 	transaction(() => {
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version === 3) return;
+		if (version === 4) return;
+		if (version === 3) {
+			db.exec(queueSchema);
+			db.exec("PRAGMA user_version=4");
+			return;
+		}
 		if (version !== 0 && version !== 1 && version !== 2)
 			throw Error("Unsupported private workspace database version.");
 		if (version === 0)
@@ -246,9 +252,11 @@ export function createAccounts(
 			CREATE TABLE access_codes(kind TEXT NOT NULL CHECK(kind IN ('invite','recover')), email TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(kind,email));
 		`);
 		db.exec(transcriptionJobsSchema);
-		db.exec("PRAGMA user_version=3");
+		db.exec(queueSchema);
+		db.exec("PRAGMA user_version=4");
 	});
 	const owner = ownerAuth(db, directory, now);
+	const queue = queueStore(db, transaction, now);
 	let protectedStorage = false;
 	function requireProtectedStorage() {
 		if (!protectedStorage) {
@@ -345,7 +353,12 @@ export function createAccounts(
 			);
 		checkProjectCapacity(owner, bytes);
 	}
-	function beginTranscription(owner: string, id: string, storeProject = false) {
+	function beginTranscription(
+		owner: string,
+		id: string,
+		storeProject = false,
+		background = false,
+	) {
 		if (!uuid.test(id)) throw new AccountError(400, "Invalid recording job.");
 		const attempt = randomUUID();
 		const started = workerStarted();
@@ -353,6 +366,20 @@ export function createAccounts(
 			// The final JSON size becomes known only after recognition.
 			if (storeProject) checkNewRecordingProject(owner, id, 1);
 			pruneJobHistory(owner);
+			const active = db
+				.prepare(
+					"SELECT COUNT(*) AS total,COUNT(CASE WHEN user_id=? THEN 1 END) AS mine FROM transcription_jobs WHERE status='running'",
+				)
+				.get(owner);
+			if (
+				Number(active?.total) >= 16 ||
+				Number(active?.mine) >= 4 ||
+				(!background && queue.full())
+			)
+				throw new AccountError(
+					429,
+					"Recording capacity reached. Wait for a job to finish or cancel an import.",
+				);
 			const inserted = db
 				.prepare(`
 				INSERT INTO transcription_jobs(user_id,id,status,worker_pid,worker_started,attempt,month,seconds,updated_at)
@@ -367,7 +394,19 @@ export function createAccounts(
 					409,
 					"This recording job is already running or has completed.",
 				);
+			db.prepare("DELETE FROM recording_queue WHERE user_id=? AND id=?").run(
+				owner,
+				id,
+			);
 		});
+		return tracking(owner, id, attempt, storeProject);
+	}
+	function tracking(
+		owner: string,
+		id: string,
+		attempt: string,
+		storeProject: boolean,
+	) {
 		activeAttempts.add(attempt);
 		function activeRow() {
 			return db
@@ -390,6 +429,11 @@ export function createAccounts(
 						409,
 						"This recording job already has a duration.",
 					);
+				if (!queue.active(attempt) && queue.full())
+					throw new AccountError(
+						429,
+						"Speech workers are busy. Reload the workspace to queue this import.",
+					);
 				const period = month();
 				if (monthSeconds(owner, period) + charge > limits.maxSeconds)
 					throw new AccountError(
@@ -401,7 +445,11 @@ export function createAccounts(
 				).run(charge, period, now(), owner, id);
 			});
 		}
-		function finish(state: TranscriptionEnd, record?: unknown) {
+		function finish(
+			state: TranscriptionEnd,
+			record?: unknown,
+			error: string | null = null,
+		) {
 			if (!activeAttempts.has(attempt)) return;
 			transaction(() => {
 				const row = activeRow();
@@ -427,10 +475,35 @@ export function createAccounts(
 				db.prepare(
 					"UPDATE transcription_jobs SET status=?,updated_at=? WHERE user_id=? AND id=?",
 				).run(state, now(), owner, id);
+				db.prepare(
+					"UPDATE recording_queue SET stage='done',percent=NULL,error=? WHERE token=?",
+				).run(error, attempt);
 			});
 			activeAttempts.delete(attempt);
 		}
-		return { reserve, finish };
+		function enqueue(
+			title: string,
+			format: string,
+			duration: number,
+			publish: () => void,
+		) {
+			transaction(() => {
+				if (!activeRow())
+					throw new AccountError(409, "This upload is no longer active.");
+				db.prepare(
+					"INSERT INTO recording_queue(user_id,id,token,title,format,duration,submitted) VALUES(?,?,?,?,?,?,?)",
+				).run(owner, id, attempt, title, format, duration, now());
+				publish();
+			});
+			activeAttempts.delete(attempt);
+		}
+		return {
+			reserve,
+			finish,
+			enqueue,
+			attempt,
+			detach: () => activeAttempts.delete(attempt),
+		};
 	}
 	function transcriptionStatus(
 		owner: string,
@@ -447,7 +520,7 @@ export function createAccounts(
 		pruneJobHistory(owner);
 		// Update only attempts observed in this scan. A concurrent retry can reuse a job ID.
 		const query =
-			"SELECT user_id,id,attempt,worker_pid,worker_started FROM transcription_jobs WHERE status='running'";
+			"SELECT user_id,id,attempt,worker_pid,worker_started FROM transcription_jobs WHERE status='running' AND NOT EXISTS (SELECT 1 FROM recording_queue q WHERE q.token=transcription_jobs.attempt)";
 		const rows = owner
 			? db.prepare(`${query} AND user_id=?`).all(owner)
 			: db.prepare(query).all();
@@ -471,7 +544,7 @@ export function createAccounts(
 			if (activeAttempts.size)
 				transaction(() => {
 					const interrupt = db.prepare(
-						"UPDATE transcription_jobs SET status='interrupted',updated_at=? WHERE status='running' AND attempt=?",
+						"UPDATE transcription_jobs SET status='interrupted',updated_at=? WHERE status='running' AND attempt=? AND NOT EXISTS(SELECT 1 FROM recording_queue q WHERE q.token=transcription_jobs.attempt)",
 					);
 					for (const attempt of activeAttempts) interrupt.run(now(), attempt);
 				});
@@ -690,7 +763,7 @@ export function createAccounts(
 		pruneJobHistory(owner);
 		return db
 			.prepare(
-				"SELECT id,status AS state,updated_at AS updated,seconds FROM transcription_jobs WHERE user_id=? ORDER BY updated_at DESC,rowid DESC LIMIT ?",
+				"SELECT id,CASE WHEN status='running' AND EXISTS(SELECT 1 FROM recording_queue q WHERE q.token=transcription_jobs.attempt AND q.started IS NULL) THEN 'queued' ELSE status END AS state,updated_at AS updated,seconds FROM transcription_jobs WHERE user_id=? ORDER BY updated_at DESC,rowid DESC LIMIT ?",
 			)
 			.all(owner, limit);
 	}
@@ -890,6 +963,18 @@ export function createAccounts(
 		if (route === "/api/account/projects" && req.method === "GET")
 			return { projects: projectRecords(account) };
 		const id = route?.match(/^\/api\/account\/projects\/([^/]+)$/)?.[1];
+		if (id && uuid.test(id) && req.method === "GET") {
+			const entry = db
+				.prepare(
+					"SELECT payload,revision FROM projects WHERE user_id=? AND id=?",
+				)
+				.get(account, id);
+			if (!entry) throw new AccountError(404, "Project unavailable.");
+			return {
+				record: JSON.parse(String(entry.payload)),
+				revision: entry.revision,
+			};
+		}
 		if (!id || !uuid.test(id) || !["PUT", "DELETE"].includes(req.method ?? ""))
 			throw new AccountError(404, "Unknown workspace operation.");
 		const data = await body(
@@ -920,6 +1005,9 @@ export function createAccounts(
 					account,
 					id,
 				);
+				db.prepare(
+					"DELETE FROM recording_queue WHERE user_id=? AND id=? AND stage='done'",
+				).run(account, id);
 				return { ok: true };
 			}
 			const bytes = Buffer.byteLength(payload);
@@ -988,6 +1076,12 @@ export function createAccounts(
 		handle,
 		userId,
 		beginTranscription,
+		queue,
+		claimRecording: () => {
+			const job = queue.claim();
+			if (job)
+				return { job, handle: tracking(job.user_id, job.id, job.token, true) };
+		},
 		transcriptionStatus,
 		recoverTranscriptions,
 		issueCode,

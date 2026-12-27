@@ -1,15 +1,16 @@
-import { localCertificate } from "./server/local-certificate.ts";
-import { assertEncryptedVolume } from "./server/encrypted-volume.ts";
-import { isTls } from "./server/local-origin.ts";
-import { openOperations } from "./server/owner-metrics.ts";
-import { auditOperation } from "./server/operations.ts";
-import { recordingWorkPrefix } from "./server/recording-work.ts";
-import { realpathSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
 import { accountDirectory, createAccounts } from "./server/accounts.ts";
-import { handleRecording, handleProgress } from "./server/transcribe.ts";
+import { assertEncryptedVolume } from "./server/encrypted-volume.ts";
+import { localCertificate } from "./server/local-certificate.ts";
+import { isTls } from "./server/local-origin.ts";
+import { auditOperation } from "./server/operations.ts";
+import { openOperations } from "./server/owner-metrics.ts";
+import { recordingQueue } from "./server/recording-queue.ts";
+import { recordingWorkPrefix } from "./server/recording-work.ts";
+import { handleProgress, handleRecording } from "./server/transcribe.ts";
 
 function json(res: ServerResponse, status: number, body: object) {
 	res.writeHead(status, {
@@ -24,6 +25,7 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
 	let tempPrefix: string | undefined;
+	let queue: ReturnType<typeof recordingQueue> | undefined;
 	let operations: ReturnType<typeof openOperations> | undefined;
 	if (privateMode) {
 		const directory = accountDirectory(root);
@@ -32,6 +34,8 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 		accounts = createAccounts(directory);
 		accounts.recoverTranscriptions();
 		operations = openOperations(directory);
+		queue = recordingQueue(root, tempPrefix, accounts, operations.observe);
+		server.httpServer?.once("close", () => queue?.close());
 		server.httpServer?.once("close", () => operations?.close());
 		server.httpServer?.once("close", () => accounts?.close());
 	}
@@ -65,7 +69,11 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 			void accounts.handle(req, res);
 			return;
 		}
-		if (path !== "/api/transcribe" && path !== "/api/transcribe/progress")
+		if (
+			path !== "/api/transcribe" &&
+			path !== "/api/transcribe/progress" &&
+			path !== "/api/transcribe/queue"
+		)
 			return next();
 		const ownerId = accounts?.userId(req) ?? undefined;
 		if (accounts && !ownerId)
@@ -76,6 +84,17 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 			return json(res, 412, {
 				error: "Your signed-in account changed. Reload this workspace.",
 			});
+		if (
+			path === "/api/transcribe/queue" ||
+			(path === "/api/transcribe" && req.headers["x-firstcut-queue"] === "1")
+		) {
+			if (!ownerId || !queue)
+				return json(res, 404, {
+					error: "Background imports require a private workspace.",
+				});
+			void queue.route(req, res, ownerId);
+			return;
+		}
 		const api = accounts;
 		if (path === "/api/transcribe/progress")
 			return handleProgress(

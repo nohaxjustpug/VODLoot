@@ -19,9 +19,18 @@ Select **Create account**, paste the printed code and choose a password of 12–
 
 In **Settings**, each account can see its usage and delete projects. The local trial allows 20 projects, 32 MiB of project data across the account, 8 MiB per saved project and 120 transcription minutes per UTC calendar month. The 32 GiB recording limit applies to temporary video input. Media files are separate from saved project data. The account database lives in `.firstcut-private/accounts.sqlite` beside the checkout, outside the web root. Set `FIRSTCUT_ACCOUNT_DIR` in the launching shell to choose a dedicated private directory. Use this service on loopback for local evaluation.
 
+### Process a recording in the background
+
+After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 4 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
+
+1. In **Radar → Import recording**, select your authorized video, confirm permission and choose **Transcribe and analyze**. For supported MP4 and MOV recordings the browser copies the AAC track locally. If extraction fails or the compressed track exceeds 128 MiB, you can explicitly allow the full video transfer to this Mac or cancel and supply an audio export instead.
+2. **Wait for the import to appear in Radar’s recording queue before closing the tab.** Keep the Mac awake and FIRSTCUT running. You can switch projects, use Vault or close the browser. Radar shows your place and an approximate time to start once progress or past completions give enough evidence. You can cancel a waiting or running import. Optional **Notify me** alerts require browser permission and an open background tab.
+3. Return to Radar for the analyzed project. To edit after a reload, reattach the original video. Video exports still run in the foreground.
+4. Two speech workers share the private workspace. Up to four uploads, waiting jobs or running jobs per account and 16 overall can be outstanding. Wait for a slot or cancel an import if you reach that limit. The separate browser-storage demo handles one recording at a time and needs the tab to stay open.
+
 ### Recover a recording or export your workspace
 
-Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. If a private import stops while transcribing, the next server start releases its reserved minutes and removes its abandoned working files. Select the original recording again to retry. If transcription finished before the browser lost its connection, reopen Radar and select the saved project to resume analysis. Saving that transcript and counting the audio seconds happen together.
+Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. On restart, FIRSTCUT requeues accepted work from the same private directory and retries an interrupted worker up to twice. A partial upload needs to be selected again. Check Radar before retrying if the connection broke. Saving the analyzed project and counting its seconds happen in one transaction. Failed and canceled jobs release reservations. Restoring a separate backup requires resubmitting any unfinished imports.
 
 **Settings → Export workspace** downloads a JSON file with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
 
@@ -31,7 +40,7 @@ Start the private preview first. In Finder open **setup-owner.command** on the M
 
 Sign in again and open **Settings → Owner dashboard**. Run the displayed authorization command in the FIRSTCUT project folder and approve it on this Mac. Paste the one-time code into that same browser session within two minutes of the challenge. A successful check grants five minutes of read-only access. The server enforces the owner check on every report request. The page clears data when hidden and checks for revoked access every 15 seconds while visible. Approval is also required for the owner's workspace export. Keep credentials and codes out of chat.
 
-The dashboard shows recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
+The dashboard shows active workers, waiting jobs, oldest wait, average wait and processing times, speed relative to playback, recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
 
 For recovery, run `npm run owner -- recover EMAIL` on this Mac, approve the native prompt and use the issued code in **Reset password**. To end ownership run `npm run owner -- revoke` and approve. This revokes active sessions and verification grants. A replacement owner requires a new designation. Owner security history includes up to 200 events from the past 30 days, and the dashboard displays the latest 40. It contains fixed action names and times. Privileged OS users with control of the unlocked Mac are trusted operators.
 
@@ -71,7 +80,7 @@ The prepared workspace already has the speech model. On a clean Mac checkout, in
 npm run setup:transcription
 ```
 
-The setup script downloads checksummed whisper.cpp 1.8.3 source and the English base model (about 141 MiB), then builds a CPU executable in `.tools/speech/`. After setup, recognition works offline. Start with the local launcher or the documented Vite commands. The service uses a temporary working directory for one job at a time. It removes the source copy, normalized audio and intermediate cues when the request completes, fails or is canceled. The demo saves project data in your browser. The account workspace saves it in the local account database. A static file host by itself cannot run the recognition endpoint. [Upstream speech recognizer](https://github.com/ggml-org/whisper.cpp)
+The setup script downloads checksummed whisper.cpp 1.8.3 source and the English base model (about 141 MiB), then builds a CPU executable in `.tools/speech/`. After setup, recognition works offline. Start with the local launcher or the documented Vite commands. Each job uses a separate working directory. The private queue retains the submitted media on the verified encrypted volume until the job completes, fails or is canceled. The worker removes the temporary input, normalized audio and intermediate cues. Startup checks for abandoned work. The demo saves project data in your browser. The account workspace saves it in the local account database. A static file host by itself cannot run the recognition endpoint. [Upstream speech recognizer](https://github.com/ggml-org/whisper.cpp)
 
 ## First run
 
@@ -120,6 +129,9 @@ npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
 npm run test:restart
+npm run test:queue
+# Optional 30-minute recording made from repeated original workshop speech
+FIRSTCUT_TEST_LONG=1 npm run test:queue
 FIRSTCUT_TEST_SPEECH=1 npm run test:restore
 FIRSTCUT_TEST_SPEECH=1 npm run test:accounts
 npm run preview -- --port 44173 --strictPort
@@ -129,10 +141,13 @@ Open [the production preview](http://127.0.0.1:44173). Development and preview u
 
 ## Implementation
 
+- `src/extract-audio.ts` loads [Mediabunny 1.66.8](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) on demand for MP4 and MOV imports. [License and source](public/third-party.txt).
+- `server/recording-queue.ts` and `server/queue-store.ts` coordinate the SQLite queue, account-scoped reads, recovery, cancellation and worker processes. `src/recording-queue.ts` refreshes status and loads completed projects without replacing edits.
+
 - `server/transcribe.ts` handles rights-confirmed, same-origin loopback recording requests, uses macOS to decode audio and runs the local model. Exports include `transcript_origin` to distinguish supplied text from recognized speech.
 - `src/engine.ts` owns parsing, the original fixture, the provider interface and source-grounded candidate scoring. Providers nominate cue IDs. The engine validates contiguous evidence and constructs quotes, bounds and context from the normalized source. English lexical heuristics rank candidates on five ordinal dimensions. The score measures the rubric only. Review delivery and visual context in your authorized source.
 - `src/store.ts` persists versioned project records in browser storage or the signed-in account database. One transcript belongs to one project. It records authorization, processing status, provider version, saved annotations and feedback. A repeat run of a successful job reuses its result. JSON preserves original strings. CSV prefixes formula-like cells with an apostrophe for spreadsheet safety.
 - `src/ui.ts` renders the local workspace and its import, context, review and export controls. Sample and imported projects both use simulated editorial analysis. Imported transcript evidence, saved edits and downloaded files are real.
 - `RESEARCH.md`, `PLAN.md`, `DECISIONS.md` and `STATUS.md` cover the evidence, acceptance criteria, architecture and readiness gate.
 
-Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, payments, Intel and alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.
+Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.

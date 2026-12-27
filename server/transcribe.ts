@@ -1,9 +1,5 @@
-import { buildProject } from "../src/project.ts";
-import type { RecordV1 } from "../src/store.ts";
-import { randomUUID } from "node:crypto";
-import { AccountError, type createAccounts } from "./accounts.ts";
-import { localOrigin } from "./local-origin.ts";
 import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
 	access,
@@ -19,13 +15,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { MAX_BYTES } from "../src/engine.ts";
+import { buildProject } from "../src/project.ts";
+import type { RecordV1 } from "../src/store.ts";
+import { AccountError, type createAccounts } from "./accounts.ts";
+import { localOrigin } from "./local-origin.ts";
 import { makeRecognizedTranscript } from "./recognized-transcript.ts";
+
 export { makeRecognizedTranscript as makeTranscript } from "./recognized-transcript.ts";
 
 import {
 	maxRecordingBytes,
-	recordingSizeLabel,
 	maxRecordingMinutes,
+	recordingSizeLabel,
 } from "../src/recording-limits.ts";
 
 const execute = promisify(execFile);
@@ -34,17 +35,18 @@ const maxDuration = maxRecordingMinutes * 60;
 const workingSpace = 128 * 1024 ** 2;
 const formats = new Set(["wav", "mp3", "m4a", "mp4", "mov"]);
 type Stage = "uploading" | "decoding" | "transcribing" | "finalizing";
-interface Progress {
+export interface Progress {
 	stage: Stage;
 	percent: number | null;
 }
 const uuid =
 	/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+export const uploading = new Map<string, Progress>();
 let activeJob:
 	| { id?: string; ownerId?: string; progress: Progress }
 	| undefined;
 
-class ImportError extends Error {
+export class ImportError extends Error {
 	status: number;
 	constructor(status: number, message: string) {
 		super(message);
@@ -65,6 +67,7 @@ export function handleProgress(
 		req.headers.origin !== undefined
 			? req.headers.origin === origin
 			: req.headers["sec-fetch-site"] === "same-origin";
+	const upload = ownerId && job ? uploading.get(ownerId + job) : undefined;
 	let status = 200;
 	let body: Progress | { error: string } | { state: string };
 	if (!origin || !sameOrigin) {
@@ -76,6 +79,8 @@ export function handleProgress(
 	} else if (!job || !uuid.test(job)) {
 		status = 400;
 		body = { error: "Invalid recording job." };
+	} else if (upload) {
+		body = upload;
 	} else if (activeJob?.id !== job || activeJob.ownerId !== ownerId) {
 		const state = lookup?.(job);
 		if (state) body = { state };
@@ -91,6 +96,22 @@ export function handleProgress(
 		"Cache-Control": "no-store",
 	});
 	res.end(JSON.stringify(body));
+}
+
+export async function checkSpeechSetup(speechDir: string) {
+	try {
+		await Promise.all([
+			access("/usr/bin/afconvert", constants.X_OK),
+			access("/usr/bin/afinfo", constants.X_OK),
+			access(join(speechDir, "whisper-cli"), constants.X_OK),
+			access(join(speechDir, "model.bin"), constants.R_OK),
+		]);
+	} catch {
+		throw new ImportError(
+			503,
+			"Local transcription needs its one-time setup on this Mac. See the README or import a transcript.",
+		);
+	}
 }
 
 export function checkRequest(req: IncomingMessage) {
@@ -121,7 +142,7 @@ async function availableUploadBytes(path: string) {
 	return disk.bavail * disk.bsize - workingSpace;
 }
 
-async function receive(
+export async function receive(
 	req: IncomingMessage,
 	path: string,
 	signal: AbortSignal,
@@ -135,6 +156,7 @@ async function receive(
 		signal.throwIfAborted();
 		const declared = Number(req.headers["content-length"] ?? 0);
 		let available = await availableUploadBytes(path);
+		let sinceDiskCheck = 0;
 		if (available < declared)
 			throw new ImportError(
 				507,
@@ -148,6 +170,11 @@ async function receive(
 					413,
 					`Choose a recording of ${recordingSizeLabel} or less.`,
 				);
+			sinceDiskCheck += chunk.length;
+			if (sinceDiskCheck >= 8 * 1024 * 1024) {
+				available = await availableUploadBytes(path);
+				sinceDiskCheck = 0;
+			}
 			if (available < chunk.length)
 				throw new ImportError(
 					507,
@@ -221,22 +248,35 @@ export function readWhisperProgress(update: (value: number) => void) {
 	};
 }
 
-async function convertAndRecognize(
+export async function inspectRecording(
+	input: string,
+	format: string,
+	signal: AbortSignal,
+) {
+	const original = await audioInfo(input, signal);
+	if (
+		!Object.hasOwn(typeIds, format) ||
+		!typeIds[format].includes(original.type ?? "")
+	)
+		throw new ImportError(
+			415,
+			"The recording contents do not match its file type.",
+		);
+	return original;
+}
+
+export async function convertAndRecognize(
 	dir: string,
 	format: string,
 	speechDir: string,
 	signal: AbortSignal,
 	progress: Progress,
 	reserve?: (seconds: number) => void,
+	threads?: number,
 ) {
 	const input = join(dir, `source.${format}`);
 	const wav = join(dir, "speech.wav");
-	const original = await audioInfo(input, signal);
-	if (!typeIds[format].includes(original.type ?? ""))
-		throw new ImportError(
-			415,
-			"The recording contents do not match its file type.",
-		);
+	const original = await inspectRecording(input, format, signal);
 	try {
 		// A fixed file-size limit protects the disk even if the container understates its duration.
 		await execute(
@@ -321,6 +361,7 @@ async function convertAndRecognize(
 					"-np",
 					"-pp",
 					"-ng",
+					...(threads ? ["-t", String(threads)] : []),
 				],
 				{
 					signal,
@@ -443,19 +484,7 @@ export async function handleRecording(
 		activeJob = { id: jobId, progress, ownerId: workspace?.ownerId };
 		owned = true;
 		const speechDir = join(root, ".tools", "speech");
-		try {
-			await Promise.all([
-				access("/usr/bin/afconvert", constants.X_OK),
-				access("/usr/bin/afinfo", constants.X_OK),
-				access(join(speechDir, "whisper-cli"), constants.X_OK),
-				access(join(speechDir, "model.bin"), constants.R_OK),
-			]);
-		} catch {
-			throw new ImportError(
-				503,
-				"Local transcription needs its one-time setup on this Mac. See the README or import a transcript.",
-			);
-		}
+		await checkSpeechSetup(speechDir);
 		dir = await mkdtemp(
 			workspace?.tempPrefix ?? join(tmpdir(), "firstcut-speech-"),
 		);

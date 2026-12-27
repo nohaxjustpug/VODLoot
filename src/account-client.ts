@@ -56,6 +56,7 @@ async function requestJson(
 	method = "GET",
 	body?: unknown,
 	protectedRoute = false,
+	signal?: AbortSignal,
 ): Promise<Response> {
 	const headers: Record<string, string> = protectedRoute
 		? accountHeaders()
@@ -63,6 +64,7 @@ async function requestJson(
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 	const response = await fetch(path, {
 		method,
+		signal,
 		headers,
 		credentials: "same-origin",
 		cache: "no-store",
@@ -78,6 +80,7 @@ async function requestJson(
 		const result = await response.json();
 		if (
 			protectedRoute &&
+			method !== "GET" &&
 			path.startsWith("/api/account/projects/") &&
 			(response.status === 409 || response.status === 404)
 		) {
@@ -98,8 +101,15 @@ async function json<T>(
 	method = "GET",
 	body?: unknown,
 	protectedRoute = false,
+	signal?: AbortSignal,
 ): Promise<T> {
-	const response = await requestJson(path, method, body, protectedRoute);
+	const response = await requestJson(
+		path,
+		method,
+		body,
+		protectedRoute,
+		signal,
+	);
 	return response.json();
 }
 
@@ -191,23 +201,70 @@ export async function deleteAccount(password: string, confirmation: string) {
 	leaveAccount();
 }
 
-export function savedRecordingProject(
-	entry: Entry,
+export interface RecordingJob {
+	id: string;
+	name: string;
+	state:
+		| "queued"
+		| "running"
+		| "succeeded"
+		| "canceled"
+		| "failed"
+		| "interrupted";
+	stage: "queued" | "decoding" | "transcribing" | "finalizing" | "done";
+	percent: number | null;
+	position: number | null;
+	waitSeconds: number | null;
+	created: number;
+	updated: number;
+	error: string | null;
+}
+
+export function recordingQueue() {
+	return json<{ jobs: RecordingJob[] }>(
+		"/api/transcribe/queue",
+		"GET",
+		undefined,
+		true,
+		AbortSignal.timeout(15000),
+	);
+}
+
+export function cancelRecording(id: string) {
+	return json<{ ok: true }>(
+		`/api/transcribe/queue?job=${encodeURIComponent(id)}`,
+		"DELETE",
+		undefined,
+		true,
+		AbortSignal.timeout(15000),
+	);
+}
+
+export async function loadRecordingProject(
 	jobId: string,
 	expectedOwner: string,
 ) {
+	if (entries.has(jobId)) return;
+	const entry = await json<Entry>(
+		`/api/account/projects/${encodeURIComponent(jobId)}`,
+		"GET",
+		undefined,
+		true,
+		AbortSignal.timeout(15000),
+	);
 	if (resetting || account?.id !== expectedOwner)
 		throw new Error("The workspace session changed.");
 	if (
-		entry?.revision !== 1 ||
+		!Number.isSafeInteger(entry?.revision) ||
+		entry.revision < 1 ||
 		entry.record?.version !== 1 ||
 		entry.record.project?.id !== jobId
 	)
 		throw new Error(
 			"Could not confirm the saved recording. Reload Radar to check your projects.",
 		);
-	entries.set(jobId, entry);
-	return readPrivate(jobId).project;
+	// A queue refresh must never replace a copy already being edited.
+	if (!entries.has(jobId)) entries.set(jobId, entry);
 }
 export function privateIds() {
 	return [...entries.keys()];
@@ -250,7 +307,7 @@ export function recentRecordingJobs() {
 	return json<{
 		jobs: {
 			id: string;
-			state: "running" | "succeeded" | "canceled" | "failed" | "interrupted";
+			state: RecordingJob["state"];
 			seconds: number;
 			updated: number;
 		}[];

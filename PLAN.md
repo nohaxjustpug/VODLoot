@@ -69,3 +69,9 @@ The local study kit and report are implemented. Rehearse one session with the or
 Build a read-only owner view with a server-enforced account designation, direct HTTPS, short session-bound second-factor approval and bounded security history. Keep the live SQLite workspace and recording scratch on a verified encrypted volume, and encrypt portable backups with a separately held key. Surface actual operational counts, consented study outcomes, verified backup evidence and operator-entered bills, with unavailable observations labeled. Rehearse designation, access denial, revocation and recovery using disposable accounts before handing enrollment to the founder.
 
 Delivered and verified on the prepared Mac. The founder can now use setup-owner.command to choose their existing account and confirm locally. Off-device backup and key custody, scheduling and retention, production identity/recovery design and independent hosted review remain external-beta gates.
+
+## Background recording imports
+
+Move private video imports to browser audio extraction with an explicit local fallback. Acknowledge after durable queue admission, process two recordings concurrently, publish analyzed projects with usage in one transaction, recover across restarts and expose cancellable progress and an opt-in completion notice. Verify parallel accounts, wait estimates, owner metrics, original-video editing and crash recovery with original fixtures. Keep subscription tiers hypothetical until approved.
+
+Implemented in the private Mac workspace. See STATUS.md for measured concurrency, recovery and duration tests. Added a queue walkthrough to the Phase 3 rehearsal. Next, rehearse a representative permitted workload on a Linux equivalent, verify storage, recovery and service limits, and complete independent privacy/security review before asking the founder to open the beta. Keep checkout in Phase 4.

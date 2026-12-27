@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import test, { type TestContext } from "node:test";
 import { AccountError, createAccounts } from "../server/accounts.ts";
-import { SAMPLE, parseTranscript } from "../src/engine.ts";
+import { parseTranscript, SAMPLE } from "../src/engine.ts";
 
 const credentials = {
 	email: "first@example.test",
@@ -525,7 +525,7 @@ test("version one workspaces keep accounts and projects after migration", async 
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		legacy.exec(
-			"DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
+			"DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
 		);
 	} finally {
 		legacy.close();
@@ -689,7 +689,9 @@ test("migrating version two preserves settled usage and expiring invitations", a
 		code = f.api.issueCode("invite", email);
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
-		legacy.exec("DROP TABLE transcription_jobs; PRAGMA user_version=2");
+		legacy.exec(
+			"DROP TABLE recording_queue; DROP TABLE transcription_jobs; PRAGMA user_version=2",
+		);
 		legacy.prepare("INSERT INTO usage VALUES (?,?,?)").run(id, "2026-01", 87);
 	} finally {
 		legacy.close();
@@ -1111,4 +1113,80 @@ test("concurrent save with the same project ID cannot be overwritten by recordin
 	assert.deepEqual(snapshot.projects, [{ record: own, revision: 1 }]);
 	assert.equal(snapshot.usage.usedSeconds, 0);
 	assert.deepEqual(snapshot.monthlyUsage, []);
+});
+
+test("queued recordings respect capacity, position, wait estimates, cancellation and worker ownership", async (t) => {
+	const f = setup(t);
+	const headers = await f.account();
+	const uid = headers["x-firstcut-account"];
+	const ids = Array.from({ length: 4 }, () => randomUUID());
+	for (const id of ids)
+		f.api
+			.beginTranscription(uid, id, true, true)
+			.enqueue("Test", "wav", 20, () => {});
+	assert.throws(
+		() => f.api.beginTranscription(uid, randomUUID(), true, true),
+		/capacity/,
+	);
+	const first = f.api.claimRecording(),
+		second = f.api.claimRecording();
+	assert.ok(first && second);
+	assert.equal(first.job.id, ids[0]);
+	assert.equal(second.job.id, ids[1]);
+	assert.equal(f.api.claimRecording(), undefined);
+	const other = await f.account("test-legacy@example.invalid");
+	assert.throws(
+		() => f.api.beginTranscription(other["x-firstcut-account"], randomUUID()),
+		/capacity/,
+	);
+	const waiting = () => f.api.queue.list(uid).find((j) => j.id === ids[2]);
+	assert.equal(waiting()?.position, 1);
+	assert.equal(waiting()?.waitSeconds, null);
+	f.advance(5000);
+	f.api.queue.progress(first.job.token, "transcribing", 25);
+	f.api.queue.progress(second.job.token, "transcribing", 50);
+	assert.equal(waiting()?.waitSeconds, 5);
+	assert.equal(f.api.queue.cancel(uid, ids[2]) !== undefined, true);
+	assert.equal(f.api.queue.list(uid).find((j) => j.id === ids[3])?.position, 1);
+	first.handle.reserve(20);
+	first.handle.finish("succeeded", record(ids[0]));
+	const third = f.api.claimRecording();
+	assert.equal(third?.job.id, ids[3]);
+	assert.equal(
+		(await f.request("GET", `projects/${ids[0]}`, undefined, headers)).body
+			.revision,
+		1,
+	);
+	assert.equal(
+		(await f.request("DELETE", `projects/${ids[0]}`, { revision: 1 }, headers))
+			.status,
+		200,
+	);
+	assert.ok(!f.api.queue.list(uid).some((j) => j.id === ids[0]));
+	assert.ok(f.api.queue.cancel(uid, ids[1]));
+	assert.ok(f.api.queue.cancel(uid, ids[3]));
+});
+
+test("migrating a v3 database retains the account, job history and committed minutes", async (t) => {
+	const f = setup(t);
+	const owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	const id = randomUUID();
+	const job = f.api.beginTranscription(uid, id);
+	job.reserve(10);
+	job.finish("succeeded");
+	const db = new DatabaseSync(join(f.dir, "accounts.sqlite"));
+	try {
+		db.exec("DROP TABLE recording_queue; PRAGMA user_version=3");
+	} finally {
+		db.close();
+	}
+	f.reopen();
+	assert.equal(f.api.transcriptionStatus(uid, id), "succeeded");
+	assert.equal(
+		(await f.request("GET", "session", undefined, owner)).body.usage
+			.usedSeconds,
+		10,
+	);
+	assert.deepEqual(f.api.queue.list(uid), []);
 });

@@ -1,13 +1,13 @@
-import { testTls } from "./test-tls.mjs";
-import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
+import { testTls } from "./test-tls.mjs";
 
 // Only disposable worker process groups and the original workshop sample are used.
 const root = await mkdtemp(join(tmpdir(), "firstcut-restart-test-"));
@@ -96,14 +96,15 @@ try {
 	cookie = registered.headers.getSetCookie()[0].split(";")[0];
 	owner = (await registered.json()).account.id;
 	const file = await readFile("examples/clock-workshop.mp4");
-	const post = () =>
+	const post = (id = jobId, background = false) =>
 		request("/api/transcribe", {
 			method: "POST",
 			body: file,
 			headers: {
 				"X-Firstcut-Rights": "confirmed",
 				"X-Firstcut-Format": "mp4",
-				"X-Firstcut-Job": jobId,
+				"X-Firstcut-Job": id,
+				...(background ? { "X-Firstcut-Queue": "1" } : {}),
 				"X-Firstcut-Project": encodeURIComponent("Workshop recovery"),
 			},
 		});
@@ -172,6 +173,60 @@ try {
 	assert.deepEqual(await readdir(temp), []);
 	console.log(
 		`PASS real Whisper worker terminated mid-recognition; ${reserved}s released on restart, temporary media removed, authorized retry completed, duplicate refused, charge persisted once.`,
+	);
+
+	const ids = Array.from({ length: 3 }, () => randomUUID());
+	const jobs = async () => (await json("/api/transcribe/queue")).jobs;
+	async function waitFor(predicate) {
+		const deadline = Date.now() + 90000;
+		while (!predicate(await jobs())) {
+			assert.ok(
+				Date.now() < deadline,
+				"Timed out waiting on background processing",
+			);
+			await delay(25);
+		}
+	}
+	await Promise.all(
+		ids.map(async (id) => assert.equal((await post(id, true)).status, 202)),
+	);
+	await waitFor(
+		(list) =>
+			list.filter((j) => j.stage === "transcribing").length === 2 &&
+			list.some((j) => j.state === "queued"),
+	);
+	await stop(true);
+	await start();
+	await waitFor(
+		(list) => list.filter((j) => j.state === "succeeded").length === 3,
+	);
+	for (const id of ids) {
+		const { record } = await json(`/api/account/projects/${id}`);
+		assert.equal(record.project.status, "succeeded");
+		assert.ok(record.project.moments.length);
+	}
+	assert.equal(await usage(), 80);
+	assert.equal(report().committedSeconds, 80);
+	const cancelId = randomUUID();
+	assert.equal((await post(cancelId, true)).status, 202);
+	await waitFor((list) =>
+		list.some((j) => j.id === cancelId && j.stage === "transcribing"),
+	);
+	assert.equal(await usage(), 100);
+	assert.equal(
+		(
+			await request(`/api/transcribe/queue?job=${cancelId}`, {
+				method: "DELETE",
+			})
+		).status,
+		200,
+	);
+	assert.equal(await usage(), 80);
+	assert.equal((await jobs()).find((j) => j.id === cancelId).state, "canceled");
+	for (let i = 0; i < 100 && (await readdir(temp)).length; i++) await delay(50);
+	assert.deepEqual(await readdir(temp), []);
+	console.log(
+		"PASS two interrupted workers and one waiting import resumed exactly once, running cancellation released usage and removed media.",
 	);
 } finally {
 	await stop();

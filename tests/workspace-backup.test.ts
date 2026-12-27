@@ -3,27 +3,26 @@ import {
 	chmodSync,
 	copyFileSync,
 	existsSync,
-	writeFileSync,
 	mkdirSync,
 	mkdtempSync,
-	readFileSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
 	statSync,
 	symlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { createAccounts } from "../server/accounts.ts";
+import { generateBackupKey } from "../server/backup-envelope.ts";
+import { backupEvidence } from "../server/backup-evidence.ts";
 import {
 	backupWorkspace,
 	restoreWorkspace,
 } from "../server/workspace-backup.ts";
-
-import { generateBackupKey } from "../server/backup-envelope.ts";
-import { backupEvidence } from "../server/backup-evidence.ts";
 
 function fixture(t: TestContext) {
 	const base = mkdtempSync(join(tmpdir(), "firstcut-copy-test-"));
@@ -64,6 +63,9 @@ test("online backup includes committed WAL data and restores only the saved poin
 		db.exec(
 			"INSERT INTO transcription_jobs(user_id,id,status,worker_pid,worker_started,attempt,month,seconds,updated_at) VALUES('one','job','running',1,'fixture','attempt','2026-12',11,456)",
 		);
+		db.exec(
+			"INSERT INTO recording_queue(user_id,id,token,title,format,duration,submitted) VALUES('one','job','attempt','Private recording','wav',11,456)",
+		);
 		assert.ok(statSync(`${f.dbFile}-wal`).size > 0);
 		await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
 		assert.equal(statSync(f.snapshot).mode & 0o777, 0o600);
@@ -101,6 +103,10 @@ test("online backup includes committed WAL data and restores only the saved poin
 			assert.equal(
 				restored.prepare("SELECT status FROM transcription_jobs").get()?.status,
 				"interrupted",
+			);
+			assert.equal(
+				restored.prepare("SELECT title FROM recording_queue").get(),
+				undefined,
 			);
 			assert.equal(
 				restored.prepare("SELECT digest FROM sessions").get(),
@@ -223,7 +229,7 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	const db = new DatabaseSync(f.dbFile);
 	try {
 		db.exec(
-			"DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
+			"DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
 		);
 		db.exec(
 			"INSERT INTO users VALUES('legacy','legacy@example.invalid','s','h')",

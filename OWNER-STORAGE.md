@@ -16,7 +16,7 @@ npm run workspace -- backup ../private-backups/checkpoint-01.fcb
 
 Run `keygen` once per new key. It generates 32 random bytes in a new owner-only file. The environment variable contains the **path**. The terminal prints only the operation result. The command refuses to overwrite an existing key. Keep the key directory on encrypted storage and make a separately secured recovery copy. The backup requires that exact key. Use a different filename for each new snapshot.
 
-The backup creates a committed SQLite snapshot, removes copied sessions and access codes, interrupts copied active jobs, and validates the resulting database. It seals the snapshot using Node's AES-256-GCM implementation with a new random nonce and a 16-byte authentication tag. It reads the encrypted archive back and verifies authentication before publishing. Backups exclude the separate owner-authorization database, raw media and keys. [Node.js authenticated encryption](https://nodejs.org/docs/latest-v24.x/api/crypto.html)
+The backup creates a committed SQLite snapshot, removes copied sessions and access codes, removes queue entries and interrupts copied active jobs, and validates the resulting database. It seals the snapshot using Node's AES-256-GCM implementation with a new random nonce and a 16-byte authentication tag. It reads the encrypted archive back and verifies authentication before publishing. Backups exclude the separate owner-authorization database, raw media and keys. [Node.js authenticated encryption](https://nodejs.org/docs/latest-v24.x/api/crypto.html)
 
 ## Restore and confirm
 

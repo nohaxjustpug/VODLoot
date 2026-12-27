@@ -43,6 +43,7 @@ try {
 				return route.fulfill({ json: { account: identity, usage: null } });
 			case "/api/account/projects":
 				return route.fulfill({ json: { projects: [] } });
+			case "/api/transcribe/queue":
 			case "/api/account/recording-jobs":
 				return route.fulfill({ json: { jobs: [] } });
 			case "/api/account/owner":

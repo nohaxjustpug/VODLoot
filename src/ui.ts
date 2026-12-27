@@ -1,3 +1,4 @@
+import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
 import {
 	openCutEditor,
@@ -16,7 +17,6 @@ import {
 	deleteAccount,
 	verifySession,
 	recentRecordingJobs,
-	savedRecordingProject,
 	accountHeaders,
 	checkAccountResponse,
 } from "./account-client.ts";
@@ -159,7 +159,7 @@ function shell(page: string, body: string) {
  <span class="planned">${icon("intel")}<span>Intel</span><em>PLANNED</em></span><div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
  <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><span class="local"><b></b>${privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span></header>
- <main id="main" tabindex="-1">${body}</main></div>`;
+ <main id="main" tabindex="-1">${account && page !== "radar" ? '<div id="queue-link" hidden></div>' : ""}${body}</main></div>`;
 }
 function activeProject() {
 	const projects = listProjects();
@@ -255,11 +255,15 @@ function projectOptions(projects: Project[], id: string) {
 }
 function radar() {
 	const p = activeProject();
-	const head = heading(
-		"Radar",
-		"Review timestamped candidates against the source transcript.",
-		`<div class="actions">${button("recording", "Import recording", "plus", "primary")}${button("import", "Import transcript")}</div>`,
-	);
+	const head =
+		heading(
+			"Radar",
+			"Review timestamped candidates against the source transcript.",
+			`<div class="actions">${button("recording", "Import recording", "plus", "primary")}${button("import", "Import transcript")}</div>`,
+		) +
+		(account
+			? '<section id="recording-queue" aria-labelledby="queue-title" hidden></section>'
+			: "");
 	if (!p)
 		return (
 			head +
@@ -357,6 +361,7 @@ async function showRecentImports(container: HTMLElement) {
 		const { jobs } = await recentRecordingJobs();
 		if (!container.isConnected) return;
 		const labels = {
+			queued: "Queued",
 			running: "In progress",
 			succeeded: "Completed",
 			interrupted: "Interrupted",
@@ -369,8 +374,8 @@ async function showRecentImports(container: HTMLElement) {
 						const info =
 							job.state === "succeeded"
 								? `${stamp(job.seconds * 1000)} counted`
-								: job.state === "running"
-									? "Processing"
+								: job.state === "queued" || job.state === "running"
+									? "Pending"
 									: "No minutes counted";
 						return `<div class="datarow"><span>${h(new Date(job.updated).toLocaleString())}</span><span>${h(labels[job.state])} · ${info}</span></div>`;
 					})
@@ -469,6 +474,7 @@ function render() {
 		settings,
 	};
 	app.innerHTML = shell(page, pages[page]());
+	if (account) paintQueue();
 	if (page === "owner") {
 		closeOwnerPanel = mountOwnerPanel(required("#owner-panel"), () => {
 			history.replaceState(null, "", "#settings");
@@ -494,11 +500,145 @@ function importer() {
 		`<p class="sub">Create a project from an authorized timestamped transcript.</p><form id="import"><label class="field">Project name<input required name="name" maxlength="100" placeholder="e.g. Workshop recording"></label><label class="field">Transcript file<input type="file" id="upload" accept=".srt,.vtt,.txt"></label><label class="field">Transcript<textarea required name="text" id="transcript" rows="6" placeholder="00:00:00.000 --> 00:00:20.000&#10;Your transcript text"></textarea></label><small>SRT, WebVTT or timestamped text with explicit start and end times.</small><details><summary>Candidate duration</summary><label class="field">Minimum seconds<input type="number" required min="1" max="14400" value="15" name="minimum"></label><label class="field">Maximum seconds<input type="number" required min="1" max="14400" value="90" name="maximum"></label></details><label class="check"><input required type="checkbox" name="rights"> I have permission to analyze this transcript.</label><button class="btn primary">Analyze transcript ${icon("arrow")}</button></form>`,
 	);
 }
+function openQueuedProject(id: string) {
+	selected = id;
+	go("radar");
+}
+
+const queue = createRecordingQueue(paintQueue, openQueuedProject, say, () => {
+	// Keep a user's current selection and any open editor intact.
+	const picker = document.querySelector<HTMLSelectElement>("#project, #scope");
+	if (picker) {
+		const existing = new Set(
+			Array.from(picker.options, (option) => option.value),
+		);
+		for (const project of listProjects())
+			if (!existing.has(project.id))
+				picker.add(new Option(project.name, project.id));
+	}
+	const history = document.getElementById("recording-jobs");
+	if (history) void showRecentImports(history);
+});
+// Stay on the current project if the user starts working on it during an import.
+app.addEventListener(
+	"click",
+	(event) => {
+		if (!(event.target as Element).closest("#recording-queue"))
+			queue.keepView();
+	},
+	true,
+);
+app.addEventListener("change", queue.keepView);
+window.addEventListener("hashchange", queue.keepView);
+window.addEventListener("online", () => void queue.poll());
+
+function paintQueue() {
+	const section = document.getElementById("recording-queue");
+	const link = document.getElementById("queue-link");
+	if (!section && !link) return;
+	const { jobs, canceling, notice, notify } = queue.view();
+	const count = jobs.filter(active).length;
+	const summary = count
+		? `${count} active`
+		: jobs.length
+			? "Review imports"
+			: "Status unavailable";
+	if (link) {
+		link.hidden = !jobs.length && !notice;
+		const label = `Recording queue · ${summary}`;
+		if (link.textContent !== label)
+			link.innerHTML = `<a href="#radar">${label}</a>`;
+		return;
+	}
+	if (!section) return;
+	section.hidden = !jobs.length && !notice;
+	if (section.hidden) {
+		section.replaceChildren();
+		return;
+	}
+	if (!section.firstChild) {
+		section.innerHTML = `<div class="queue-heading"><h2 id="queue-title">Recording queue</h2><span class="count" role="status"></span>${button("queue-notify", "Notify me", "", "plain", 'aria-pressed="false"')}</div>
+		<small class="queue-hint"></small><small role="alert"></small><div class="queue-list"></div>`;
+	}
+	function update(element: Element, value: string) {
+		if (element.textContent !== value) element.textContent = value;
+	}
+	const notifyButton = required<HTMLButtonElement>(
+		'[data-act="queue-notify"]',
+		section,
+	);
+	notifyButton.hidden = !count || !("Notification" in window);
+	notifyButton.setAttribute("aria-pressed", String(notify));
+	update(notifyButton, notify ? "Notifications on" : "Notify me");
+	update(required(".count", section), count ? summary : "");
+	update(
+		required(".queue-hint", section),
+		count
+			? "Keep editing or close this tab. Leave this Mac and FIRSTCUT running." +
+					(notify ? " Browser alerts work while the tab stays open." : "")
+			: "",
+	);
+	update(required('[role="alert"]', section), notice);
+	const list = required(".queue-list", section);
+	const rows = new Map(
+		Array.from(list.querySelectorAll<HTMLElement>("[data-queue-id]"), (row) => [
+			row.dataset.queueId,
+			row,
+		]),
+	);
+	for (const [index, job] of jobs.entries()) {
+		let row = rows.get(job.id);
+		rows.delete(job.id);
+		if (!row) {
+			row = document.createElement("div");
+			row.dataset.queueId = job.id;
+			row.innerHTML = `<div><strong></strong><small></small><progress class="recording-meter" max="100" aria-label="Processing ${h(job.name)}"></progress></div><div class="actions"></div>`;
+		}
+		update(required("strong", row), job.name);
+		if (list.children[index] !== row)
+			list.insertBefore(row, list.children[index] ?? null);
+		const meter = required<HTMLProgressElement>("progress", row);
+		const processing = active(job);
+		meter.hidden = !processing;
+		const pct =
+			job.state === "running" &&
+			job.percent !== null &&
+			Number.isFinite(job.percent)
+				? Math.floor(Math.min(100, Math.max(0, job.percent)))
+				: null;
+		if (pct === null) meter.removeAttribute("value");
+		else meter.value = pct;
+		update(
+			required("small", row),
+			jobStatus(job) + (pct === null ? "" : ` · ${pct}%`),
+		);
+		const actions = required(".actions", row);
+		if (row.dataset.state !== job.state) {
+			const attrs = `data-pid="${h(job.id)}"`;
+			if (processing) {
+				if (!actions.firstChild)
+					actions.innerHTML = button("queue-cancel", "Cancel", "", "", attrs);
+			} else {
+				actions.innerHTML =
+					(job.state === "succeeded"
+						? button("queue-open", "Open project", "", "", attrs)
+						: "") + button("queue-dismiss", "Dismiss", "", "plain", attrs);
+			}
+			row.dataset.state = job.state;
+		}
+		if (processing) {
+			const cancel = required<HTMLButtonElement>("button", actions);
+			cancel.disabled = canceling.has(job.id);
+			update(cancel, cancel.disabled ? "Canceling…" : "Cancel");
+		}
+	}
+	for (const row of rows.values()) row.remove();
+}
 function recordingImporter() {
 	const accept = recordingFormats.map((ext) => `.${ext}`).join(",");
 	modal(
 		"Import recording",
-		`<p class="sub">Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar.</p>
+		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. FIRSTCUT will transcribe English speech on this Mac, even after you close the tab." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
 	<form id="recording">
 		<fieldset class="recording-fields">
 			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
@@ -509,7 +649,7 @@ function recordingImporter() {
 		<small>Whisper estimates the words and timestamps. A separate mock analysis ranks potential cuts.</small>
 		<div class="recording-progress" id="recording-progress" hidden>
 		<div class="progress-heading"><strong role="status" id="recording-status"></strong><span id="recording-percent" aria-hidden="true"></span></div>
-		<progress id="recording-meter" max="100" aria-labelledby="recording-status"></progress>
+		<progress class="recording-meter" id="recording-meter" max="100" aria-labelledby="recording-status"></progress>
 		<div class="progress-footer"><span>Elapsed time</span><span id="recording-elapsed" role="timer">00:00</span></div>
 		</div>
 		<div class="actions"><button class="btn primary" type="submit">Transcribe and analyze</button>${button("close", "Cancel")}</div>
@@ -536,6 +676,7 @@ function trackRecordingProgress(
 	const elapsed = required<HTMLElement>("#recording-elapsed", panel);
 	const started = performance.now();
 	let pending = false;
+	let sending = false;
 	function show(label: string, value: number | null) {
 		if (status.textContent !== label) status.textContent = label;
 		if (value === null) {
@@ -552,7 +693,7 @@ function trackRecordingProgress(
 	async function poll() {
 		// Keep the elapsed clock independent of the speed of status requests.
 		elapsed.textContent = stamp(performance.now() - started);
-		if (pending || signal.aborted) return;
+		if (!sending || pending || signal.aborted) return;
 		pending = true;
 		try {
 			const response = await fetch(`/api/transcribe/progress?job=${job}`, {
@@ -591,6 +732,15 @@ function trackRecordingProgress(
 		},
 		{ once: true },
 	);
+	return {
+		extract(percent: number) {
+			show("Extracting audio in your browser", percent);
+		},
+		upload(audioOnly: boolean) {
+			sending = true;
+			show(audioOnly ? "Sending audio to this Mac" : "Reading recording", null);
+		},
+	};
 }
 
 async function transcribeRecording(form: HTMLFormElement, data: FormData) {
@@ -620,20 +770,45 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	fields.disabled = true;
 	submit.disabled = true;
 	required("#formerror", dialog).textContent = "";
-	trackRecordingProgress(form, job, controller.signal);
+	const progress = trackRecordingProgress(form, job, controller.signal);
 	required<HTMLButtonElement>('[data-act="close"]', form).focus();
 	try {
+		let source = file;
+		if (owner && (format === "mp4" || format === "mov")) {
+			progress.extract(0);
+			const { extractAudio } = await import("./extract-audio.ts");
+			const audio = await extractAudio(
+				file,
+				controller.signal,
+				progress.extract,
+			);
+			if (controller.signal.aborted || !dialog.open || !form.isConnected)
+				return;
+			if (audio) source = audio;
+			else if (
+				!window.confirm(
+					"This browser could not extract the audio. Send the full video to the local FIRSTCUT server on this Mac for transcription?",
+				)
+			)
+				return;
+		}
+		progress.upload(source !== file);
 		const response = await fetch("/api/transcribe", {
 			method: "POST",
 			headers: {
 				...accountHeaders(),
-				...(owner ? { "X-Firstcut-Project": encodeURIComponent(name) } : {}),
+				...(owner
+					? {
+							"X-Firstcut-Project": encodeURIComponent(name),
+							"X-Firstcut-Queue": "1",
+						}
+					: {}),
 				"Content-Type": "application/octet-stream",
 				"X-Firstcut-Rights": "confirmed",
 				"X-Firstcut-Job": job,
-				"X-Firstcut-Format": format,
+				"X-Firstcut-Format": source === file ? format : "m4a",
 			},
-			body: file,
+			body: source,
 			signal: controller.signal,
 			redirect: "error",
 		});
@@ -650,23 +825,33 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 					? result.error
 					: "Transcription failed. Retry with a recording containing clear English speech.",
 			);
-		let project: Project;
 		if (owner) {
-			project = savedRecordingProject(result.entry, job, owner);
-		} else {
-			if (typeof result?.transcript !== "string" || !result.transcript.trim())
+			if (
+				response.status !== 202 ||
+				result?.id !== job ||
+				account?.id !== owner
+			)
 				throw new Error(
-					"No timed speech was found. Try a recording with clearer English speech.",
+					"Could not confirm the import. Check Radar before retrying.",
 				);
-			project = await createProject(
-				name,
-				result.transcript,
-				true,
-				false,
-				undefined,
-				"whisper-local",
-			);
+			rememberRecording(job, file);
+			recordingRequest = undefined;
+			dialog.close();
+			queue.submitted(job, name);
+			return;
 		}
+		if (typeof result?.transcript !== "string" || !result.transcript.trim())
+			throw new Error(
+				"No timed speech was found. Try a recording with clearer English speech.",
+			);
+		const project = await createProject(
+			name,
+			result.transcript,
+			true,
+			false,
+			undefined,
+			"whisper-local",
+		);
 		rememberRecording(project.id, file);
 		recordingRequest = undefined;
 		dialog.close();
@@ -814,6 +999,21 @@ document.addEventListener("click", async (event) => {
 			return;
 		}
 		switch (act) {
+			case "queue-cancel":
+				if (pid) await queue.cancel(pid);
+				break;
+			case "queue-open":
+				if (pid) {
+					queue.dismiss(pid);
+					openQueuedProject(pid);
+				}
+				break;
+			case "queue-dismiss":
+				if (pid) queue.dismiss(pid);
+				break;
+			case "queue-notify":
+				await queue.toggleNotifications();
+				break;
 			case "close":
 				recordingRequest?.abort();
 				dialog.close();
@@ -962,6 +1162,7 @@ document.addEventListener("click", async (event) => {
 				if (pid) {
 					await removeProject(pid);
 					forgetRecording(pid);
+					queue.dismiss(pid);
 					if (vaultScope === pid) vaultScope = "";
 					dialog.close();
 					render();
@@ -1162,6 +1363,7 @@ window.addEventListener("storage", () => {
 	render();
 });
 function lockView(message: string) {
+	queue.stop();
 	clearRecordings();
 	ready = false;
 	bootError = message;
@@ -1187,6 +1389,7 @@ void startWorkspace()
 	.then(() => {
 		ready = true;
 		render();
+		if (account) void queue.poll();
 	})
 	.catch((error) => {
 		lockView(

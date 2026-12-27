@@ -1,5 +1,5 @@
-import type { ServerResponse } from "node:http";
 import { realpathSync } from "node:fs";
+import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { accountDirectory } from "./accounts.ts";
@@ -64,7 +64,7 @@ export function workspaceStatus(root: string, directory: string) {
 	try {
 		db.exec("PRAGMA query_only=ON; BEGIN");
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version !== 3)
+		if (version !== 4)
 			throw new Error(
 				"Start the current private workspace to apply its database migrations.",
 			);
