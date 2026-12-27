@@ -26,7 +26,7 @@ For a timed comparison, prepare two unfamiliar, similarly long sections with com
 
 | Offer prompt | Describe it as a research concept |
 | --- | --- |
-| Starter | $14.99/month for finding, reviewing and exporting moments. Test a 30-minute per-recording ceiling. |
+| Starter | $14.99/month for finding, reviewing and exporting moments. Test the current beta offer: up to 90 minutes per recording and 600 transcription minutes per month (Trial: 30 minutes per recording, 120 minutes monthly). |
 | Pro | $29.99/month for the same workflow with longer recordings. Ask what duration their last three jobs actually needed. |
 | Occasional use | $5 for one analysis. Ask which specific recent job, if any, fits this purchase. |
 
