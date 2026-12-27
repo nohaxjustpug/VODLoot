@@ -169,7 +169,7 @@ export function saveMoment(
 	};
 	const next = { ...current, ...patch };
 	if (next.cutChoice !== undefined &&
-		(!["tight", "context"].includes(next.cutChoice) || !compareCuts(record.project.segments, moment)))
+		(!["tight", "context", "original"].includes(next.cutChoice) || !compareCuts(record.project.segments, moment)))
 		throw new Error("Choose an available cut variant.");
 	if (!["planned", "used", "skipped"].includes(next.status))
 		throw new Error("Choose a valid status.");
@@ -195,7 +195,7 @@ export function unsaveMoment(projectId: string, momentId: string) {
 
 function selectedCut(record: RecordV1, id: string, choice?: CutChoice) {
 	const original = findMoment(record, id);
-	return choice === "tight" || choice === "context"
+	return (choice === "tight" || choice === "context" || choice === "original")
 		? compareCuts(record.project.segments, original)?.[choice] ?? original
 		: original;
 }
