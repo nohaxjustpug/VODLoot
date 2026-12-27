@@ -11,7 +11,11 @@ import {
 	startWorkspace,
 	authenticate,
 	logout,
+	exportWorkspace,
+	deleteAccount,
 	verifySession,
+	recentRecordingJobs,
+	savedRecordingProject,
 	accountHeaders,
 	checkAccountResponse,
 } from "./account-client.ts";
@@ -307,12 +311,49 @@ function usageDetails() {
 	if (!usage) return "";
 	return `<dl><div><dt>Projects</dt><dd>${usage.projects} / ${usage.maxProjects}</dd></div><div><dt>Project storage</dt><dd>${(usage.bytes / 1048576).toFixed(2)} / ${(usage.maxBytes / 1048576).toFixed(1)} MiB</dd></div><div><dt>Transcription minutes this month (UTC)</dt><dd>${(usage.usedSeconds / 60).toFixed(1)} / ${(usage.maxSeconds / 60).toFixed(0)}</dd></div></dl>`;
 }
+async function showRecentImports(container: HTMLElement) {
+	try {
+		const { jobs } = await recentRecordingJobs();
+		if (!container.isConnected) return;
+		const labels = {
+			running: "In progress",
+			succeeded: "Completed",
+			interrupted: "Interrupted",
+			failed: "Failed",
+			canceled: "Canceled",
+		};
+		container.innerHTML = jobs.length
+			? jobs
+					.map((job) => {
+						const info =
+							job.state === "succeeded"
+								? `${stamp(job.seconds * 1000)} counted`
+								: job.state === "running"
+									? "Processing"
+									: "No minutes counted";
+						return `<div class="datarow"><span>${h(new Date(job.updated).toLocaleString())}</span><span>${h(labels[job.state])} · ${info}</span></div>`;
+					})
+					.join("")
+			: "<p>Your recording imports will appear here.</p>";
+		if (jobs.some((job) => job.state === "interrupted"))
+			container.insertAdjacentHTML(
+				"beforeend",
+				"<p>To retry an interrupted import, select the original recording again in Radar.</p>",
+			);
+	} catch {
+		container.textContent =
+			"Recent imports could not be loaded. Reopen Settings to retry.";
+	}
+}
 function settings() {
 	const projects = listProjects();
 	const details = privateAccounts
-		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section><section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section>`
+		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section><section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
 		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, mock analysis, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local deterministic mock ranks the moments.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
-	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>`;
+	const privacy = privateAccounts
+		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
+		: "";
+	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}`;
 }
 function accountGate(authAction: AuthAction = "login") {
 	const signingIn = authAction === "login";
@@ -364,12 +405,14 @@ function render() {
 		settings,
 	};
 	app.innerHTML = shell(page, pages[page]());
-	if (page === "settings" && privateAccounts)
+	if (page === "settings" && privateAccounts) {
+		void showRecentImports(required("#recording-jobs"));
 		void verifySession().catch(() => {
 			const detail = document.getElementById("account-usage");
 			if (detail)
 				detail.textContent = "Usage could not be refreshed. Reload to retry.";
 		});
+	}
 }
 function modal(title: string, body: string) {
 	dialog.innerHTML = `<div class="modalhead"><h2 id="dialog-title">${title}</h2>${button("close", '<span class="sr">Close dialog</span>', "close", "iconbtn")}</div>${body}<p id="formerror" role="alert"></p>`;
@@ -501,6 +544,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	const fields = required<HTMLFieldSetElement>("fieldset", form);
 	const submit = required<HTMLButtonElement>('[type="submit"]', form);
 	const job = crypto.randomUUID();
+	const owner = account?.id;
 	const controller = new AbortController();
 	recordingRequest = controller;
 	fields.disabled = true;
@@ -513,6 +557,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 			method: "POST",
 			headers: {
 				...accountHeaders(),
+				...(owner ? { "X-Firstcut-Project": encodeURIComponent(name) } : {}),
 				"Content-Type": "application/octet-stream",
 				"X-Firstcut-Rights": "confirmed",
 				"X-Firstcut-Job": job,
@@ -535,18 +580,23 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 					? result.error
 					: "Transcription failed. Retry with a recording containing clear English speech.",
 			);
-		if (typeof result?.transcript !== "string" || !result.transcript.trim())
-			throw new Error(
-				"No timed speech was found. Try a recording with clearer English speech.",
+		let project: Project;
+		if (owner) {
+			project = savedRecordingProject(result.entry, job, owner);
+		} else {
+			if (typeof result?.transcript !== "string" || !result.transcript.trim())
+				throw new Error(
+					"No timed speech was found. Try a recording with clearer English speech.",
+				);
+			project = await createProject(
+				name,
+				result.transcript,
+				true,
+				false,
+				undefined,
+				"whisper-local",
 			);
-		const project = await createProject(
-			name,
-			result.transcript,
-			true,
-			false,
-			undefined,
-			"whisper-local",
-		);
+		}
 		rememberRecording(project.id, file);
 		recordingRequest = undefined;
 		dialog.close();
@@ -555,7 +605,9 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 		if (controller.signal.aborted) return;
 		if (error instanceof TypeError)
 			throw new Error(
-				"Could not reach the transcription service. Open the local launcher and retry.",
+				owner
+					? "Connection lost. Reopen Radar to check for the saved recording before retrying."
+					: "Could not reach the transcription service. Open the local launcher and retry.",
 			);
 		throw error;
 	} finally {
@@ -567,9 +619,16 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	}
 }
 
-dialog.addEventListener("cancel", () => recordingRequest?.abort());
+dialog.addEventListener("cancel", (event) => {
+	const deletion = dialog.querySelector<HTMLFormElement>("#account-delete");
+	if (deletion && submitting.has(deletion)) event.preventDefault();
+	else recordingRequest?.abort();
+});
 dialog.addEventListener("close", () => {
-	if (!dialog.open) recordingRequest?.abort();
+	if (!dialog.open) {
+		recordingRequest?.abort();
+		dialog.querySelector<HTMLFormElement>("#account-delete")?.reset();
+	}
 });
 window.addEventListener("pagehide", () => recordingRequest?.abort());
 
@@ -617,19 +676,21 @@ async function analyzeProject(p: Project) {
 	}
 }
 function download(format: "csv" | "json") {
-	const url = URL.createObjectURL(
-		new Blob([exportSaved(vaultScope || undefined, format)], {
-			type: format === "json" ? "application/json" : "text/csv;charset=utf-8",
-		}),
-	);
+	const blob = new Blob([exportSaved(vaultScope || undefined, format)], {
+		type: format === "json" ? "application/json" : "text/csv;charset=utf-8",
+	});
+	downloadFile(blob, `firstcut-vault.${format}`);
+	say("Export prepared.");
+}
+function downloadFile(blob: Blob, filename: string) {
+	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
 	a.href = url;
-	a.download = `firstcut-vault.${format}`;
+	a.download = filename;
 	document.body.append(a);
 	a.click();
 	a.remove();
 	window.setTimeout(() => URL.revokeObjectURL(url), 3000);
-	say("Export prepared.");
 }
 function showError(error: unknown) {
 	const message =
@@ -792,6 +853,27 @@ document.addEventListener("click", async (event) => {
 					say("Moment removed from Vault.");
 				}
 				break;
+			case "workspace-export":
+				if (!account) break;
+				el.disabled = true;
+				try {
+					const blob = await exportWorkspace();
+					downloadFile(blob, "firstcut-workspace.json");
+					say("Workspace download requested.");
+				} finally {
+					el.disabled = false;
+				}
+				break;
+			case "account-delete":
+				if (!account) break;
+				modal(
+					"Delete account?",
+					`<p>This permanently deletes ${h(account.email)} and its projects, saved cuts, notes and usage from the live workspace. Finish or cancel active recording imports first.</p><p>Downloaded files stay on disk. Earlier operator backups retain their copies until the operator removes them.</p>
+					<form id="account-delete"><label class="field">Current password<input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+					<label class="field">Type DELETE<input name="confirmation" autocomplete="off" spellcheck="false" pattern="DELETE" required></label>
+					<div class="actions">${button("close", "Cancel")}<button class="btn danger" type="submit">Delete permanently</button></div></form>`,
+				);
+				break;
 			case "export":
 				download(format as "csv" | "json");
 				break;
@@ -852,6 +934,20 @@ document.addEventListener("submit", async (event) => {
 						: "Could not access the account.";
 			} finally {
 				submit.disabled = false;
+			}
+			return;
+		}
+		if (f.id === "account-delete" && privateAccounts && account) {
+			const buttons = dialog.querySelectorAll<HTMLButtonElement>("button");
+			for (const button of buttons) button.disabled = true;
+			required("#formerror", dialog).textContent = "Deleting account…";
+			try {
+				await deleteAccount(val("password"), val("confirmation"));
+			} finally {
+				const password = required<HTMLInputElement>('[name="password"]', f);
+				password.value = "";
+				for (const button of buttons) button.disabled = false;
+				if (dialog.open && f.isConnected) password.focus();
 			}
 			return;
 		}

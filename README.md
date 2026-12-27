@@ -19,6 +19,32 @@ Select **Create account**, paste the printed code and choose a password of 12–
 
 In **Settings**, each account can see its usage and delete projects. The local trial allows 20 projects, 32 MiB of project data across the account, 8 MiB per saved project and 120 transcription minutes per UTC calendar month. The 32 GiB recording limit applies to temporary video input. Media files are separate from saved project data. The account database lives in `.firstcut-private/accounts.sqlite` beside the checkout, outside the web root. Set `FIRSTCUT_ACCOUNT_DIR` in the launching shell to choose a dedicated private directory. Use this service on loopback for local evaluation.
 
+### Recover a recording or export your workspace
+
+Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. If a private import stops while transcribing, the next server start releases its reserved minutes and removes its abandoned working files. Select the original recording again to retry. If transcription finished before the browser lost its connection, reopen Radar and select the saved project to resume analysis. Saving that transcript and counting the audio seconds happen together.
+
+**Settings → Export workspace** downloads a JSON file with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
+
+### Operator backup and restore drill
+
+From the checkout, select the source with `FIRSTCUT_ACCOUNT_DIR` if you use a custom location. The default is the private workspace beside the checkout. The status command reports aggregate counts and current UTC-month usage. A live backup takes a consistent copy of committed database contents, including changes in SQLite's write-ahead log. [SQLite online backup documentation](https://www.sqlite.org/backup.html)
+
+```sh
+npm run workspace -- status
+mkdir -p -m 700 ../private-backups
+npm run workspace -- backup ../private-backups/founder-checkpoint.sqlite
+npm run workspace -- restore ../private-backups/founder-checkpoint.sqlite ../restored-private
+FIRSTCUT_PRIVATE_ACCOUNTS=1 FIRSTCUT_ACCOUNT_DIR="$PWD/../restored-private" npm run preview -- --port 44175 --strictPort
+```
+
+Use a fresh backup filename and a fresh restore directory each time. Open the restored preview in a separate browser profile, sign in with credentials valid at the time of the snapshot, and check Radar, Vault, a saved sequence and usage. Keep the live workspace in place during the drill. Close the restored preview with Ctrl+C when finished.
+
+Backups contain password hashes, account addresses, transcripts, edits and usage. They exclude original media, session tokens and invitation/recovery codes. In-progress jobs reopen as interrupted. A restore returns the workspace to its snapshot date, which can bring back deleted data or an earlier password. Reconcile subsequent deletions and password changes before putting any restored workspace into service.
+
+These manual snapshots have owner-only file permissions and require private encrypted storage and an operator-managed retention period. The app supplies neither encryption nor scheduled expiry. After an abrupt stop of the backup utility, a private staging directory named `.firstcut-backup-*` or `.firstcut-restore-*` may remain beside the selected output. After confirming the utility has exited, inspect and remove its abandoned staging directory. Treat it as sensitive because a partial copy can contain credential digests.
+
+The private server writes selected account, project and import events to its terminal with only a timestamp, event name and response status. Use the status command for totals. Hosted alerting, log retention and scheduled encrypted backups still need an approved operating environment.
+
 ### Local HTTPS
 
 To test with your own locally trusted certificate, set `FIRSTCUT_TLS_CERT` and `FIRSTCUT_TLS_KEY` in the launching shell to the PEM certificate and private-key paths, then run `./start-private.command`. Keep the key outside the checkout. Use the HTTPS address matching the certificate on port 44174. The server sets a Secure session cookie on a direct TLS connection. The ordinary founder launcher continues to use loopback HTTP. Hosted admission and public network access require a separate review.
@@ -85,9 +111,12 @@ npm test
 npm run build
 npm run test:e2e
 npm run test:accounts
+npm run test:restore
 npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
+npm run test:restart
+FIRSTCUT_TEST_SPEECH=1 npm run test:restore
 FIRSTCUT_TEST_SPEECH=1 npm run test:accounts
 # HTTPS browser regression with a temporary local certificate (requires OpenSSL):
 FIRSTCUT_TEST_TLS=1 npm run test:accounts

@@ -52,3 +52,8 @@ Verified locally for both export paths, HTTP and HTTPS account access, recovery 
 Use the private app home to demonstrate a real sample and lead guests into invitation-based registration. Signed-in users go to Radar to import, resume or review a source. The device-local demo remains available separately.
 
 Phase 2 supplies account ownership, metered usage and limits. In Phase 3, design and test plan descriptions, pricing and upgrade paths with consenting testers after approval. In Phase 4, implement and test subscription checkout, payment notifications, plan access, cancellation and refunds in a payment sandbox. Production deployment and real charges require founder approval at the launch gate. The proposed higher duration tiers and monthly prices are hypotheses.
+
+## Phase 2 workspace recovery
+Verify a point-in-time backup of a live private database and restore it into a separate directory. Exercise private account reads after restore. Journal recording imports and reserved seconds transactionally, recover abandoned reservations and temporary media after restart, and show recent import outcomes to the signed-in owner. Exercise a hard stop and retry on disposable media before refreshing the local previews.
+
+The live restore, hard-stop/retry and lost-response drills passed using disposable workspaces. Private accounts now have workspace export, confirmed deletion and recent import history. The operator can inspect aggregate usage and selected event outcomes locally. The next decision is whether to stage a private hosted environment for independent review. Prepare an approved retention and deletion policy, encrypted backup schedule, alerting and incident ownership before admitting testers. See [readiness results](STATUS.md).

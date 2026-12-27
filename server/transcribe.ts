@@ -1,3 +1,7 @@
+import { buildProject } from "../src/project.ts";
+import type { RecordV1 } from "../src/store.ts";
+import { randomUUID } from "node:crypto";
+import { AccountError, type createAccounts } from "./accounts.ts";
 import { localOrigin } from "./local-origin.ts";
 import { execFile, spawn } from "node:child_process";
 import { constants } from "node:fs";
@@ -52,6 +56,7 @@ export function handleProgress(
 	req: IncomingMessage,
 	res: ServerResponse,
 	ownerId?: string,
+	lookup?: (jobId: string) => string | null,
 ) {
 	const job = new URLSearchParams(req.url?.split("?")[1]).get("job");
 	// Same-origin GETs usually omit Origin. Require browser fetch metadata in that case.
@@ -61,7 +66,7 @@ export function handleProgress(
 			? req.headers.origin === origin
 			: req.headers["sec-fetch-site"] === "same-origin";
 	let status = 200;
-	let body: Progress | { error: string };
+	let body: Progress | { error: string } | { state: string };
 	if (!origin || !sameOrigin) {
 		status = 403;
 		body = { error: "Open FIRSTCUT on localhost to check progress." };
@@ -72,8 +77,12 @@ export function handleProgress(
 		status = 400;
 		body = { error: "Invalid recording job." };
 	} else if (activeJob?.id !== job || activeJob.ownerId !== ownerId) {
-		status = 404;
-		body = { error: "This recording is not being processed." };
+		const state = lookup?.(job);
+		if (state) body = { state };
+		else {
+			status = 404;
+			body = { error: "This recording is not being processed." };
+		}
 	} else {
 		body = activeJob.progress;
 	}
@@ -378,18 +387,31 @@ export async function handleRecording(
 	req: IncomingMessage,
 	res: ServerResponse,
 	root: string,
-	billing?: { ownerId: string; reserve: (seconds: number) => () => void },
+	workspace?: {
+		ownerId: string;
+		tempPrefix: string;
+		begin: (
+			jobId: string,
+			storeProject: boolean,
+		) => ReturnType<ReturnType<typeof createAccounts>["beginTranscription"]>;
+	},
 ) {
-	let refund: (() => void) | undefined;
+	let job:
+		| ReturnType<ReturnType<typeof createAccounts>["beginTranscription"]>
+		| undefined;
 	const controller = new AbortController();
 	const cancel = () => controller.abort();
 	const timer = setTimeout(cancel, 25 * 60 * 1000);
 	res.once("close", cancel);
 	let owned = false;
+	let projectRecord: RecordV1 | undefined;
 	const progress: Progress = { stage: "uploading", percent: null };
 	let dir: string | undefined;
 	let status = 200;
-	let body: { transcript: string } | { error: string };
+	let body:
+		| { transcript: string }
+		| { entry: { record: RecordV1; revision: number } }
+		| { error: string };
 	try {
 		const format = checkRequest(req);
 		const id = req.headers["x-firstcut-job"];
@@ -400,7 +422,23 @@ export async function handleRecording(
 				429,
 				"A recording is already being transcribed. Try again when it finishes.",
 			);
-		activeJob = { id, progress, ownerId: billing?.ownerId };
+		const jobId = id ?? randomUUID();
+		let name: string | undefined;
+		if (workspace && req.headers["x-firstcut-project"] !== undefined) {
+			const header = req.headers["x-firstcut-project"];
+			if (typeof header === "string") {
+				try {
+					name = decodeURIComponent(header).trim();
+				} catch {}
+			}
+			if (!name || name.length > 120)
+				throw new ImportError(
+					400,
+					"Use a project name between 1 and 120 characters.",
+				);
+		}
+		job = workspace?.begin(jobId, name !== undefined);
+		activeJob = { id: jobId, progress, ownerId: workspace?.ownerId };
 		owned = true;
 		const speechDir = join(root, ".tools", "speech");
 		try {
@@ -416,7 +454,9 @@ export async function handleRecording(
 				"Local transcription needs its one-time setup on this Mac. See the README or import a transcript.",
 			);
 		}
-		dir = await mkdtemp(join(tmpdir(), "firstcut-speech-"));
+		dir = await mkdtemp(
+			workspace?.tempPrefix ?? join(tmpdir(), "firstcut-speech-"),
+		);
 		await receive(
 			req,
 			join(dir, `source.${format}`),
@@ -425,49 +465,78 @@ export async function handleRecording(
 		);
 		progress.stage = "decoding";
 		progress.percent = null;
-		body = {
-			transcript: await convertAndRecognize(
-				dir,
-				format,
-				speechDir,
-				controller.signal,
-				progress,
-				billing &&
-					((seconds) => {
-						try {
-							refund = billing.reserve(seconds);
-						} catch (error) {
-							if (
-								error instanceof Error &&
-								"status" in error &&
-								error.status === 429
-							)
-								throw new ImportError(429, error.message);
-							throw error;
-						}
-					}),
-			),
-		};
+		const transcript = await convertAndRecognize(
+			dir,
+			format,
+			speechDir,
+			controller.signal,
+			progress,
+			job?.reserve,
+		);
+		if (name) {
+			const project = buildProject(
+				name,
+				transcript,
+				true,
+				false,
+				undefined,
+				"whisper-local",
+			);
+			project.id = jobId;
+			projectRecord = { version: 1, project, annotations: {}, ratings: {} };
+			body = { entry: { record: projectRecord, revision: 1 } };
+		} else body = { transcript };
 	} catch (e) {
-		refund?.();
 		const diskFull = e instanceof Error && "code" in e && e.code === "ENOSPC";
-		status = e instanceof ImportError ? e.status : diskFull ? 507 : 500;
+		const known = e instanceof ImportError || e instanceof AccountError;
+		status = known ? e.status : diskFull ? 507 : 500;
 		body = {
-			error:
-				e instanceof ImportError
-					? e.message
-					: diskFull
-						? "This Mac ran out of temporary disk space. Free up space and retry."
-						: "Recording import failed. Retry with a supported file.",
+			error: known
+				? e.message
+				: diskFull
+					? "This Mac ran out of temporary disk space. Free up space and retry."
+					: "Recording import failed. Retry with a supported file.",
 		};
 	} finally {
 		clearTimeout(timer);
 		res.off("close", cancel);
 		try {
 			if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 2 });
+		} catch {
+			status = 500;
+			body = {
+				error:
+					"Temporary recording cleanup failed. Restart the private preview and retry.",
+			};
 		} finally {
 			if (owned) activeJob = undefined;
 		}
+	}
+	// A private app import saves the queued project in the same transaction
+	// as its usage charge. Reloading Radar can recover it after a lost response.
+	try {
+		const end =
+			controller.signal.aborted || res.destroyed
+				? "canceled"
+				: status === 200
+					? "succeeded"
+					: "failed";
+		job?.finish(end, end === "succeeded" ? projectRecord : undefined);
+		if (end === "canceled") {
+			status = 409;
+			body = {
+				error: "Recording import stopped. Retry with your original recording.",
+			};
+		}
+	} catch (error) {
+		job?.finish("failed");
+		status = error instanceof AccountError ? error.status : 500;
+		body = {
+			error:
+				error instanceof AccountError
+					? error.message
+					: "The recording project could not be saved. Check local storage and retry.",
+		};
 	}
 	if (!res.destroyed) {
 		res.writeHead(status, {

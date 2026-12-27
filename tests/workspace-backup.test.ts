@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { type TestContext } from "node:test";
+import { createAccounts } from "../server/accounts.ts";
+import {
+	backupWorkspace,
+	restoreWorkspace,
+} from "../server/workspace-backup.ts";
+
+function fixture(t: TestContext) {
+	const base = mkdtempSync(join(tmpdir(), "firstcut-copy-test-"));
+	t.after(() => rmSync(base, { recursive: true, force: true }));
+	const root = join(base, "app"),
+		live = join(base, "live");
+	mkdirSync(root);
+	createAccounts(live).close();
+	return {
+		base,
+		root,
+		live,
+		dbFile: join(live, "accounts.sqlite"),
+		snapshot: join(base, "snapshot.sqlite"),
+		restored: join(base, "restored"),
+	};
+}
+
+test("online backup includes committed WAL data and restores only the saved point in time", async (t) => {
+	const f = fixture(t);
+	const db = new DatabaseSync(f.dbFile);
+	try {
+		db.exec(
+			"PRAGMA wal_autocheckpoint=0; PRAGMA wal_checkpoint(TRUNCATE); PRAGMA foreign_keys=ON",
+		);
+		const user = db.prepare("INSERT INTO users VALUES(?,?,?,?)");
+		user.run("one", "one@example.invalid", "test-salt", "test-hash");
+		db.exec(
+			"INSERT INTO usage VALUES('one','2026-12',19); INSERT INTO sessions VALUES('test-session','one',234); INSERT INTO access_codes VALUES('invite','sample@example.invalid','test-digest',456)",
+		);
+		db.exec(
+			"INSERT INTO transcription_jobs(user_id,id,status,worker_pid,worker_started,attempt,month,seconds,updated_at) VALUES('one','job','running',1,'fixture','attempt','2026-12',11,456)",
+		);
+		assert.ok(statSync(`${f.dbFile}-wal`).size > 0);
+		await backupWorkspace(f.root, f.live, f.snapshot);
+		assert.equal(statSync(f.snapshot).mode & 0o777, 0o600);
+		user.run("two", "two@example.invalid", "another-salt", "another-hash");
+		const unchanged = readFileSync(f.snapshot);
+		await assert.rejects(backupWorkspace(f.root, f.live, f.snapshot));
+		assert.deepEqual(readFileSync(f.snapshot), unchanged);
+		await restoreWorkspace(f.root, f.snapshot, f.restored);
+		assert.equal(statSync(f.restored).mode & 0o777, 0o700);
+		assert.deepEqual(readdirSync(f.restored), ["accounts.sqlite"]);
+		const restoredFile = join(f.restored, "accounts.sqlite");
+		assert.equal(statSync(restoredFile).mode & 0o777, 0o600);
+		const restored = new DatabaseSync(restoredFile, { readOnly: true });
+		try {
+			assert.deepEqual(
+				restored
+					.prepare("SELECT id FROM users")
+					.all()
+					.map((r) => r.id),
+				["one"],
+			);
+			assert.equal(
+				restored.prepare("SELECT seconds FROM usage").get()?.seconds,
+				19,
+			);
+			assert.equal(
+				restored.prepare("SELECT status FROM transcription_jobs").get()?.status,
+				"interrupted",
+			);
+			assert.equal(
+				restored.prepare("SELECT digest FROM sessions").get(),
+				undefined,
+			);
+			assert.equal(
+				restored.prepare("SELECT digest FROM access_codes").get(),
+				undefined,
+			);
+		} finally {
+			restored.close();
+		}
+		assert.equal(
+			db.prepare("SELECT status FROM transcription_jobs").get()?.status,
+			"running",
+		);
+		assert.equal(
+			db.prepare("SELECT digest FROM sessions").get()?.digest,
+			"test-session",
+		);
+		assert.equal(
+			db.prepare("SELECT digest FROM access_codes").get()?.digest,
+			"test-digest",
+		);
+		await assert.rejects(restoreWorkspace(f.root, f.snapshot, f.restored));
+		assert.deepEqual(readFileSync(f.snapshot), unchanged);
+	} finally {
+		db.close();
+	}
+});
+
+test("restore validates format, exact schema, compatible version and foreign keys before publication", async (t) => {
+	const f = fixture(t);
+	await backupWorkspace(f.root, f.live, f.snapshot);
+	const alter = (sql: string) => {
+		const db = new DatabaseSync(f.snapshot);
+		try {
+			db.exec(sql);
+		} finally {
+			db.close();
+		}
+	};
+	alter("PRAGMA user_version=999");
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored),
+		/version/,
+	);
+	assert.equal(existsSync(f.restored), false);
+	alter(
+		"PRAGMA user_version=2; CREATE TRIGGER unrelated AFTER DELETE ON sessions BEGIN DELETE FROM users; END",
+	);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored),
+		/schema/,
+	);
+	assert.equal(existsSync(f.restored), false);
+	rmSync(f.snapshot);
+	await backupWorkspace(f.root, f.live, f.snapshot);
+	alter(
+		"PRAGMA foreign_keys=OFF; INSERT INTO usage VALUES('orphan','2026-12',10)",
+	);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored),
+		/integrity|foreign-key/,
+	);
+	assert.equal(existsSync(f.restored), false);
+	assert.ok(!readdirSync(f.base).some((n) => n.startsWith(".firstcut-")));
+});
+
+test("copy commands protect served paths, the source directory and existing targets", async (t) => {
+	const f = fixture(t);
+	const alias = join(f.base, "served-alias");
+	symlinkSync(f.root, alias, "dir");
+	await assert.rejects(
+		backupWorkspace(f.root, f.live, join(alias, "snap")),
+		/outside/,
+	);
+	await assert.rejects(
+		backupWorkspace(f.root, f.live, join(f.live, "snap")),
+		/outside/,
+	);
+	await backupWorkspace(f.root, f.live, f.snapshot);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, join(alias, "new")),
+		/outside/,
+	);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, join(f.live, "nested")),
+		/outside/,
+	);
+	const emptyLive = join(f.base, "empty-live");
+	mkdirSync(emptyLive);
+	const liveAlias = join(f.base, "live-alias");
+	symlinkSync(emptyLive, liveAlias, "dir");
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, join(liveAlias, "new"), emptyLive),
+		/outside/,
+	);
+	mkdirSync(f.restored);
+	await assert.rejects(restoreWorkspace(f.root, f.snapshot, f.restored));
+	assert.deepEqual(readdirSync(f.restored), []);
+});
+
+test("restoring an older database permits normal app migrations", async (t) => {
+	const f = fixture(t);
+	const db = new DatabaseSync(f.dbFile);
+	try {
+		db.exec(
+			"DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
+		);
+		db.exec(
+			"INSERT INTO users VALUES('legacy','legacy@example.invalid','s','h')",
+		);
+	} finally {
+		db.close();
+	}
+	await backupWorkspace(f.root, f.live, f.snapshot);
+	await restoreWorkspace(f.root, f.snapshot, f.restored);
+	createAccounts(f.restored).close();
+	const migrated = new DatabaseSync(join(f.restored, "accounts.sqlite"), {
+		readOnly: true,
+	});
+	try {
+		assert.equal(migrated.prepare("SELECT id FROM users").get()?.id, "legacy");
+		assert.ok(
+			Number(migrated.prepare("PRAGMA user_version").get()?.user_version) >= 3,
+		);
+	} finally {
+		migrated.close();
+	}
+});

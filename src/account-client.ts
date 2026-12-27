@@ -50,12 +50,12 @@ export function checkAccountResponse(response: Response) {
 	if (response.status === 401 || response.status === 412) resetWorkspace();
 }
 
-async function json<T>(
+async function requestJson(
 	path: string,
 	method = "GET",
 	body?: unknown,
 	protectedRoute = false,
-): Promise<T> {
+): Promise<Response> {
 	const headers: Record<string, string> = protectedRoute
 		? accountHeaders()
 		: {};
@@ -73,10 +73,11 @@ async function json<T>(
 		throw new Error(
 			"The workspace service is unavailable. Restart the local launcher and retry.",
 		);
-	const result = await response.json();
 	if (!response.ok) {
+		const result = await response.json();
 		if (
 			protectedRoute &&
+			path.startsWith("/api/account/projects/") &&
 			(response.status === 409 || response.status === 404)
 		) {
 			// A stale revision must never overwrite another tab's saved edit.
@@ -88,7 +89,17 @@ async function json<T>(
 				: "The workspace request failed.",
 		);
 	}
-	return result;
+	return response;
+}
+
+async function json<T>(
+	path: string,
+	method = "GET",
+	body?: unknown,
+	protectedRoute = false,
+): Promise<T> {
+	const response = await requestJson(path, method, body, protectedRoute);
+	return response.json();
 }
 
 export async function startWorkspace() {
@@ -148,13 +159,54 @@ export async function authenticate(
 	changes?.postMessage("changed");
 	if (action !== "recover") resetWorkspace();
 }
-export async function logout() {
-	await json("/api/account/logout", "POST", {}, true);
+function leaveAccount() {
 	history.replaceState(null, "", location.pathname + location.search);
 	changes?.postMessage("changed");
 	resetWorkspace();
 }
 
+export async function logout() {
+	await json("/api/account/logout", "POST", {}, true);
+	leaveAccount();
+}
+
+export async function exportWorkspace() {
+	const owner = account?.id;
+	const response = await requestJson(
+		"/api/account/export",
+		"GET",
+		undefined,
+		true,
+	);
+	const file = await response.blob();
+	if (!owner || owner !== account?.id || resetting)
+		throw new Error("The workspace session changed.");
+	return file;
+}
+
+export async function deleteAccount(password: string, confirmation: string) {
+	await json("/api/account/delete", "POST", { password, confirmation }, true);
+	leaveAccount();
+}
+
+export function savedRecordingProject(
+	entry: Entry,
+	jobId: string,
+	expectedOwner: string,
+) {
+	if (resetting || account?.id !== expectedOwner)
+		throw new Error("The workspace session changed.");
+	if (
+		entry?.revision !== 1 ||
+		entry.record?.version !== 1 ||
+		entry.record.project?.id !== jobId
+	)
+		throw new Error(
+			"Could not confirm the saved recording. Reload Radar to check your projects.",
+		);
+	entries.set(jobId, entry);
+	return readPrivate(jobId).project;
+}
 export function privateIds() {
 	return [...entries.keys()];
 }
@@ -190,4 +242,15 @@ export async function removePrivate(id: string) {
 		true,
 	);
 	entries.delete(id);
+}
+
+export function recentRecordingJobs() {
+	return json<{
+		jobs: {
+			id: string;
+			state: "running" | "succeeded" | "canceled" | "failed" | "interrupted";
+			seconds: number;
+			updated: number;
+		}[];
+	}>("/api/account/recording-jobs", "GET", undefined, true);
 }

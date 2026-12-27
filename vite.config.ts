@@ -1,3 +1,5 @@
+import { auditOperation } from "./server/operations.ts";
+import { recordingWorkPrefix } from "./server/recording-work.ts";
 import { realpathSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
@@ -17,12 +19,17 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 	const root = realpathSync(server.config.root);
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
+	let tempPrefix: string | undefined;
 	if (privateMode) {
-		accounts = createAccounts(accountDirectory(root));
+		const directory = accountDirectory(root);
+		tempPrefix = recordingWorkPrefix(directory);
+		accounts = createAccounts(directory);
+		accounts.recoverTranscriptions();
 		server.httpServer?.once("close", () => accounts?.close());
 	}
 	server.middlewares.use((req, res, next) => {
 		const path = req.url?.split("?")[0];
+		if (privateMode) auditOperation(req.method, path, res);
 		if (path === "/api/workspace-mode") {
 			if (req.method !== "GET")
 				return json(res, 405, { error: "Use GET to read the workspace mode." });
@@ -47,18 +54,26 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 			return json(res, 412, {
 				error: "Your signed-in account changed. Reload this workspace.",
 			});
-		if (path === "/api/transcribe/progress")
-			return handleProgress(req, res, ownerId);
 		const api = accounts;
-		const billing =
-			api && ownerId
+		if (path === "/api/transcribe/progress")
+			return handleProgress(
+				req,
+				res,
+				ownerId,
+				api && ownerId
+					? (jobId) => api.transcriptionStatus(ownerId, jobId)
+					: undefined,
+			);
+		const workspace =
+			api && ownerId && tempPrefix
 				? {
 						ownerId,
-						reserve: (seconds: number) =>
-							api.reserveTranscription(ownerId, seconds),
+						tempPrefix,
+						begin: (jobId: string, storeProject: boolean) =>
+							api.beginTranscription(ownerId, jobId, storeProject),
 					}
 				: undefined;
-		void handleRecording(req, res, root, billing).catch(() => {
+		void handleRecording(req, res, root, workspace).catch(() => {
 			if (!res.headersSent && !res.destroyed)
 				json(res, 500, {
 					error: "Recording cleanup failed. Check temporary storage and retry.",

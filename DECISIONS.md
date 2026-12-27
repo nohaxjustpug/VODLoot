@@ -36,3 +36,10 @@ Report stage-local progress from uploaded bytes and native Whisper callbacks, wi
 
 ## Visitor and account home
 Use the server-confirmed session to select the home page. Visitors can inspect source context from the built-in example without creating a project. Signed-in users land in Radar, and existing workspace links remain usable. Keep the guest call to action tied to invitation-based signup until the subscription launch gate.
+
+## Recoverable private imports and account data
+
+- Reserve decoded seconds before recognition. Commit a private recording project, usage and job success in one SQLite transaction. Use the same job ID to recognize duplicate attempts. After a crash, release dead-worker reservations and clear their temporary media. The transcript-only API remains available to callers that manage their own persistence.
+- Keep recent import outcomes for up to 30 days of active use, pruning older completed attempts on subsequent access. The monthly usage ledger is separate. Settings shows the ten most recent attempts. Operator event logs contain fixed event labels, time and result codes. Logs omit account identifiers, source filenames and transcript text.
+- Use validated online snapshots for the local operator. Restore only to a new directory, remove copied sessions and access codes, and interrupt copied active jobs. A restored snapshot requires reconciliation of later deletions and credential changes before reactivation.
+- Allow each owner to download their workspace and delete their live account after reauthentication. Backup expiry, hosted incident handling and the independent review belong to the external-admission gate.

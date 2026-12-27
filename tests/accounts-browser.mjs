@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { X509Certificate, createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -13,7 +13,8 @@ const tls = process.env.FIRSTCUT_TEST_TLS === "1";
 process.env.FIRSTCUT_ACCOUNT_DIR = directory;
 process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 let server, browser;
-let password = "Local example only 815!";
+const originalPassword = "Local example only 815!";
+let password = originalPassword;
 function issueCode(kind, email) {
 	return execFileSync(
 		process.execPath,
@@ -110,7 +111,7 @@ try {
 			0,
 		);
 	}
-	async function auth(email, register) {
+	async function auth(email, register, credential = password) {
 		if (register) {
 			await button("Create account").click();
 			await page.getByLabel("Invitation code").fill(issueCode("invite", email));
@@ -118,7 +119,7 @@ try {
 			await button("Sign in").click();
 		}
 		await page.getByLabel("Email", { exact: true }).fill(email);
-		await page.getByLabel("Password", { exact: true }).fill(password);
+		await page.getByLabel("Password", { exact: true }).fill(credential);
 		await button(register ? "Create account" : "Sign in").click();
 		await checkRadar();
 	}
@@ -221,6 +222,12 @@ try {
 		},
 	);
 	assert.equal(staleWrite.status(), 412);
+	await button("Explore sample").click();
+	await button("Save to Vault").last().click();
+	await button("Saved to Vault").waitFor();
+	const bravoProjects = await projects();
+	assert.equal(bravoProjects.length, 1);
+	assert.notEqual(bravoProjects[0].record.project.id, record.project.id);
 	await logout();
 	await auth("alpha@example.invalid", false);
 	assert.equal((await projects())[0].record.project.id, record.project.id);
@@ -301,6 +308,126 @@ try {
 	);
 	console.log(
 		`PASS ${tls ? "HTTPS with Secure cookie" : "loopback HTTP"}: invitation required, operator recovery and original project access`,
+	);
+	await settings();
+	const ownerState = await session();
+	const ownerProjects = await projects();
+	const [download] = await Promise.all([
+		page.waitForEvent("download"),
+		button("Export workspace").click(),
+	]);
+	assert.equal(download.suggestedFilename(), "firstcut-workspace.json");
+	assert.equal(await download.failure(), null);
+	const contents = await readFile(await download.path(), "utf8");
+	const archive = JSON.parse(contents);
+	assert.deepEqual(
+		Object.keys(archive).sort(),
+		[
+			"version",
+			"account",
+			"projects",
+			"usage",
+			"monthlyUsage",
+			"recordingJobs",
+		].sort(),
+	);
+	assert.equal(archive.version, 1);
+	assert.deepEqual(archive.usage, ownerState.usage);
+	assert.equal(
+		archive.monthlyUsage.reduce((total, row) => total + row.seconds, 0),
+		ownerState.usage.usedSeconds,
+	);
+	const jobList = await page.evaluate(
+		async (owner) =>
+			(
+				await (
+					await fetch("/api/account/recording-jobs", {
+						headers: { "X-Firstcut-Account": owner },
+					})
+				).json()
+			).jobs,
+		uid,
+	);
+	assert.deepEqual(archive.recordingJobs, jobList);
+	assert.deepEqual(archive.account, ownerState.account);
+	assert.deepEqual(archive.projects, ownerProjects);
+	const oldCookies = await context.cookies();
+	const oldSession = oldCookies.find((c) => c.name === "firstcut_session");
+	assert.ok(oldSession?.value);
+	for (const excluded of [
+		oldSession.value,
+		password,
+		originalPassword,
+		"bravo@example.invalid",
+		bravoProjects[0].record.project.id,
+	])
+		assert.ok(
+			!contents.includes(excluded),
+			"Export contained credentials or another workspace",
+		);
+	assert.ok(
+		!/"(?:password(?:_hash)?|salt|sessions?|access_codes|token|digest|worker_pid)"\s*:/i.test(
+			contents,
+		),
+		"Export contains internal credentials or worker metadata",
+	);
+
+	await button("Delete account").click();
+	const deletion = page.getByRole("dialog");
+	await deletion.getByRole("button", { name: "Cancel", exact: true }).click();
+	await deletion.waitFor({ state: "hidden" });
+	assert.deepEqual((await session()).account, ownerState.account);
+
+	await button("Delete account").click();
+	await deletion
+		.getByLabel("Current password")
+		.fill("Incorrect private password");
+	const confirmation = deletion.getByLabel("Type DELETE", { exact: true });
+	await confirmation.fill("KEEP");
+	await deletion
+		.getByRole("button", { name: "Delete permanently", exact: true })
+		.click();
+	assert.equal(
+		await confirmation.evaluate((input) => input.validity.patternMismatch),
+		true,
+	);
+	await confirmation.fill("DELETE");
+	await deletion
+		.getByRole("button", { name: "Delete permanently", exact: true })
+		.click();
+	await deletion
+		.getByRole("alert")
+		.filter({ hasText: /current password was incorrect/i })
+		.waitFor();
+	assert.deepEqual(await projects(), ownerProjects);
+	await deletion.getByLabel("Current password").fill(password);
+	await deletion
+		.getByRole("button", { name: "Delete permanently", exact: true })
+		.click();
+	await checkVisitor();
+	assert.equal((await session()).account, null);
+	const replay = await browser.newContext({ ignoreHTTPSErrors: tls });
+	try {
+		await replay.addCookies([oldSession]);
+		const res = await replay.request.get(`${base}/api/account/projects`, {
+			headers: { Origin: base, "X-Firstcut-Account": uid },
+		});
+		assert.equal(res.status(), 401);
+	} finally {
+		await replay.close();
+	}
+	await button("Sign in").click();
+	await page.getByLabel("Email", { exact: true }).fill(email);
+	await page.getByLabel("Password", { exact: true }).fill(password);
+	await button("Sign in").click();
+	await page.waitForFunction(() =>
+		document.querySelector("#auth-error")?.textContent.trim(),
+	);
+	assert.equal((await session()).account, null);
+	await auth("bravo@example.invalid", false, originalPassword);
+	assert.deepEqual(await projects(), bravoProjects);
+	console.log(
+		"PASS owner-only JSON download, canceled and incorrect-password deletion, session revocation, deleted account sign-in refusal and surviving workspace",
 	);
 	assert.deepEqual(errors, []);
 } finally {

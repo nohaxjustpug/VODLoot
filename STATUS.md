@@ -2,6 +2,18 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Phase 2 recovery and privacy checkpoint
+
+**Decision: continue founder testing locally. Hold external invitations.** Private recording imports now save the transcript project and settle its minutes together. Radar can pick up a saved project after a lost completion response. Settings shows the last ten recording attempts, supports downloading the account's workspace, and requires a password and typed confirmation to delete the account.
+
+- Lint, strict type checking, all 54 unit/integration tests and the production build passed on the prepared Mac. Six desktop/mobile browser scenarios passed. Both original WAV and MP4 recordings reached Radar, Vault and JSON download with real local Whisper. Chrome decoded the single and sequence MP4 exports and verified their picture and sound order.
+- A disposable private server was force-stopped during actual speech recognition with 20 seconds reserved. Restart marked the job interrupted, released all 20 seconds and removed temporary media. Retrying, discarding the success response, replaying the request and restarting again left one queued transcript project and exactly 20 seconds used. The duplicate request returned HTTP 409. The drill checked the operator report and event fields.
+- A live snapshot restored into a new directory passed application reads for Vault notes, a cut draft, 20 seconds of usage and two isolated accounts. The restored app rejected the old session, excluded post-snapshot changes and accepted a fresh login. No founder database was restored or replaced.
+- HTTP and HTTPS browser account suites passed, including export of only the owner's data, cancellation, wrong-password refusal, session revocation and successful login to the surviving second workspace. During development a deletion test read an interim message as the password failure. It now waits for the actual server response. Review also uncovered a charge-before-save gap, fixed and covered by the lost-response drill.
+- Tests used disposable accounts and original fixtures. Incremental spend was **$0**. Speech recognition and media export ran locally. Candidate ranking still uses the deterministic mock.
+
+**Before external access**, select and approve a private hosting and TLS environment, backup encryption and retention (including deletion after restore), monitoring and incident ownership. Run an independent security/privacy and multi-user review against that configuration, then return to the founder for the invitation decision. Paid-provider configuration and production billing require separate approval. [Operator instructions and test commands](README.md)
+
 ## Visitor landing and signed-in home
 
 The private app home gives signed-out visitors a read-only original sample, plus sign-in and invitation-based registration. Opening a sample passage creates no private project. On signup or return, the account home opens Radar with its source import and existing projects. Old Overview links resolve to Radar. Signed-in Vault and Settings bookmarks open directly. Sign-out returns to the visitor home. The standalone demo remains on port 44173.

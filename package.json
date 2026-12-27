@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
-    "lint": "biome lint src tests server scripts/account-access.ts vite.config.ts",
+    "lint": "biome lint src tests server scripts/*.ts vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "build": "vite build",
@@ -19,7 +19,10 @@
     "beta": "FIRSTCUT_PRIVATE_ACCOUNTS=1 vite preview --host 127.0.0.1 --port 44174 --strictPort",
     "test:accounts": "node tests/accounts-browser.mjs",
     "test:editor": "node tests/cut-editor.browser.mjs",
-    "access": "node scripts/account-access.ts"
+    "access": "node scripts/account-access.ts",
+    "workspace": "node scripts/workspace-backup.ts",
+    "test:restore": "node tests/restore-browser.mjs",
+    "test:restart": "node tests/recording-restart.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

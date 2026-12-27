@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -339,9 +341,12 @@ test("seconds are reserved per account and UTC month, including refunds across r
 	const f = setup(t),
 		owner = await f.account();
 	const id = owner["x-firstcut-account"];
-	const refund = f.api.reserveTranscription(id, 7199.1);
+	const first = f.api.beginTranscription(id, randomUUID());
+	first.reserve(7199.1);
+	first.reserve(7200);
+	const second = f.api.beginTranscription(id, randomUUID());
 	assert.throws(
-		() => f.api.reserveTranscription(id, 0.1),
+		() => second.reserve(0.1),
 		(e: unknown) => e instanceof AccountError && e.status === 429,
 	);
 	const usage = async () =>
@@ -349,13 +354,13 @@ test("seconds are reserved per account and UTC month, including refunds across r
 	assert.equal((await usage()).usedSeconds, 7200);
 	f.advance(3600000);
 	assert.equal((await usage()).usedSeconds, 0);
-	const other = f.api.reserveTranscription(id, 400);
-	refund();
-	refund();
+	second.reserve(400);
+	first.finish("failed");
+	first.finish("failed");
 	assert.equal((await usage()).usedSeconds, 400);
-	other();
+	second.finish("canceled");
 	assert.equal((await usage()).usedSeconds, 0);
-	assert.throws(() => f.api.reserveTranscription(id, NaN), /duration/);
+	assert.throws(() => second.reserve(NaN), /duration/);
 });
 test("failed sign-ins have a persistent time-limited attempt budget", async (t) => {
 	const f = setup(t);
@@ -519,7 +524,9 @@ test("version one workspaces keep accounts and projects after migration", async 
 	// Version 1 has the same workspace tables and no access_codes table.
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
-		legacy.exec("DROP TABLE access_codes; PRAGMA user_version=1;");
+		legacy.exec(
+			"DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
+		);
 	} finally {
 		legacy.close();
 	}
@@ -544,4 +551,564 @@ test("version one workspaces keep accounts and projects after migration", async 
 		403,
 	);
 	await f.account("new@example.test");
+});
+
+test("job reservations convert to one charge in the month reserved; retry and history are owner scoped", async (t) => {
+	const f = setup(t);
+	const owner = await f.account();
+	const other = await f.account("other@example.invalid");
+	const uid = owner["x-firstcut-account"],
+		id = randomUUID();
+	const first = f.api.beginTranscription(uid, id);
+	assert.throws(() => f.api.beginTranscription(uid, id), /already running/);
+	assert.throws(() => first.finish("succeeded"), /measured duration/);
+	first.reserve(2.3);
+	assert.throws(() => first.reserve(4), /already has a duration/);
+	first.finish("canceled");
+	const retry = f.api.beginTranscription(uid, id);
+	retry.reserve(8);
+	first.finish("failed"); // Delayed cancellation from the old attempt.
+	assert.equal(f.api.transcriptionStatus(uid, id), "running");
+	f.advance(3600000);
+	retry.finish("succeeded");
+	retry.finish("succeeded");
+	retry.finish("failed");
+	assert.equal(f.api.transcriptionStatus(uid, id), "succeeded");
+	assert.throws(() => f.api.beginTranscription(uid, id), /completed/);
+	assert.equal(
+		(await f.request("GET", "session", undefined, owner)).body.usage
+			.usedSeconds,
+		0,
+	);
+	f.advance(-3600000);
+	assert.equal(
+		(await f.request("GET", "session", undefined, owner)).body.usage
+			.usedSeconds,
+		8,
+	);
+	assert.equal(
+		f.api.transcriptionStatus(other["x-firstcut-account"], id),
+		null,
+	);
+	assert.deepEqual(
+		(await f.request("GET", "recording-jobs", undefined, other)).body.jobs,
+		[],
+	);
+	const separate = f.api.beginTranscription(other["x-firstcut-account"], id);
+	separate.reserve(4);
+	separate.finish("succeeded");
+	assert.equal(
+		(await f.request("GET", "recording-jobs", undefined, other)).body.jobs[0]
+			.seconds,
+		4,
+	);
+	for (let n = 0; n < 10; n++) {
+		f.advance(3600000);
+		f.api.beginTranscription(uid, randomUUID()).finish("failed");
+	}
+	const jobs = (await f.request("GET", "recording-jobs", undefined, owner)).body
+		.jobs;
+	assert.equal(jobs.length, 10);
+	assert.ok(jobs.every((job: { id: string }) => job.id !== id));
+	assert.deepEqual(Object.keys(jobs[0]).sort(), [
+		"id",
+		"seconds",
+		"state",
+		"updated",
+	]);
+	assert.equal((await f.request("GET", "recording-jobs")).status, 401);
+});
+
+test("recovering a dead worker releases its reservation and preserves a live worker's and completed charges", async (t) => {
+	const f = setup(t);
+	const owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	const usage = async () =>
+		(await f.request("GET", "session", undefined, owner)).body.usage
+			.usedSeconds;
+	const done = f.api.beginTranscription(uid, randomUUID());
+	done.reserve(6);
+	done.finish("succeeded");
+	const live = f.api.beginTranscription(uid, randomUUID());
+	live.reserve(2);
+	const id = randomUUID();
+	const moduleUrl = new URL("../server/accounts.ts", import.meta.url).href;
+	const child = spawn(
+		process.execPath,
+		[
+			"--input-type=module",
+			"-e",
+			`
+		import {createAccounts} from ${JSON.stringify(moduleUrl)};
+		const [directory,uid,id]=process.argv.slice(1);
+		const worker=createAccounts(directory,()=>Date.UTC(2026,0,31,23));
+		worker.beginTranscription(uid,id).reserve(5);
+		process.send("reserved");
+		setInterval(()=>{},10000);
+	`,
+			f.dir,
+			uid,
+			id,
+		],
+		{ stdio: ["ignore", "ignore", "inherit", "ipc"] },
+	);
+	const exited = once(child, "exit");
+	t.after(() => {
+		if (child.exitCode === null && child.signalCode === null) child.kill();
+	});
+	await Promise.race([
+		once(child, "message"),
+		exited.then(() => {
+			throw Error("Worker exited without reserving quota.");
+		}),
+	]);
+	f.api.recoverTranscriptions();
+	assert.equal(await usage(), 13);
+	child.kill("SIGKILL");
+	await exited;
+	f.api.recoverTranscriptions();
+	assert.equal(f.api.transcriptionStatus(uid, id), "interrupted");
+	assert.equal(await usage(), 8);
+	const retry = f.api.beginTranscription(uid, id);
+	retry.reserve(5);
+	retry.finish("succeeded");
+	f.api.recoverTranscriptions();
+	assert.equal(await usage(), 13);
+	live.finish("failed");
+	assert.equal(await usage(), 11);
+	f.reopen();
+	assert.equal(await usage(), 11);
+	assert.equal(f.api.transcriptionStatus(uid, id), "succeeded");
+});
+
+test("migrating version two preserves settled usage and expiring invitations", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		id = owner["x-firstcut-account"];
+	const email = "invited@example.invalid",
+		code = f.api.issueCode("invite", email);
+	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
+	try {
+		legacy.exec("DROP TABLE transcription_jobs; PRAGMA user_version=2");
+		legacy.prepare("INSERT INTO usage VALUES (?,?,?)").run(id, "2026-01", 87);
+	} finally {
+		legacy.close();
+	}
+	f.reopen();
+	f.api.recoverTranscriptions();
+	assert.equal(
+		(await f.request("GET", "session", undefined, owner)).body.usage
+			.usedSeconds,
+		87,
+	);
+	assert.equal(
+		(
+			await f.request("POST", "register", {
+				email,
+				password: credentials.password,
+				code,
+			})
+		).status,
+		200,
+	);
+});
+
+test("terminal job metadata expires after 30 days without dropping reservations or monthly usage", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	const id = randomUUID(),
+		activeId = randomUUID();
+	const completed = f.api.beginTranscription(uid, id);
+	completed.reserve(24);
+	completed.finish("succeeded");
+	const active = f.api.beginTranscription(uid, activeId);
+	active.reserve(60);
+	const retention = 30 * 24 * 3600000;
+	f.advance(retention - 1);
+	assert.throws(() => f.api.beginTranscription(uid, id), /completed/);
+	f.advance(1);
+	f.api.recoverTranscriptions();
+	assert.equal(f.api.transcriptionStatus(uid, id), null);
+	assert.equal(f.api.transcriptionStatus(uid, activeId), "running");
+	const db = new DatabaseSync(join(f.dir, "accounts.sqlite"), {
+		readOnly: true,
+	});
+	try {
+		assert.equal(
+			db
+				.prepare("SELECT COUNT(*) AS n FROM transcription_jobs WHERE id=?")
+				.get(id)?.n,
+			0,
+		);
+		assert.equal(
+			db
+				.prepare("SELECT seconds FROM usage WHERE user_id=? AND month=?")
+				.get(uid, "2026-01")?.seconds,
+			24,
+		);
+	} finally {
+		db.close();
+	}
+	const newAttempt = f.api.beginTranscription(uid, id);
+	newAttempt.finish("failed");
+	active.finish("canceled");
+});
+
+test("export delivers the complete owner workspace and omits other users and credentials", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		other = await f.account("other@example.invalid"),
+		uid = owner["x-firstcut-account"];
+	const item = record(),
+		privateItem = record(randomUUID(), "Different workspace");
+	item.annotations = {
+		kept: { notes: "Testing note", status: "planned", tags: ["test"] },
+	};
+	await f.request(
+		"PUT",
+		`projects/${item.project.id}`,
+		{ record: item, revision: 0 },
+		owner,
+	);
+	await f.request(
+		"PUT",
+		`projects/${privateItem.project.id}`,
+		{ record: privateItem, revision: 0 },
+		other,
+	);
+	const job = f.api.beginTranscription(uid, randomUUID());
+	job.reserve(17);
+	job.finish("succeeded");
+	const active = f.api.beginTranscription(uid, randomUUID());
+	active.reserve(6);
+	for (let i = 0; i < 10; i++)
+		f.api.beginTranscription(uid, randomUUID()).finish("failed");
+	const result = await f.request("GET", "export", undefined, owner);
+	assert.equal(result.status, 200);
+	assert.equal(result.headers["Cache-Control"], "no-store");
+	const x = result.body;
+	assert.deepEqual(Object.keys(x).sort(), [
+		"account",
+		"monthlyUsage",
+		"projects",
+		"recordingJobs",
+		"usage",
+		"version",
+	]);
+	assert.deepEqual(x.account, { id: uid, email: credentials.email });
+	assert.equal(x.version, 1);
+	assert.deepEqual(x.projects, [{ record: item, revision: 1 }]);
+	assert.equal(x.usage.usedSeconds, 23);
+	assert.deepEqual(x.monthlyUsage, [{ month: "2026-01", seconds: 17 }]);
+	assert.equal(x.recordingJobs.length, 12);
+	assert.ok(
+		x.recordingJobs.every(
+			(j: object) =>
+				JSON.stringify(Object.keys(j).sort()) ===
+				JSON.stringify(["id", "seconds", "state", "updated"]),
+		),
+	);
+	assert.equal((await f.request("GET", "export")).status, 401);
+	assert.equal(
+		(
+			await f.request("GET", "export", undefined, {
+				...owner,
+				origin: "https://example.invalid",
+			})
+		).status,
+		403,
+	);
+	assert.equal(
+		(
+			await f.request("GET", "export", undefined, {
+				...other,
+				"x-firstcut-account": uid,
+			})
+		).status,
+		412,
+	);
+	active.finish("canceled");
+});
+test("account deletion rechecks credentials and removes only the owner's live data and credentials", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		other = await f.account("other@example.invalid"),
+		uid = owner["x-firstcut-account"];
+	const item = record();
+	for (const headers of [owner, other]) {
+		assert.equal(
+			(
+				await f.request(
+					"PUT",
+					`projects/${item.project.id}`,
+					{ record: item, revision: 0 },
+					headers,
+				)
+			).status,
+			200,
+		);
+		const job = f.api.beginTranscription(
+			headers["x-firstcut-account"],
+			randomUUID(),
+		);
+		job.reserve(31);
+		job.finish("succeeded");
+	}
+	const confirmation = {
+		password: credentials.password,
+		confirmation: "DELETE",
+	};
+	const otherSession = await f.request("POST", "login", credentials);
+	const recovery = f.api.issueCode("recover", credentials.email);
+	assert.equal((await f.request("POST", "delete", confirmation)).status, 401);
+	assert.equal(
+		(
+			await f.request("POST", "delete", confirmation, {
+				...owner,
+				origin: "https://other.invalid",
+			})
+		).status,
+		403,
+	);
+	assert.equal(
+		(
+			await f.request("POST", "delete", confirmation, {
+				...owner,
+				"x-firstcut-account": other["x-firstcut-account"],
+			})
+		).status,
+		412,
+	);
+	assert.equal(
+		(
+			await f.request(
+				"POST",
+				"delete",
+				{ ...confirmation, confirmation: "" },
+				owner,
+			)
+		).status,
+		400,
+	);
+	assert.equal(
+		(
+			await f.request(
+				"POST",
+				"delete",
+				{ ...confirmation, password: "incorrect password" },
+				owner,
+			)
+		).status,
+		403,
+	);
+	const active = f.api.beginTranscription(uid, randomUUID());
+	active.reserve(10);
+	assert.equal(
+		(await f.request("POST", "delete", confirmation, owner)).status,
+		409,
+	);
+	active.finish("canceled");
+	const otherActive = f.api.beginTranscription(
+		other["x-firstcut-account"],
+		randomUUID(),
+	);
+	otherActive.reserve(4);
+	const res = await f.request("POST", "delete", confirmation, owner);
+	assert.equal(res.status, 200);
+	assert.deepEqual(res.body, { account: null, usage: null });
+	assert.match(res.headers["Set-Cookie"], /Max-Age=0/);
+	for (const cookie of [owner.cookie, otherSession.cookie])
+		assert.equal(
+			(await f.request("GET", "session", undefined, { cookie })).body.account,
+			null,
+		);
+	const verify = new DatabaseSync(join(f.dir, "accounts.sqlite"), {
+		readOnly: true,
+	});
+	try {
+		for (const table of [
+			"sessions",
+			"projects",
+			"usage",
+			"transcription_jobs",
+		]) {
+			assert.equal(
+				verify
+					.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id=?`)
+					.get(uid)?.n,
+				0,
+			);
+		}
+		assert.equal(
+			verify
+				.prepare("SELECT COUNT(*) AS n FROM attempts WHERE key=?")
+				.get(`email:${credentials.email}`)?.n,
+			0,
+		);
+		assert.equal(
+			verify
+				.prepare("SELECT COUNT(*) AS n FROM access_codes WHERE email=?")
+				.get(credentials.email)?.n,
+			0,
+		);
+	} finally {
+		verify.close();
+	}
+	assert.equal((await f.request("POST", "login", credentials)).status, 401);
+	assert.equal(
+		(await f.request("POST", "recover", { ...credentials, code: recovery }))
+			.status,
+		403,
+	);
+	assert.equal(
+		(await f.request("GET", "export", undefined, other)).body.usage.usedSeconds,
+		35,
+	);
+	assert.equal(
+		(await f.request("GET", "projects", undefined, other)).body.projects[0]
+			.record.project.id,
+		item.project.id,
+	);
+	otherActive.finish("canceled");
+});
+
+test("deletion cannot complete after logout during password verification", async (t) => {
+	const f = setup(t),
+		owner = await f.account();
+	const check = new DatabaseSync(join(f.dir, "accounts.sqlite"), {
+		readOnly: true,
+	});
+	try {
+		const deleting = f.request(
+			"POST",
+			"delete",
+			{ password: credentials.password, confirmation: "DELETE" },
+			owner,
+		);
+		// Wait for the attempt to start hashing before revoking this particular session.
+		const deadline = Date.now() + 3000;
+		while (
+			!check
+				.prepare("SELECT 1 FROM attempts WHERE key=?")
+				.get(`email:${credentials.email}`)
+		) {
+			assert.ok(Date.now() < deadline);
+			await new Promise((resolve) => setImmediate(resolve));
+		}
+		assert.equal((await f.request("POST", "logout", {}, owner)).status, 200);
+		assert.equal((await deleting).status, 401);
+		assert.equal((await f.request("POST", "login", credentials)).status, 200);
+	} finally {
+		check.close();
+	}
+});
+
+test("private recording charges only alongside a validated, recoverable project", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	const id = randomUUID(),
+		handle = f.api.beginTranscription(uid, id, true);
+	handle.reserve(17);
+	const data = record(id);
+	data.project.status = "queued";
+	data.project.sample = false;
+	data.project.transcriptOrigin = "whisper-local";
+	assert.throws(() => handle.finish("succeeded"), /Invalid project record/);
+	assert.throws(
+		() => handle.finish("succeeded", record(randomUUID())),
+		/failed validation/,
+	);
+	assert.equal(
+		(await f.request("GET", "export", undefined, owner)).body.monthlyUsage
+			.length,
+		0,
+	);
+	handle.finish("succeeded", data);
+	handle.finish("succeeded", data);
+	f.reopen();
+	const saved = (await f.request("GET", "export", undefined, owner)).body;
+	assert.deepEqual(saved.projects, [{ record: data, revision: 1 }]);
+	assert.deepEqual(saved.monthlyUsage, [{ month: "2026-01", seconds: 17 }]);
+	assert.equal(f.api.transcriptionStatus(uid, id), "succeeded");
+	assert.throws(
+		() => f.api.beginTranscription(uid, id, true),
+		(err) => err instanceof AccountError && err.status === 409,
+	);
+});
+test("recording import checks available project slots twice and refunds failed commits", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	async function add() {
+		const data = record();
+		assert.equal(
+			(
+				await f.request(
+					"PUT",
+					`projects/${data.project.id}`,
+					{ record: data, revision: 0 },
+					owner,
+				)
+			).status,
+			200,
+		);
+	}
+	for (let i = 0; i < 19; i++) await add();
+	const id = randomUUID(),
+		handle = f.api.beginTranscription(uid, id, true);
+	handle.reserve(20);
+	await add();
+	assert.throws(
+		() => handle.finish("succeeded", record(id)),
+		(err) => err instanceof AccountError && err.status === 429,
+	);
+	handle.finish("failed");
+	const untouched = randomUUID();
+	assert.throws(
+		() => f.api.beginTranscription(uid, untouched, true),
+		(err) => err instanceof AccountError && err.status === 429,
+	);
+	assert.equal(f.api.transcriptionStatus(uid, untouched), null);
+	const snapshot = (await f.request("GET", "export", undefined, owner)).body;
+	assert.equal(snapshot.usage.usedSeconds, 0);
+	assert.deepEqual(snapshot.monthlyUsage, []);
+	assert.equal(snapshot.projects.length, 20);
+	assert.ok(
+		snapshot.projects.every(
+			(p: { record: { project: { id: string } } }) =>
+				p.record.project.id !== id,
+		),
+	);
+	assert.equal(f.api.transcriptionStatus(uid, id), "failed");
+});
+test("concurrent save with the same project ID cannot be overwritten by recording completion", async (t) => {
+	const f = setup(t),
+		owner = await f.account(),
+		uid = owner["x-firstcut-account"];
+	const id = randomUUID(),
+		handle = f.api.beginTranscription(uid, id, true);
+	handle.reserve(9);
+	const own = record(id, "Concurrent import");
+	assert.equal(
+		(
+			await f.request(
+				"PUT",
+				`projects/${id}`,
+				{ record: own, revision: 0 },
+				owner,
+			)
+		).status,
+		200,
+	);
+	assert.throws(
+		() => handle.finish("succeeded", record(id, "Recording")),
+		(err) => err instanceof AccountError && err.status === 409,
+	);
+	handle.finish("failed");
+	const snapshot = (await f.request("GET", "export", undefined, owner)).body;
+	assert.deepEqual(snapshot.projects, [{ record: own, revision: 1 }]);
+	assert.equal(snapshot.usage.usedSeconds, 0);
+	assert.deepEqual(snapshot.monthlyUsage, []);
 });

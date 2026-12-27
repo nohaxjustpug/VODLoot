@@ -1,0 +1,193 @@
+import {
+	closeSync,
+	fsyncSync,
+	linkSync,
+	lstatSync,
+	mkdirSync,
+	mkdtempSync,
+	openSync,
+	realpathSync,
+	rmSync,
+	rmdirSync,
+} from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { backup, DatabaseSync } from "node:sqlite";
+import { accountDirectory, createAccounts } from "./accounts.ts";
+import { interruptRestoredTranscriptions } from "./transcription-jobs.ts";
+
+const databaseName = "accounts.sqlite";
+
+function inside(path: string, directory: string) {
+	return path === directory || path.startsWith(directory + sep);
+}
+
+function outsideCheckout(path: string, root: string) {
+	const absolute = resolve(path);
+	const actual = join(realpathSync(dirname(absolute)), basename(absolute));
+	if (inside(actual, realpathSync(root)))
+		throw new Error("Use a private path outside the application checkout.");
+	return actual;
+}
+
+function checkDestination(path: string) {
+	if (lstatSync(path, { throwIfNoEntry: false }))
+		throw new Error(
+			"Choose a new destination. The requested path already exists.",
+		);
+	let directory = dirname(path);
+	while (dirname(directory) !== directory) {
+		if (lstatSync(join(directory, databaseName), { throwIfNoEntry: false }))
+			throw new Error(
+				"Choose a destination outside private workspace directories.",
+			);
+		directory = dirname(directory);
+	}
+}
+
+function syncPath(path: string) {
+	const fd = openSync(path, "r");
+	try {
+		fsyncSync(fd);
+	} finally {
+		closeSync(fd);
+	}
+}
+
+function version(db: DatabaseSync) {
+	return Number(db.prepare("PRAGMA user_version").get()?.user_version);
+}
+
+function schema(db: DatabaseSync) {
+	return db
+		.prepare(
+			"SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name",
+		)
+		.all();
+}
+
+// Compare to the app's own migrations, including constraints, indexes and triggers.
+function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
+	const sourceVersion = version(db);
+	if (sourceVersion < 1 || sourceVersion > version(reference))
+		throw new Error("Unsupported FIRSTCUT database version.");
+	const expected = schema(reference).filter((row) => {
+		if (row.tbl_name === "access_codes") return sourceVersion >= 2;
+		if (row.tbl_name === "transcription_jobs") return sourceVersion >= 3;
+		return true;
+	});
+	if (JSON.stringify(schema(db)) !== JSON.stringify(expected))
+		throw new Error("Database schema does not match a FIRSTCUT workspace.");
+	const checks = db.prepare("PRAGMA integrity_check").all();
+	if (
+		checks.length !== 1 ||
+		checks[0]?.integrity_check !== "ok" ||
+		db.prepare("PRAGMA foreign_key_check").get()
+	)
+		throw new Error("Workspace integrity or foreign-key validation failed.");
+	return sourceVersion;
+}
+
+async function prepareCopy(source: string, stage: string) {
+	if (!lstatSync(source).isFile())
+		throw new Error("Choose a regular FIRSTCUT database file.");
+	const staged = join(stage, databaseName);
+	closeSync(openSync(staged, "wx", 0o600));
+	const input = new DatabaseSync(source, { readOnly: true });
+	try {
+		// SQLite's online backup copies a consistent committed image, including WAL pages.
+		await backup(input, staged);
+	} finally {
+		input.close();
+	}
+	const referenceDir = join(stage, "schema");
+	createAccounts(referenceDir).close();
+	const reference = new DatabaseSync(join(referenceDir, databaseName), {
+		readOnly: true,
+	});
+	const copy = new DatabaseSync(staged);
+	try {
+		copy.exec("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON");
+		const current = validateSnapshot(copy, reference);
+		copy.exec(
+			"PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; BEGIN IMMEDIATE",
+		);
+		copy.exec("DELETE FROM sessions");
+		if (current >= 2) copy.exec("DELETE FROM access_codes");
+		if (current >= 3) interruptRestoredTranscriptions(copy);
+		copy.exec("COMMIT");
+		// Rebuild the detached file without free pages or stale credentials.
+		copy.exec("VACUUM");
+		validateSnapshot(copy, reference);
+	} finally {
+		copy.close();
+		reference.close();
+	}
+	syncPath(staged);
+	return staged;
+}
+
+export async function backupWorkspace(
+	root: string,
+	sourceDir: string,
+	target: string,
+) {
+	const source = accountDirectory(root, realpathSync(sourceDir));
+	const output = outsideCheckout(target, root);
+	if (inside(output, source))
+		throw new Error("Keep backups outside the live data directory.");
+	checkDestination(output);
+	if (
+		["-wal", "-shm", "-journal"].some((suffix) =>
+			lstatSync(output + suffix, { throwIfNoEntry: false }),
+		)
+	)
+		throw new Error(
+			"Choose a fresh backup name without existing SQLite sidecar files.",
+		);
+	const stage = mkdtempSync(join(dirname(output), ".firstcut-backup-"));
+	try {
+		const copy = await prepareCopy(join(source, databaseName), stage);
+		// Same-filesystem hard linking publishes the complete file without replacing an existing name.
+		linkSync(copy, output);
+		syncPath(dirname(output));
+	} finally {
+		rmSync(stage, { recursive: true, force: true });
+	}
+}
+
+export async function restoreWorkspace(
+	root: string,
+	snapshot: string,
+	target: string,
+	liveDir = process.env.FIRSTCUT_ACCOUNT_DIR ||
+		resolve(root, "..", ".firstcut-private"),
+) {
+	const source = outsideCheckout(snapshot, root);
+	const output = outsideCheckout(target, root);
+	if (
+		lstatSync(liveDir, { throwIfNoEntry: false }) &&
+		inside(output, realpathSync(liveDir))
+	)
+		throw new Error("Restore into a new directory outside the live workspace.");
+	checkDestination(output);
+	const stage = mkdtempSync(join(dirname(output), ".firstcut-restore-"));
+	try {
+		const copy = await prepareCopy(source, stage);
+		// Reserve a fresh directory before publishing the validated database.
+		mkdirSync(output, { mode: 0o700 });
+		try {
+			linkSync(copy, join(output, databaseName));
+		} catch (error) {
+			try {
+				rmdirSync(output);
+			} catch {
+				/* Another writer may have claimed it. */
+			}
+			throw error;
+		}
+		syncPath(output);
+		syncPath(dirname(output));
+	} finally {
+		rmSync(stage, { recursive: true, force: true });
+	}
+}
