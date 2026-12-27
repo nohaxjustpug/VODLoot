@@ -327,6 +327,31 @@ async function checkActionLabel(button) {
 	);
 }
 
+async function compareCutFlow(page, base) {
+	await page.goto(base);
+	await page.getByRole("button", { name: "Explore sample" }).click();
+	const candidate = page.locator(".candidate").filter({ hasText: "clock" });
+	const trigger = candidate.getByRole("button", { name: "Compare cuts" });
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("heading", { name: "Compare cuts" }).waitFor();
+	await dialog.getByRole("radio", { name: /B · With context/ }).check();
+	await dialog.getByLabel("Editorial note").fill("Keep the reason.");
+	await checkAccessibility(page, "compare cuts");
+	await checkWidth(page);
+	await dialog.getByRole("button", { name: "Save chosen cut to Vault" }).click();
+	await dialog.waitFor({ state: "hidden" });
+	await page.reload();
+	await page.getByRole("link", { name: "Vault" }).click();
+	const rows = JSON.parse(await downloadText(page, "JSON"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].start_ms, 88000);
+	assert.equal(rows[0].end_ms, 113000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.ok(rows[0].source_id);
+}
+
 async function sampleCutFlow(page, base) {
 	for (const index of [1, 2]) {
 		await page.goto(base);
@@ -479,6 +504,7 @@ try {
 		[narrowFlow, { width: 320, height: 640 }],
 		[studyFeedbackFlow, { width: 320, height: 640 }],
 		[sampleCutFlow, { width: 900, height: 700 }],
+		[compareCutFlow, { width: 320, height: 640 }],
 		[recordingProgressFlow, { width: 390, height: 844 }],
 	]) {
 		const context = await browser.newContext({ viewport });
@@ -503,3 +529,4 @@ try {
 	await browser?.close();
 	await server.close();
 }
+
