@@ -952,7 +952,7 @@ function compare(p: Project, m: Moment) {
 	const previous = listSaved(p.id).find((item) => item.momentId === m.id);
 	modal(
 		"Compare cuts",
-		`<p class="sub">Choose the tighter opening or include the next cue. The ranked candidate and editor sequence stay unchanged.</p><form id="compare" data-pid="${h(p.id)}" data-mid="${h(m.id)}"><fieldset class="compare-options"><legend>Choose an editorial cut</legend>${(["tight", "context"] as const).map((choice, i) => `<label class="compare-option"><input type="radio" name="choice" value="${choice}" ${(previous?.cutChoice ?? "tight") === choice ? "checked" : ""}><span><strong>${i === 0 ? "A · Tight opening" : "B · With context"}</strong><span class="cuetime">${range(cuts[choice])}</span><span>${h(cuts[choice].excerpt)}</span></span></label>`).join("")}</fieldset><label class="field">Editorial note<textarea name="notes" rows="3" maxlength="4000">${h(previous?.notes ?? "")}</textarea></label><small>Transcript only. To preview media, open Edit clip and attach the matching authorized recording.</small><button class="btn primary">Save chosen cut to Vault</button></form>`,
+		`<p class="sub">Compare the opening cue, the opening plus the next cue, or keep the full original passage. Shorter versions may omit the payoff. The ranked candidate and editor sequence stay unchanged.</p><form id="compare" data-pid="${h(p.id)}" data-mid="${h(m.id)}"><fieldset class="compare-options"><legend>Choose an editorial cut</legend>${(["tight", "context", "original"] as const).map((choice) => `<label class="compare-option"><input type="radio" name="choice" value="${choice}" ${(previous?.cutChoice ?? "original") === choice ? "checked" : ""}><span><strong>${choice === "tight" ? "A · Opening cue" : choice === "context" ? "B · Opening + next cue" : "Keep original passage"}</strong><span class="cuetime">${range(cuts[choice])}</span><span>${h(cuts[choice].excerpt)}</span></span></label>`).join("")}</fieldset><label class="field">Editorial note<textarea name="notes" rows="3" maxlength="4000">${h(previous?.notes ?? "")}</textarea></label><small>Transcript only. To preview media, open Edit clip and attach the matching authorized recording.</small><button class="btn primary">Save chosen cut to Vault</button></form>`,
 	);
 }
 function context(p: Pick<Project, "segments" | "transcriptOrigin">, m: Moment) {
@@ -1328,11 +1328,10 @@ document.addEventListener("submit", async (event) => {
 		}
 		if (f.id === "compare" && f.dataset.pid && f.dataset.mid) {
 			const choice = val("choice");
-			if (choice !== "tight" && choice !== "context") throw new Error("Choose a cut.");
+			if (choice !== "tight" && choice !== "context" && choice !== "original") throw new Error("Choose a cut.");
 			await saveMoment(f.dataset.pid, f.dataset.mid, {
 				cutChoice: choice,
 				notes: val("notes"),
-				status: "planned",
 			});
 			dialog.close();
 			render();
