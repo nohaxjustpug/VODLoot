@@ -336,7 +336,9 @@ async function compareCutFlow(page, base) {
 	await page.keyboard.press("Enter");
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("heading", { name: "Compare cuts" }).waitFor();
-	await dialog.getByRole("radio", { name: /B · With context/ }).check();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).waitFor();
+	assert.ok(await dialog.getByRole("radio", { name: /Keep original passage/ }).isChecked());
+	await dialog.getByRole("radio", { name: /B · Opening \+ next cue/ }).check();
 	await dialog.getByLabel("Editorial note").fill("Keep the reason.");
 	await checkAccessibility(page, "compare cuts");
 	await checkWidth(page);
@@ -350,6 +352,25 @@ async function compareCutFlow(page, base) {
 	assert.equal(rows[0].end_ms, 113000);
 	assert.equal(rows[0].notes, "Keep the reason.");
 	assert.ok(rows[0].source_id);
+	await page.getByRole("link", { name: "Radar", exact: true }).click();
+	await candidate.getByRole("button", { name: "Compare cuts" }).click();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).check();
+	await dialog.getByLabel("Editorial note").fill("Unsaved note");
+	await page.keyboard.press("Escape");
+	await page.getByRole("link", { name: "Vault", exact: true }).click();
+	assert.deepEqual(JSON.parse(await downloadText(page, "JSON")), rows);
+	await page.getByRole("link", { name: "Radar", exact: true }).click();
+	await candidate.getByRole("button", { name: "Compare cuts" }).click();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).check();
+	assert.equal(await dialog.getByLabel("Editorial note").inputValue(), "Keep the reason.");
+	await dialog.getByRole("button", { name: "Save chosen cut to Vault" }).click();
+	await page.getByRole("link", { name: "Vault", exact: true }).click();
+	const full = JSON.parse(await downloadText(page, "JSON"));
+	assert.equal(full.length, 1);
+	assert.equal(full[0].source_id, rows[0].source_id);
+	assert.equal(full[0].start_ms, 88000);
+	assert.equal(full[0].end_ms, 125000);
+	assert.equal(full[0].notes, rows[0].notes);
 }
 
 async function sampleCutFlow(page, base) {
