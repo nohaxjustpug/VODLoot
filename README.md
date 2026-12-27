@@ -1,0 +1,93 @@
+# FIRSTCUT
+Be first to the clip. FIRSTCUT is a local workspace for finding, trimming and assembling clips in authorized recordings or timestamped transcripts. Radar builds a reviewable cut list. Vault holds the moments you want to edit.
+
+## Open this prepared Mac workspace
+
+Open [the local product](http://127.0.0.1:44173). To restart it, double-click `start-local.command` or run `./start-local.command` from this directory. The launcher uses the project-local Node runtime if present. Stop the preview with Ctrl+C.
+
+## Try the private account workspace
+
+Double-click `start-private.command` or run `./start-private.command` on this Mac. Open [the private workspace](http://127.0.0.1:44174), select **Create account**, and use an email and a unique password of 12–128 characters. This creates an account on this Mac. Email delivery and password recovery are planned. Existing projects in the demo remain available at port 44173. There is no automatic transfer of those projects to an account.
+
+In **Settings**, each account can see its usage and delete projects. The local trial allows 20 projects, 32 MiB of project data across the account, 8 MiB per saved project and 120 transcription minutes per UTC calendar month. The 32 GiB recording limit applies to temporary video input. Media files are separate from saved project data. The account database lives in `.firstcut-private/accounts.sqlite` beside the checkout, outside the web root. Set `FIRSTCUT_ACCOUNT_DIR` in the launching shell to choose a dedicated private directory. Use this service on loopback for local evaluation.
+
+## Edit and export video
+
+1. Import an authorized video and select **Edit clip** on a Radar candidate or a saved Vault moment. **Open cut editor** in Radar starts a manual cut, including on projects without candidates.
+2. Play the source, set the start and end in seconds or mark the current playhead, then **Preview cut**. **Export this clip** downloads the current selection.
+3. **Add to sequence** saves the cut. Add another range, move cuts up or down, edit their bounds, or remove one. **Play sequence** previews the assembly. **Export sequence** downloads one MP4 in the saved order.
+4. On returning after a reload, reattach the original authorized video. The project keeps ranges, order and a sampled file fingerprint. A recording stays available for the current tab session. Transcript-only projects require a matching video supplied by the operator. Audio-only recordings can be transcribed. The video editor needs a playable picture.
+
+Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
+
+## Start from a clean checkout
+
+Install Node.js 24 LTS (24.12 or newer in the 24.x line) with npm. Open a terminal in this directory and run:
+
+```sh
+npm ci
+npm run dev -- --port 5173 --strictPort
+```
+
+Open [FIRSTCUT on this device](http://127.0.0.1:5173). Stop the server with Ctrl+C. The initial package install requires internet access. After installation the application runs offline. The sample and transcript-import paths require no model download. Recording import uses the one-time setup below.
+
+## Automatic transcription on this Mac
+
+For a first test, use the included [original 20-second workshop video](examples/clock-workshop.mp4), which contains synthesized English speech and a solid-color picture. Choose **Import recording**, select an authorized file, confirm permission and choose **Transcribe and analyze**. FIRSTCUT generates a timestamped English transcript on the Mac and opens Radar. The import window shows the current step and elapsed time. Upload and speech-recognition percentages come from bytes received and updates from Whisper. Audio preparation and timestamp checking show activity until the next step begins. Cancel stops the local job. Review the words and boundaries against the recording before editing. Recordings can contain up to 30 minutes of audio and occupy up to **32 GiB** (about 34 GB). For example, a 30-minute recording averaging 50 Mb/s is about 11.25 GB. Keep enough free disk space on the Mac for a temporary copy of the file plus 128 MiB of working space. The importer accepts WAV, MP3, M4A, MP4 and MOV when the installed macOS decoder can read the audio track. For an unsupported codec, export a WAV or M4A from your editor.
+
+The prepared workspace already has the speech model. On a clean Mac checkout, install CMake and the Xcode command-line tools, then run:
+
+```sh
+npm run setup:transcription
+```
+
+The setup script downloads checksummed whisper.cpp 1.8.3 source and the English base model (about 141 MiB), then builds a CPU executable in `.tools/speech/`. After setup, recognition works offline. Start with the local launcher or the documented Vite commands. The service uses a temporary working directory for one job at a time. It removes the source copy, normalized audio and intermediate cues when the request completes, fails or is canceled. The demo saves project data in your browser. The account workspace saves it in the local account database. A static file host by itself cannot run the recognition endpoint. [Upstream speech recognizer](https://github.com/ggml-org/whisper.cpp)
+
+## First run
+
+1. Choose **Explore sample** for an original repair-club story. Radar runs the deterministic mock and displays real cue ranges. Selecting a timeline interval moves focus to the matching candidate. Open its context to check the surrounding lines.
+2. Choose **Import transcript**, give the project a name and paste timestamped text or choose a UTF-8 SRT, VTT or TXT file. The optional candidate duration controls default to 15–90 seconds. Confirm your permission to process the material, then choose **Analyze transcript**.
+3. Save a candidate to **Vault**. Edit its tags, notes and planned/used/skipped status. Search the saved queue or choose a project. Export CSV or JSON and open the downloaded file. Millisecond boundaries and source IDs support handoff to an editor.
+4. Give candidate feedback from Radar. Report your own estimate of time saved. A sample review is a demonstration and supplies no customer evidence.
+5. Delete a project in **Settings** to remove its transcript, jobs, saved moments and feedback from the current workspace. Exported downloads stay on disk.
+
+Original pasted input for a quick import:
+
+```text
+[00:00–00:12] Why did the seed library keep a calendar beside the envelopes? Every packet carried a return date.
+[00:12–00:26] Instead of borrowing seeds for a week, gardeners kept them through harvest and returned seeds from their strongest plants.
+[00:26–00:41] By winter the drawer held three new varieties. Each envelope told the next gardener when the plants had flowered.
+```
+
+Start-only lines use the next supplied timestamp as the boundary. Include a final timestamp on its own or an explicit final end time. Untimed notes cannot produce candidates. The parser accepts up to 1 MiB, four hours, 5,000 cues and 8,000 characters per cue. In demo mode browser storage quotas can impose a lower practical limit. Use one tab and the same browser, profile, hostname and port for repeat visits. Clearing site data or ending an incognito session may erase work. Local browser storage provides no account isolation, backup or encryption by the application.
+
+## Verification and production preview
+
+The browser test requires installed Google Chrome. Set CHROME_PATH to a compatible Chromium executable if needed. From a clean checkout:
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+npm run test:accounts
+npm run test:editor
+# On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
+npm run test:recording
+FIRSTCUT_TEST_SPEECH=1 npm run test:accounts
+npm run preview -- --port 44173 --strictPort
+```
+
+Open [the production preview](http://127.0.0.1:44173). Development and preview use separate browser storage because they use different ports. The build is in `dist/`. Vite serves only the loopback interface through these commands.
+
+## Implementation
+
+- `server/transcribe.ts` handles rights-confirmed, same-origin loopback recording requests, uses macOS to decode audio and runs the local model. Exports include `transcript_origin` to distinguish supplied text from recognized speech.
+- `src/engine.ts` owns parsing, the original fixture, the provider interface and source-grounded candidate scoring. Providers nominate cue IDs. The engine validates contiguous evidence and constructs quotes, bounds and context from the normalized source. English lexical heuristics rank candidates on five ordinal dimensions. The score measures the rubric only. Review delivery and visual context in your authorized source.
+- `src/store.ts` persists versioned project records in browser storage or the signed-in account database. One transcript belongs to one project. It records authorization, processing status, provider version, saved annotations and feedback. A repeat run of a successful job reuses its result. JSON preserves original strings. CSV prefixes formula-like cells with an apostrophe for spreadsheet safety.
+- `src/ui.ts` renders the local workspace and its import, context, review and export controls. Sample and imported projects both use simulated editorial analysis. Imported transcript evidence, saved edits and downloaded files are real.
+- `RESEARCH.md`, `PLAN.md`, `DECISIONS.md` and `STATUS.md` cover the evidence, acceptance criteria, architecture and readiness gate.
+
+Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, payments, Intel and alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.

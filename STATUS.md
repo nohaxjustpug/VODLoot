@@ -1,0 +1,77 @@
+# FIRSTCUT readiness decision · 27 December 2026
+
+**Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
+
+## Local Phase 2 and editing verification
+
+- The signed-in workspace at [127.0.0.1:44174](http://127.0.0.1:44174) supports account registration, sign-in/out, server-side project and draft storage, and usage reporting. The existing [device-local demo](http://127.0.0.1:44173) uses the original browser storage. No founder projects were migrated.
+- A creator can open a timestamped Radar or Vault candidate, preview and trim the footage, mark a manual range, save and reorder a sequence, reopen the draft, and export one MP4 or the combined sequence. The editor currently supports one video, its original framing and foreground real-time encoding. The sample text has no accompanying source footage. Adjustable 9:16 framing and editable captions are planned.
+- Lint, strict TypeScript checking, 37 unit/integration tests and a production build passed with Node 24.12.0. The six existing desktop/mobile/recovery Chrome flows passed. The real WAV and MP4 recording suites each reached Vault and JSON export. The new private-workspace Chrome suite verified registration, sign-out and re-login, isolation, saved work after refresh, stale-account refusal and zero private project entries in localStorage. Actual Whisper transcription charged 20 seconds to the correct account. The private cut draft survived a reload.
+- In a separate editor browser test, Chrome decoded actual 160×96 MP4 downloads. The single cut contained moving blue footage and a 790 Hz tone over 1.486 s. The reordered assembly contained blue then red footage with corresponding 790 Hz then 320 Hz audio over 3.018 s. Reattachment, source mismatch handling and account cleanup during export were checked. This establishes the short-fixture workflow in desktop Chrome. Other browsers, long MP4 exports and frame-accurate timelines are unverified.
+- GitHub confirmed the supplied repository is private and initially empty. The original local development commits are preserved. The private source handoff uses a project-tree comparison, including both file content and executable permissions. Reporter fixtures, screenshots and original sample media are versioned. Founder recordings and account databases are outside the handoff.
+- Local limits are 20 projects, 32 MiB combined project data and 120 minutes of audio per UTC month per account. Each recording can still occupy up to 32 GiB and contain up to 30 minutes of audio. Ranking is a deterministic mock. Pricing and commercial demand remain unvalidated. Incremental spend **$0**.
+- Next gate: invitation-only registration and recovery, TLS configuration for hosted sessions, backup and restore proof, durable job/usage recovery after a crash, privacy/deletion review and an independent multi-user security review. Founder approval is required for hosting and tester invitations.
+
+## Transcription progress and timestamp diagnosis
+Recording import now displays current stage, elapsed time and measured upload or speech-recognition percentages. The tested MP4 contained a supported AAC track lasting 1,700.93 seconds. Its first 65 seconds yielded 28 valid cues. A full local audio-only pass produced 922 cues and 30 Radar candidates using both the previous and revised parser paths. The original failure did not reproduce. Inspection found that unrelated output and parsing failures previously shared a misleading no-speech error. Machine-generated empty and zero-duration cues are now isolated and error messages identify the actual failure category.
+
+The updated preview successfully imported the exact supplied file through an isolated Chrome profile and showed 30 candidates. Polls observed native transcription percentages from 6% to 95% before completion. Only stage and count evidence was retained in the repository. Lint, strict type checking, the production build, 28 unit/integration tests, six browser scenarios and two real recording-to-export flows passed. [Verification results](evidence/progress-verification.txt) · [Live import results](evidence/transcription-live-check.txt)
+
+## Larger recordings
+Local import now accepts up to 32 GiB per file with the existing 30-minute audio window. The form and local server share the limit. Incoming bytes are counted as they stream to temporary disk, with a free-space check and a cleanup step. The QuickTime type identifier reported by this Mac for MOV is supported.
+
+The live browser workflow transcribed an original 30:00 QuickTime video of 345,608,692 bytes (329.6 MiB), saved a candidate and exported it to JSON. The fixture used a full-length video track and stereo PCM, with synthesized speech at the beginning and end. The 32 GiB boundary and one byte above it were checked in request validation. The full-cap transfer was not benchmarked. Lint, type checking, production build, 23 unit/integration tests, five browser scenarios and the existing WAV/MP4 recording flows passed. [Verification output](evidence/large-recording-verification.txt)
+
+## Recording-first local workflow
+
+The prepared Mac can now generate timestamped English transcripts from an authorized audio or video file and pass them directly into Radar. The user can save and export the results without preparing captions. Actual speech recognition runs through whisper.cpp and base.en. Moment ranking remains deterministic and simulated. Imported and machine-generated transcripts carry distinct provenance in exports. The initial 250 MiB cap was superseded by the larger recording allowance documented above. System codec support applies. URL ingestion and hosted processing remain future work.
+
+Verified locally on 27 December 2026. The one-time setup script rebuilt the recognizer from verified cached downloads. Lint, strict type checking, 22 unit/integration tests, a production build, and five existing browser scenarios passed. Two additional Chrome flows each transcribed real synthesized speech from a freshly generated recording (WAV and H.264/AAC MP4), checked recognizable words and bounded timestamps, and saved/exported a cut. A separate request confirmed that the preview on port 44173 recognized the sample MP4. An early test depended on an evicted Chrome inspector response body. The final test verifies the words in the customer-facing export instead. These short clean fixtures establish functional operation, not real-world accuracy, speed on long sources or hosted service economics.
+
+[Actual test output](evidence/recording-verification.txt) · [Original sample recording](examples/clock-workshop.mp4) · [Install and use](README.md). Incremental spend $0. External beta remains on hold.
+
+## Reel-guided design update
+
+The preview now opens on a timestamped sample excerpt and a working cut list. Each row opens its own source passage. Radar presents selected cues and their neighbors together in source order. The transcript view labels each row, so color is supplementary. Buttons retain single-line labels in the tested narrow layouts. The browser tab and static share image use FIRSTCUT branding and original sample content.
+
+Verified application revision `fb45038`. Lint, strict type checking, 19 unit/integration tests and the production build passed. All five Chrome scenarios passed, including focus return on Escape, opening two different sample cuts, and saving/exporting after import. The narrow case used a 320-pixel viewport, a 96-character project name, an 80-character tag and a timestamp near four hours. The six screenshot states passed the automated axe checks. Desktop and mobile screenshots were visually reviewed. The running loopback preview served the final build and both static images byte-for-byte. Physical phones and public social-card crawlers remain untested. Incremental cost was $0.
+
+[Design verification output](evidence/design-verification.txt) · [Overview](evidence/overview.png) · [Transcript context](evidence/transcript-context.png) · [Mobile overview](evidence/mobile-overview.png)
+
+## Delivered
+- Local TypeScript app, original timestamped sample and deterministic mock. All editorial grades and angles are simulated. The sample generates three reviewable candidates.
+- File and paste imports require permission and valid timing evidence. Radar supports bounded windows, ranking, chronology, timeline navigation, source context, recovery and insufficient-evidence states.
+- Vault persists saved/skipped moments, tags, status, notes and feedback, provides project filtering and search, and downloads CSV/JSON. Settings provides local usage and project deletion.
+- Research assessed seven competitor names, dated workflow evidence, source permissions, indicative hosting and processing prices and margin assumptions. Pricing and demand remain hypotheses. See [research](RESEARCH.md).
+- Local preview at [127.0.0.1:44173](http://127.0.0.1:44173). Open the sample to seed a fresh browser. See [setup](README.md).
+
+## Initial MVP verification
+Executed a clean install and all checks in sequence using Node 24.12.0, npm 11.6.2 and Chrome 146.0.7680.80 on Apple Silicon. See the [actual command output](evidence/verification.txt).
+
+| Command | Final result |
+| --- | --- |
+| npm ci and npm audit | Clean install, 22 packages audited, zero reported advisories |
+| npm run lint | Six TS/JS files checked, zero diagnostics |
+| npm run typecheck | Strict TypeScript check passed |
+| npm test | 19 passed, zero failed or skipped. Parser/engine fixtures plus storage and workflow integration |
+| npm run build | Vite production build passed |
+| npm run test:e2e | Three Chrome scenarios passed against the production build. Desktop 1440×920, mobile viewport 390×844, recovery 1280×800 |
+
+Chrome exercised sample analysis, invalid paste, missing authorization, VTT file recovery, context, saving, feedback, annotations, search, reload and project-scoped downloads. The test compared exported evidence to the original fixture and checked CSV quoting. An interrupted-job fixture verified resume, skip and deletion. The tests observed zero uncaught page errors and zero external HTTP(S) requests from the application. Automated axe WCAG 2/2.1 A/AA checks found zero violations on the five captured views. Mobile coverage used desktop Chrome viewport emulation. Screen-reader, physical-device, Safari and Firefox testing remain open.
+
+Screenshots: [overview](evidence/overview.png), [Radar](evidence/sample-radar.png), [Vault](evidence/vault.png), [mobile overview](evidence/mobile-overview.png), [mobile Radar](evidence/mobile-radar.png).
+
+## Failures resolved and access limits
+- Dependency audit initially flagged the dev server and a transitive package. Updated both and reinstalled from the lockfile.
+- The host's bundled Node rejected Rollup's native module. Used the official Node 24.12.0 macOS ARM64 archive, verified against its published SHA-256 checksum. The prepared workspace keeps this runtime under ignored .tools/.
+- Local browser testing required loopback and Chrome access. First browser run exposed an ambiguous Vault project selector. Added an explicit accessible name and verified both download formats. Review also identified stranded running jobs after refresh. Added resume and a browser regression scenario.
+- Default preview port 4173 was occupied. The supplied launcher uses port 44173.
+- Anonymous cloning of the supplied GitHub URL required credentials. This is an independent local repository from the mirrored contract. That Phase 1 access issue was resolved through the GitHub connection in Phase 2.
+
+## Cost and next gate
+Incremental purchases, API charges, hosting, domains, subscriptions and outreach spend incurred by this work: **$0**. Existing equipment, subscription use and operator time have no attributed cost here.
+
+1. Keep the verified private source tree in sync. Configure authenticated command-line Git to transfer the complete earlier development history.
+2. Before external users, complete the hosted identity, recovery, operations and privacy gates above. Browser-profile demo storage is suitable for a single local operator.
+3. Obtain approval for any provider, budget, external data handling or outreach. Confirm brand and rights handling before public use.
+4. When cleared, compare end-to-end clipper workflows with authorized sources. Include time spent acquiring captions, whether the saved moment actually becomes an edit, repeat use and willingness to pay. No customers, measured savings, retention or commercial viability have been established.

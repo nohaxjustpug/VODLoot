@@ -1,0 +1,62 @@
+
+> firstcut-local@0.1.0 lint
+> biome lint src tests
+
+Checked 6 files in 27ms. No fixes applied.
+
+> firstcut-local@0.1.0 typecheck
+> tsc --noEmit
+
+
+> firstcut-local@0.1.0 test
+> node --test tests/*.test.ts
+
+✔ original repair story contains ranked, reproducible, source-aligned moments (2.645208ms)
+✔ SRT with CRLF, BOM, multiline cue and comma milliseconds (0.266542ms)
+✔ VTT header, cue identifier, settings and notes (0.060959ms)
+✔ pasted explicit and start-only timestamps use only supplied boundaries (0.627792ms)
+✔ malformed, empty, oversized and unsupported timestamps fail closed (0.488ms)
+✔ silence and short evidence yield empty results without invented time (0.287291ms)
+✔ ambiguous context is flagged and context preserves adjacent evidence (0.143333ms)
+✔ duplicate cues and repeated excerpts are merged (0.060417ms)
+✔ transcript instructions remain verbatim inert data (0.064625ms)
+✔ provider failure and malformed evidence are never accepted as success (0.576666ms)
+✔ long transcripts are chunked with overlap and include the final cue (0.611209ms)
+✔ custom duration settings constrain every selection (0.199375ms)
+✔ similar retellings get a lower novelty grade and share one result (0.136083ms)
+✔ a provider cannot rewrite the supplied source cue (0.1465ms)
+✔ import requires attestation, a project name and timestamp evidence (0.8265ms)
+✔ project-scoped analysis, repeat saves, feedback, safe exports and deletion (50.790916ms)
+✔ deletion during analysis never resurrects a project (41.6265ms)
+✔ storage errors surface without claiming a successful import (0.234875ms)
+✔ failed result write persists retryable job and retry yields one result (82.697042ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 229.124042
+
+> firstcut-local@0.1.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 6 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  1.42 kB │ gzip:  0.67 kB
+dist/assets/index-CdGTQNOa.css  13.32 kB │ gzip:  4.22 kB
+dist/assets/index-Bf3Eq4gP.js   30.19 kB │ gzip: 12.20 kB
+✓ built in 78ms
+
+> firstcut-local@0.1.0 test:e2e
+> node tests/browser.mjs
+
+PASS desktopFlow (1440 × 920)
+PASS mobileFlow (390 × 844)
+PASS recoveryFlow (1280 × 800)
+PASS narrowFlow (320 × 640)
+PASS sampleCutFlow (900 × 700)

@@ -1,0 +1,486 @@
+import { execFile, spawn } from "node:child_process";
+import { constants } from "node:fs";
+import {
+	access,
+	mkdtemp,
+	open,
+	readFile,
+	rm,
+	stat,
+	statfs,
+} from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { MAX_BYTES } from "../src/engine.ts";
+import { makeRecognizedTranscript } from "./recognized-transcript.ts";
+export { makeRecognizedTranscript as makeTranscript } from "./recognized-transcript.ts";
+
+import {
+	maxRecordingBytes,
+	recordingSizeLabel,
+	maxRecordingMinutes,
+} from "../src/recording-limits.ts";
+
+const execute = promisify(execFile);
+const maxDuration = maxRecordingMinutes * 60;
+// Room for the bounded 16 kHz PCM output and temporary transcript.
+const workingSpace = 128 * 1024 ** 2;
+const formats = new Set(["wav", "mp3", "m4a", "mp4", "mov"]);
+const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+type Stage = "uploading" | "decoding" | "transcribing" | "finalizing";
+interface Progress {
+	stage: Stage;
+	percent: number | null;
+}
+const uuid =
+	/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+let activeJob:
+	| { id?: string; ownerId?: string; progress: Progress }
+	| undefined;
+
+class ImportError extends Error {
+	status: number;
+	constructor(status: number, message: string) {
+		super(message);
+		this.status = status;
+	}
+}
+
+function isLocal(req: IncomingMessage) {
+	const host = req.headers.host;
+	return (
+		host &&
+		/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) &&
+		loopback.has(req.socket.remoteAddress ?? "")
+	);
+}
+
+export function handleProgress(
+	req: IncomingMessage,
+	res: ServerResponse,
+	ownerId?: string,
+) {
+	const job = new URLSearchParams(req.url?.split("?")[1]).get("job");
+	// Same-origin GETs usually omit Origin. Require browser fetch metadata in that case.
+	const sameOrigin =
+		req.headers.origin !== undefined
+			? req.headers.origin === `http://${req.headers.host}`
+			: req.headers["sec-fetch-site"] === "same-origin";
+	let status = 200;
+	let body: Progress | { error: string };
+	if (!isLocal(req) || !sameOrigin) {
+		status = 403;
+		body = { error: "Open FIRSTCUT on localhost to check progress." };
+	} else if (req.method !== "GET") {
+		status = 405;
+		body = { error: "Use GET for recording progress." };
+	} else if (!job || !uuid.test(job)) {
+		status = 400;
+		body = { error: "Invalid recording job." };
+	} else if (activeJob?.id !== job || activeJob.ownerId !== ownerId) {
+		status = 404;
+		body = { error: "This recording is not being processed." };
+	} else {
+		body = activeJob.progress;
+	}
+	res.writeHead(status, {
+		"Content-Type": "application/json",
+		"Cache-Control": "no-store",
+	});
+	res.end(JSON.stringify(body));
+}
+
+export function checkRequest(req: IncomingMessage) {
+	if (!isLocal(req) || req.headers.origin !== `http://${req.headers.host}`) {
+		throw new ImportError(
+			403,
+			"Open FIRSTCUT on localhost to transcribe a recording.",
+		);
+	}
+	if (req.method !== "POST")
+		throw new ImportError(405, "Use the recording import form.");
+	if (req.headers["x-firstcut-rights"] !== "confirmed")
+		throw new ImportError(403, "Confirm permission to process this recording.");
+	const format = req.headers["x-firstcut-format"];
+	if (typeof format !== "string" || !formats.has(format))
+		throw new ImportError(415, "Choose a WAV, MP3, M4A, MP4 or MOV recording.");
+	if (Number(req.headers["content-length"]) > maxRecordingBytes)
+		throw new ImportError(
+			413,
+			`Choose a recording of ${recordingSizeLabel} or less.`,
+		);
+	return format;
+}
+
+async function availableUploadBytes(path: string) {
+	const disk = await statfs(path);
+	return disk.bavail * disk.bsize - workingSpace;
+}
+
+async function receive(
+	req: IncomingMessage,
+	path: string,
+	signal: AbortSignal,
+	progress: Progress,
+) {
+	const file = await open(path, "wx", 0o600);
+	let size = 0;
+	const interrupt = () => req.destroy();
+	signal.addEventListener("abort", interrupt, { once: true });
+	try {
+		signal.throwIfAborted();
+		const declared = Number(req.headers["content-length"] ?? 0);
+		let available = await availableUploadBytes(path);
+		if (available < declared)
+			throw new ImportError(
+				507,
+				"Free up temporary disk space on this Mac or choose a smaller recording.",
+			);
+		for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+			signal.throwIfAborted();
+			size += chunk.length;
+			if (size > maxRecordingBytes)
+				throw new ImportError(
+					413,
+					`Choose a recording of ${recordingSizeLabel} or less.`,
+				);
+			if (available < chunk.length)
+				throw new ImportError(
+					507,
+					"Free up temporary disk space on this Mac or choose a smaller recording.",
+				);
+			available -= chunk.length;
+			await file.writeFile(chunk);
+			if (declared > 0)
+				progress.percent = Math.min(100, Math.floor((size / declared) * 100));
+		}
+		if (!size) throw new ImportError(422, "The selected recording is empty.");
+	} finally {
+		signal.removeEventListener("abort", interrupt);
+		await file.close();
+	}
+}
+
+const unsupported =
+	"No supported audio track could be read. Try a WAV or M4A export of this recording.";
+
+async function audioInfo(path: string, signal: AbortSignal) {
+	let details: string;
+	try {
+		({ stdout: details } = await execute("/usr/bin/afinfo", ["-r", path], {
+			signal,
+			timeout: 30000,
+			killSignal: "SIGKILL",
+			maxBuffer: 65536,
+		}));
+	} catch {
+		throw new ImportError(422, unsupported);
+	}
+	const duration = Number(
+		/estimated duration:\s*([0-9.]+) sec/.exec(details)?.[1],
+	);
+	if (!Number.isFinite(duration) || duration <= 0)
+		throw new ImportError(422, unsupported);
+	if (duration > maxDuration)
+		throw new ImportError(
+			413,
+			`Choose a recording up to ${maxRecordingMinutes} minutes long.`,
+		);
+	return {
+		duration,
+		type: /^File type ID:\s*(.+)$/m.exec(details)?.[1].trim(),
+		details,
+	};
+}
+
+const typeIds: Record<string, string[]> = {
+	wav: ["WAVE"],
+	mp3: ["MPG3"],
+	m4a: ["m4af", "mp4f"],
+	mp4: ["mp4f", "m4af", "qtif"],
+	mov: ["MooV", "qtif", "mp4f", "m4af"],
+};
+
+/** Consume only the native progress messages. Never store or forward recognizer output. */
+export function readWhisperProgress(update: (value: number) => void) {
+	let pending = "";
+	return (chunk: string) => {
+		const lines = (pending + chunk).split("\n");
+		pending = (lines.pop() ?? "").slice(-80);
+		for (const line of lines) {
+			const match =
+				/^whisper_print_progress_callback: progress =\s*(\d{1,3})%\s*$/.exec(
+					line,
+				);
+			if (match && Number(match[1]) <= 100) update(Number(match[1]));
+		}
+	};
+}
+
+async function convertAndRecognize(
+	dir: string,
+	format: string,
+	speechDir: string,
+	signal: AbortSignal,
+	progress: Progress,
+	reserve?: (seconds: number) => void,
+) {
+	const input = join(dir, `source.${format}`);
+	const wav = join(dir, "speech.wav");
+	const original = await audioInfo(input, signal);
+	if (!typeIds[format].includes(original.type ?? ""))
+		throw new ImportError(
+			415,
+			"The recording contents do not match its file type.",
+		);
+	try {
+		// A fixed file-size limit protects the disk even if the container understates its duration.
+		await execute(
+			"/bin/sh",
+			[
+				"-c",
+				'ulimit -f 114688 || exit 1; exec "$@"',
+				"firstcut",
+				"/usr/bin/afconvert",
+				"-f",
+				"WAVE",
+				"-d",
+				"LEI16@16000",
+				"-c",
+				"1",
+				input,
+				wav,
+			],
+			{ signal, timeout: 120000, killSignal: "SIGKILL" },
+		);
+	} catch {
+		throw new ImportError(422, unsupported);
+	}
+	const normalized = await audioInfo(wav, signal);
+	const duration = Math.min(original.duration, normalized.duration);
+	// A silent file can otherwise trigger invented speech in a recognizer.
+	const offset = Number(
+		/audio data file offset:\s*(\d+)/.exec(normalized.details)?.[1],
+	);
+	const audioBytes = Number(
+		/audio bytes:\s*(\d+)/.exec(normalized.details)?.[1],
+	);
+	if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(audioBytes))
+		throw new ImportError(422, unsupported);
+	const file = await open(wav, "r");
+	let audible = false;
+	try {
+		const samples = Buffer.alloc(32768);
+		for (let read = 0; read < audioBytes && !audible; ) {
+			signal.throwIfAborted();
+			const { bytesRead } = await file.read(
+				samples,
+				0,
+				Math.min(samples.length, audioBytes - read),
+				offset + read,
+			);
+			if (!bytesRead) break;
+			for (let i = 0; i + 1 < bytesRead; i += 2) {
+				if (Math.abs(samples.readInt16LE(i)) > 8) {
+					audible = true;
+					break;
+				}
+			}
+			read += bytesRead;
+		}
+	} finally {
+		await file.close();
+	}
+	if (!audible)
+		throw new ImportError(
+			422,
+			"The audio track is silent. Choose a recording with audible speech.",
+		);
+	reserve?.(Math.ceil(normalized.duration));
+	const out = join(dir, "recognized");
+	progress.stage = "transcribing";
+	progress.percent = null;
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const child = spawn(
+				join(speechDir, "whisper-cli"),
+				[
+					"-m",
+					join(speechDir, "model.bin"),
+					"-f",
+					wav,
+					"-l",
+					"en",
+					"-ovtt",
+					"-of",
+					out,
+					"-np",
+					"-pp",
+					"-ng",
+				],
+				{
+					signal,
+					timeout: 20 * 60 * 1000,
+					killSignal: "SIGKILL",
+					stdio: ["ignore", "ignore", "pipe"],
+				},
+			);
+			child.stderr.setEncoding("utf8");
+			child.stderr.on(
+				"data",
+				readWhisperProgress((value) => {
+					progress.percent = Math.max(progress.percent ?? 0, value);
+				}),
+			);
+			// Wait for close, including on abort, before removing the temporary directory.
+			let processError: Error | undefined;
+			child.on("error", (e) => {
+				processError = e;
+			});
+			child.once("close", (code) => {
+				if (processError || code !== 0)
+					reject(processError ?? new Error("Recognition stopped."));
+				else resolve();
+			});
+		});
+	} catch {
+		throw new ImportError(
+			422,
+			"Local transcription did not finish. Try a shorter recording or retry.",
+		);
+	}
+	progress.stage = "finalizing";
+	progress.percent = null;
+	const outputFile = `${out}.vtt`;
+	let text: string;
+	try {
+		if ((await stat(outputFile)).size > MAX_BYTES)
+			throw new ImportError(
+				413,
+				"The generated transcript exceeds 1 MiB. Split the recording and retry.",
+			);
+		text = await readFile(outputFile, "utf8");
+	} catch (error) {
+		if (error instanceof ImportError) throw error;
+		throw new ImportError(
+			500,
+			"The local recognizer finished, but FIRSTCUT could not read its transcript file. Retry the import.",
+		);
+	}
+	try {
+		return makeRecognizedTranscript(text, duration);
+	} catch (error) {
+		throw new ImportError(
+			422,
+			error instanceof Error
+				? error.message
+				: "The recognizer produced an unreadable transcript.",
+		);
+	}
+}
+
+export async function handleRecording(
+	req: IncomingMessage,
+	res: ServerResponse,
+	root: string,
+	billing?: { ownerId: string; reserve: (seconds: number) => () => void },
+) {
+	let refund: (() => void) | undefined;
+	const controller = new AbortController();
+	const cancel = () => controller.abort();
+	const timer = setTimeout(cancel, 25 * 60 * 1000);
+	res.once("close", cancel);
+	let owned = false;
+	const progress: Progress = { stage: "uploading", percent: null };
+	let dir: string | undefined;
+	let status = 200;
+	let body: { transcript: string } | { error: string };
+	try {
+		const format = checkRequest(req);
+		const id = req.headers["x-firstcut-job"];
+		if (id !== undefined && (typeof id !== "string" || !uuid.test(id)))
+			throw new ImportError(400, "Invalid recording job.");
+		if (activeJob)
+			throw new ImportError(
+				429,
+				"A recording is already being transcribed. Try again when it finishes.",
+			);
+		activeJob = { id, progress, ownerId: billing?.ownerId };
+		owned = true;
+		const speechDir = join(root, ".tools", "speech");
+		try {
+			await Promise.all([
+				access("/usr/bin/afconvert", constants.X_OK),
+				access("/usr/bin/afinfo", constants.X_OK),
+				access(join(speechDir, "whisper-cli"), constants.X_OK),
+				access(join(speechDir, "model.bin"), constants.R_OK),
+			]);
+		} catch {
+			throw new ImportError(
+				503,
+				"Local transcription needs its one-time setup on this Mac. See the README or import a transcript.",
+			);
+		}
+		dir = await mkdtemp(join(tmpdir(), "firstcut-speech-"));
+		await receive(
+			req,
+			join(dir, `source.${format}`),
+			controller.signal,
+			progress,
+		);
+		progress.stage = "decoding";
+		progress.percent = null;
+		body = {
+			transcript: await convertAndRecognize(
+				dir,
+				format,
+				speechDir,
+				controller.signal,
+				progress,
+				billing &&
+					((seconds) => {
+						try {
+							refund = billing.reserve(seconds);
+						} catch (error) {
+							if (
+								error instanceof Error &&
+								"status" in error &&
+								error.status === 429
+							)
+								throw new ImportError(429, error.message);
+							throw error;
+						}
+					}),
+			),
+		};
+	} catch (e) {
+		refund?.();
+		const diskFull = e instanceof Error && "code" in e && e.code === "ENOSPC";
+		status = e instanceof ImportError ? e.status : diskFull ? 507 : 500;
+		body = {
+			error:
+				e instanceof ImportError
+					? e.message
+					: diskFull
+						? "This Mac ran out of temporary disk space. Free up space and retry."
+						: "Recording import failed. Retry with a supported file.",
+		};
+	} finally {
+		clearTimeout(timer);
+		res.off("close", cancel);
+		try {
+			if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 2 });
+		} finally {
+			if (owned) activeJob = undefined;
+		}
+	}
+	if (!res.destroyed) {
+		res.writeHead(status, {
+			"Content-Type": "application/json",
+			"Cache-Control": "no-store",
+		});
+		res.end(JSON.stringify(body));
+	}
+}

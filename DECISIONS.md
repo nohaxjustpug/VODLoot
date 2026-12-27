@@ -1,0 +1,30 @@
+# Decisions
+Use a local, single-user, browser-persisted TypeScript application with a deterministic provider. This avoids accounts, servers, credentials and per-analysis charges for Phase 1. Private beta requires a separate authorization and storage design.
+
+## Phase 0 and Phase 1
+- The supplied GitHub URL rejected anonymous cloning with a credentials prompt. Initialize a separate local Git repository from the mirrored specification. Remote history and branch protection are unknown. Reconcile history with authorized access before any push.
+- TypeScript, Vite, native browser controls and CSS keep the static production build small and the local workflow reproducible. Next.js and a database add deployment and identity dependencies without improving the single-user trial. No runtime package calls external services.
+- Use one checked rights attestation and source per project. Keep the text, normalized segments and saved annotations in a versioned per-project browser record. A single storage write commits a change. Full project deletion drops that record. A future hosted migration needs its own schema and authorization checks.
+- Provider proposals contain evidence IDs. Derive excerpts, context and timestamps locally from those IDs. Show editorial rules and source limitations. Use a bounded 15–90 second interval by default. Decline untimed notes for Radar because they lack usable cut boundaries.
+- Ship an original timestamped sample and clearly label simulated rankings in the workspace and exports. Treat customer-reported time saved as optional user input rather than a measured performance gain.
+- Use independent worktrees for research, UI, engine and QA. The lead owns application storage, integration, review and test execution. Local commits remain private.
+- Pin development dependencies. Use Node's built-in test runner, TypeScript strict checking, Biome lint, a Vite production build and Playwright against a local Chrome executable. The initial dependency audit identified advisories in the dev-server toolchain. Applied the compatible patches and installed again from the resulting lockfile.
+
+## Reel-guided design implementation
+Use an excerpt from the original WebVTT sample as the landing page visual. Tie each preview row to its candidate so visitors can inspect the evidence directly. Render each cue once and distinguish selection with a written label and a visual highlight. Keep animation out of the review workflow. Use static, sample-only share metadata with local asset paths. An approved public origin will be needed to validate live link unfurls.
+
+## Starting with a recording
+Accept a file the clipper already has permission to process. Native macOS decoding and local English Whisper produce estimated speech cues for the existing ranking, review and export workflow. This avoids transcription credentials and per-minute fees during founder testing. Preserve supplied transcript import for other platforms, languages, and human-edited captions. Store the transcript origin with the project and in exports. Use bounded, private, temporary local files for decoding; hosted ingestion and authorized source-link integrations require separate work.
+
+## Recording size and subscription duration
+The local trial accepts up to 32 GiB per file and 30 minutes of audio. A half-hour at an average total bitrate of 100 Mb/s occupies 22.5 GB (about 21 GiB). The same running time at a lower bitrate costs fewer upload bytes but still represents half an hour of speech processing. Use duration as the candidate subscription benefit. Test 30 minutes per recording on the entry tier and longer recordings on paid tiers, alongside a monthly processed-minute allowance. Tier names, exact paid limits and prices remain hypotheses until measured demand and processing costs support them. There is no billing or entitlement change in this release.
+
+## Recording progress and machine timestamps
+Report stage-local progress from uploaded bytes and native Whisper callbacks, with elapsed time visible between updates. A random per-import identifier limits polling to the active job and progress responses contain no transcript text. The recording path skips empty or zero-duration machine cues while preserving the order and bounds of usable speech. File-read, size, malformed timestamp and empty-output errors have distinct messages. Manual subtitle imports retain their strict validation.
+
+## Local account and editing milestone
+- Keep the existing demo on port 44173. The private workspace on port 44174 stores versioned project data in SQLite outside the app directory. The server verifies the active session, account and project revision for writes. Sensitive workspace data stays out of browser storage in account mode.
+- Use a twelve-hour session and salted scrypt password hashes. The beta prototype runs on loopback. Invitation-only admission, account recovery, hosted TLS session settings, operational backups and an independent review are prerequisites for testers.
+- Use a provisional 20-project, 32 MiB account allowance and 120 transcription minutes per UTC month. Reserve measured decoded audio seconds before speech recognition and refund handled failures. A process crash can leave a reservation charged. Validate longer per-recording tiers and hosting costs before setting a price.
+- Store ordered in/out points against one source video. Keep media in browser memory for the current tab and request reattachment after a reload. Check size, sampled fingerprint and duration. Render MP4 locally in real time in the source framing. The next creative features are adjustable vertical crop and editable captions.
+- GitHub's authorized connection confirmed a private, empty repository. Use the tested workspace as the initial project tree. Preserve the earlier local development commits for provenance.

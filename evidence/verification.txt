@@ -1,0 +1,68 @@
+v24.12.0
+11.6.2
+Google Chrome 146.0.7680.80 
+
+added 21 packages, and audited 22 packages in 620ms
+
+found 0 vulnerabilities
+found 0 vulnerabilities
+
+> firstcut-local@0.1.0 lint
+> biome lint src tests
+
+Checked 6 files in 12ms. No fixes applied.
+
+> firstcut-local@0.1.0 typecheck
+> tsc --noEmit
+
+
+> firstcut-local@0.1.0 test
+> node --test tests/*.test.ts
+
+✔ original repair story contains ranked, reproducible, source-aligned moments (2.526333ms)
+✔ SRT with CRLF, BOM, multiline cue and comma milliseconds (0.270208ms)
+✔ VTT header, cue identifier, settings and notes (0.063167ms)
+✔ pasted explicit and start-only timestamps use only supplied boundaries (0.620958ms)
+✔ malformed, empty, oversized and unsupported timestamps fail closed (0.451958ms)
+✔ silence and short evidence yield empty results without invented time (0.453ms)
+✔ ambiguous context is flagged and context preserves adjacent evidence (0.143125ms)
+✔ duplicate cues and repeated excerpts are merged (0.058209ms)
+✔ transcript instructions remain verbatim inert data (0.0605ms)
+✔ provider failure and malformed evidence are never accepted as success (0.6005ms)
+✔ long transcripts are chunked with overlap and include the final cue (0.555875ms)
+✔ custom duration settings constrain every selection (0.16325ms)
+✔ similar retellings get a lower novelty grade and share one result (0.120875ms)
+✔ a provider cannot rewrite the supplied source cue (0.130292ms)
+✔ import requires attestation, a project name and timestamp evidence (0.802666ms)
+✔ project-scoped analysis, repeat saves, feedback, safe exports and deletion (48.557084ms)
+✔ deletion during analysis never resurrects a project (41.588959ms)
+✔ storage errors surface without claiming a successful import (0.209333ms)
+✔ failed result write persists retryable job and retry yields one result (82.712291ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 233.384667
+
+> firstcut-local@0.1.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 6 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.75 kB │ gzip:  0.45 kB
+dist/assets/index-DwVJJ13V.css  12.61 kB │ gzip:  4.04 kB
+dist/assets/index-C_6byr_Q.js   30.31 kB │ gzip: 12.26 kB
+✓ built in 61ms
+
+> firstcut-local@0.1.0 test:e2e
+> node tests/browser.mjs
+
+PASS desktopFlow (1440 × 920)
+PASS mobileFlow (390 × 844)
+PASS recoveryFlow (1280 × 800)

@@ -1,0 +1,121 @@
+import test, { beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { SAMPLE } from "../src/engine.ts";
+import {
+	importProject,
+	listProjects,
+	runAnalysis,
+	saveMoment,
+	listSaved,
+	exportSaved,
+	feedback,
+	removeProject,
+	unsaveMoment,
+} from "../src/store.ts";
+
+class MemoryStorage {
+	data = new Map<string, string>();
+	get length() {
+		return this.data.size;
+	}
+	key(i: number) {
+		return [...this.data.keys()][i] ?? null;
+	}
+	getItem(k: string) {
+		return this.data.get(k) ?? null;
+	}
+	setItem(k: string, v: string) {
+		this.data.set(k, v);
+	}
+	removeItem(k: string) {
+		this.data.delete(k);
+	}
+}
+beforeEach(() =>
+	Object.defineProperty(globalThis, "localStorage", {
+		configurable: true,
+		value: new MemoryStorage(),
+	}),
+);
+
+test("import requires attestation, a project name and timestamp evidence", () => {
+	assert.throws(() => importProject("sample", SAMPLE, false), /permission/);
+	assert.throws(() => importProject(" ", SAMPLE, true), /name/);
+	assert.throws(() => importProject("sample", "plain notes", true));
+	assert.equal(listProjects().length, 0);
+});
+
+test("project-scoped analysis, repeat saves, feedback, safe exports and deletion", async () => {
+	const a = importProject("=Original", SAMPLE, true, true);
+	const b = importProject("Other", SAMPLE, true, true);
+	const pending = runAnalysis(a.id);
+	assert.equal(pending, runAnalysis(a.id));
+	const result = await pending;
+	assert.equal(result.status, "succeeded");
+	assert.deepEqual((await runAnalysis(a.id)).moments, result.moments);
+	const m = result.moments[0];
+	assert.ok(m);
+	assert.throws(() => saveMoment(b.id, m.id));
+	saveMoment(a.id, m.id);
+	saveMoment(a.id, m.id, {
+		status: "used",
+		notes: '@cell, "quoted"',
+		tags: ["x", "x", "  "],
+	});
+	feedback(a.id, m.id, true, "reviewed", 3);
+	assert.throws(() => feedback(a.id, m.id, true, "", Infinity));
+	assert.equal(listSaved(b.id).length, 0);
+	assert.equal(listSaved().length, 1);
+	const row = JSON.parse(exportSaved(a.id, "json"))[0];
+	assert.deepEqual(row.tags, ["x"]);
+	assert.equal(row.start_ms, m.start_ms);
+	assert.equal(row.feedback.minutes, 3);
+	assert.match(exportSaved(a.id, "csv"), /"'=Original"/);
+	assert.match(exportSaved(a.id, "csv"), /"'@cell, ""quoted"""/);
+	unsaveMoment(a.id, m.id);
+	assert.deepEqual(listSaved(), []);
+	saveMoment(a.id, m.id);
+	removeProject(a.id);
+	assert.deepEqual(listSaved(), []);
+	assert.deepEqual(
+		listProjects().map((p) => p.id),
+		[b.id],
+	);
+});
+
+test("deletion during analysis never resurrects a project", async () => {
+	const p = importProject("sample", SAMPLE, true);
+	const job = runAnalysis(p.id);
+	removeProject(p.id);
+	await assert.rejects(job, /removed/);
+	assert.deepEqual(listProjects(), []);
+});
+
+test("storage errors surface without claiming a successful import", () => {
+	Object.defineProperty(localStorage, "setItem", {
+		value: () => {
+			throw new Error("full");
+		},
+	});
+	assert.throws(() => importProject("sample", SAMPLE, true), /storage/);
+	assert.deepEqual(listProjects(), []);
+});
+
+test("failed result write persists retryable job and retry yields one result", async () => {
+	const p = importProject("retry", SAMPLE, true);
+	const setItem = localStorage.setItem.bind(localStorage);
+	let failOnce = true;
+	localStorage.setItem = (key, value) => {
+		if (failOnce && JSON.parse(value).project.status === "succeeded") {
+			failOnce = false;
+			throw new Error("temporary quota failure");
+		}
+		setItem(key, value);
+	};
+	await assert.rejects(runAnalysis(p.id), /storage/);
+	assert.equal(listProjects()[0].status, "failed");
+	assert.equal(listProjects()[0].moments.length, 0);
+	await runAnalysis(p.id);
+	assert.equal(listProjects()[0].status, "succeeded");
+	assert.equal(listProjects().length, 1);
+});

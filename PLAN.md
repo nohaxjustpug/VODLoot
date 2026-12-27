@@ -1,0 +1,44 @@
+# Local MVP delivery
+1. Inspect the supplied repository and authoritative documents. Use the mirrored contract when remote access is unavailable.
+2. Research competitor discovery features, costs and rights independently.
+3. Build local browser-only analysis and the responsive Radar and Vault interface in isolated worktrees. Integrate under one lead.
+4. Verify parser and provider edge cases, persistence, mobile navigation and real export downloads in a browser.
+5. Run installation, lint, typecheck, tests and production build. Record results and stop before beta admission.
+
+## Acceptance at the local gate
+- An empty browser profile opens a landing page and can load an explicitly labeled original sample.
+- A rights-confirmed timestamped import creates a distinct project. Invalid input shows a correction and creates no candidates.
+- Every ranked candidate opens source context and cites matching cue IDs and boundaries. The timeline and chronological ordering allow source review.
+- Saved edits survive refresh. Project filtering and deletion respect boundaries. Downloaded CSV and JSON contain the selected saved records.
+- At phone width the workflow remains operable. Assert real downloads and capture local screenshots.
+- Block external admission pending Phase 2 authentication, isolation, privacy, cost controls and founder approval. Test demand separately before treating pricing as viable.
+
+## Gate outcome
+Phase 0 research and Phase 1 local acceptance are complete. See STATUS.md for observed results, limitations and the ordered Phase 2 backlog. External private beta admission is on hold.
+
+## Design implementation
+Review the reel guide against the current landing page, Radar evidence, and narrow-screen layouts. Apply the relevant typography, hierarchy, focus, and metadata changes. Verify saved projects and exports still work, capture desktop/mobile evidence, and keep the release local.
+
+Completed locally. Five Chrome scenarios, six screenshot states and 19 unit/integration tests passed. See STATUS.md for evidence and device coverage.
+
+## Recording import
+Accept an authorized local recording as the starting point. Generate timestamped speech locally, pass it into the existing Radar and Vault workflow, and verify with original synthesized speech. Keep transcript import available. No third-party link ingestion or paid transcription.
+
+Delivered on the local Mac. Original audio and video both passed end-to-end speech-to-export tests. Next validation is a timed founder trial using an authorized recording with realistic speech, including a review of timestamp and word corrections.
+
+## Larger local recordings
+Raise the byte allowance independently of the 30-minute transcription window. Verify browser import and server boundaries with original media, retain bounded streaming, then refresh the private preview. Record longer per-file durations as a pricing hypothesis.
+
+Delivered and verified at the private preview address. Run the next founder trial with a real authorized recording. Measure actual processing time before selecting higher-tier duration and monthly allowances.
+
+## Transcription feedback and timestamp diagnosis
+Inspect the supplied file locally, identify where timed speech is rejected, preserve valid evidence, and show actual transcription progress. Verify success, failure and cleanup against the production preview.
+
+## Phase 2 and clip editing
+1. Reconcile the local Git base with the supplied GitHub remote before any remote push. GitHub confirmed the private repository had no branches or commits. Keep the verified source tree in private main and retain the prior development history locally.
+2. Build an opt-in private account workspace on loopback. Require real sign-in, store workspace records under the authenticated account, enforce usage limits server-side and test isolation. Keep existing device-local work available in the local demo.
+3. Deliver one-recording clip assembly in increments. Start with source playback, seeking to the candidate, trim and manual in/out points, a persistent ordered sequence, and reattaching the correct recording after reopening. Then verify playback across cuts and export one clip or the sequence as a real MP4 with original framing and synchronized audio.
+4. Later evaluate adjustable 9:16 crop with an actual export preview, then editable captions. Do not invite testers until deployment, privacy, operations and security gates have passed.
+
+
+The local account controls and single-source editor are implemented. The next development milestone is invitation-only registration and recovery under HTTPS, followed by backup/restore, durable job and quota recovery, privacy controls and an isolation review. External testers require a separate approval at the readiness gate.

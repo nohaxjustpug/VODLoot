@@ -1,0 +1,72 @@
+
+> firstcut-local@0.1.0 lint
+> biome lint src tests server vite.config.ts
+
+Checked 10 files in 15ms. No fixes applied.
+
+> firstcut-local@0.1.0 typecheck
+> tsc --noEmit
+
+
+> firstcut-local@0.1.0 test
+> node --test tests/*.test.ts
+
+✔ original repair story contains ranked, reproducible, source-aligned moments (2.719292ms)
+✔ SRT with CRLF, BOM, multiline cue and comma milliseconds (0.284542ms)
+✔ VTT header, cue identifier, settings and notes (0.066125ms)
+✔ pasted explicit and start-only timestamps use only supplied boundaries (0.649333ms)
+✔ malformed, empty, oversized and unsupported timestamps fail closed (0.44525ms)
+✔ silence and short evidence yield empty results without invented time (0.316917ms)
+✔ ambiguous context is flagged and context preserves adjacent evidence (0.145125ms)
+✔ duplicate cues and repeated excerpts are merged (0.061917ms)
+✔ transcript instructions remain verbatim inert data (0.067084ms)
+✔ provider failure and malformed evidence are never accepted as success (0.601917ms)
+✔ long transcripts are chunked with overlap and include the final cue (0.597459ms)
+✔ custom duration settings constrain every selection (0.169875ms)
+✔ similar retellings get a lower novelty grade and share one result (0.136292ms)
+✔ a provider cannot rewrite the supplied source cue (0.149666ms)
+✔ import requires attestation, a project name and timestamp evidence (0.844625ms)
+✔ project-scoped analysis, repeat saves, feedback, safe exports and deletion (50.047208ms)
+✔ deletion during analysis never resurrects a project (41.585792ms)
+✔ storage errors surface without claiming a successful import (0.207625ms)
+✔ failed result write persists retryable job and retry yields one result (83.363834ms)
+✔ recording import verifies same-origin loopback access and permission (0.795333ms)
+✔ recording import rejects unsupported formats and advertised oversize uploads (0.06625ms)
+✔ estimated speech cues stay inside the recording and retain recognized words (1.406792ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 230.182708
+
+> firstcut-local@0.1.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 6 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  1.42 kB │ gzip:  0.67 kB
+dist/assets/index-B71SyX7_.css  13.49 kB │ gzip:  4.27 kB
+dist/assets/index-BTDM9Mk2.js   34.46 kB │ gzip: 13.56 kB
+✓ built in 51ms
+
+> firstcut-local@0.1.0 test:e2e
+> node tests/browser.mjs
+
+PASS desktopFlow (1440 × 920)
+PASS mobileFlow (390 × 844)
+PASS recoveryFlow (1280 × 800)
+PASS narrowFlow (320 × 640)
+PASS sampleCutFlow (900 × 700)
+
+> firstcut-local@0.1.0 test:recording
+> node tests/recording.mjs
+
+PASS real WAV → local Whisper → Radar → Vault → JSON
+PASS real MP4 → local Whisper → Radar → Vault → JSON
+PASS live preview recognized original MP4 on port 44173

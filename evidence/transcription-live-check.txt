@@ -1,0 +1,2 @@
+PASS live recording → transcription → Radar. Candidates: 30
+Observed stages: decoding, transcribing Measured transcription percentages: 6, 10, 16, 21, 26, 31, 35, 41, 46, 51, 56, 61, 65, 70, 75, 80, 85, 90, 95

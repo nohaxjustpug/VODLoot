@@ -1,0 +1,78 @@
+
+> firstcut-local@0.1.0 lint
+> biome lint src tests server vite.config.ts
+
+Checked 14 files in 21ms. No fixes applied.
+
+> firstcut-local@0.1.0 typecheck
+> tsc --noEmit
+
+
+> firstcut-local@0.1.0 test
+> node --test tests/*.test.ts
+
+✔ original repair story contains ranked, reproducible, source-aligned moments (9.018875ms)
+✔ SRT with CRLF, BOM, multiline cue and comma milliseconds (0.35725ms)
+✔ VTT header, cue identifier, settings and notes (0.070958ms)
+✔ pasted explicit and start-only timestamps use only supplied boundaries (0.7905ms)
+✔ malformed, empty, oversized and unsupported timestamps fail closed (0.568042ms)
+✔ silence and short evidence yield empty results without invented time (0.601833ms)
+✔ ambiguous context is flagged and context preserves adjacent evidence (0.2165ms)
+✔ duplicate cues and repeated excerpts are merged (0.0865ms)
+✔ transcript instructions remain verbatim inert data (0.080541ms)
+✔ provider failure and malformed evidence are never accepted as success (0.757541ms)
+✔ long transcripts are chunked with overlap and include the final cue (0.775583ms)
+✔ custom duration settings constrain every selection (0.222416ms)
+✔ similar retellings get a lower novelty grade and share one result (0.173708ms)
+✔ a provider cannot rewrite the supplied source cue (0.325166ms)
+✔ machine boundary artifacts do not discard correctly timed neighbors (12.701667ms)
+✔ invalid payloads and all-unusable recognizer output produce distinct errors (0.382208ms)
+✔ import requires attestation, a project name and timestamp evidence (1.87675ms)
+✔ project-scoped analysis, repeat saves, feedback, safe exports and deletion (54.917625ms)
+✔ deletion during analysis never resurrects a project (40.372709ms)
+✔ storage errors surface without claiming a successful import (0.337167ms)
+✔ failed result write persists retryable job and retry yields one result (81.127667ms)
+✔ recording import verifies same-origin loopback access and permission (0.603584ms)
+✔ recording import rejects unsupported formats and advertised oversize uploads (0.08475ms)
+✔ large recordings are accepted through the inclusive 32 GiB boundary (0.067459ms)
+✔ estimated speech cues stay inside the recording and retain recognized words (1.827834ms)
+✔ native recognition callback handles split lines and ignores unrelated output (1.205041ms)
+✔ recording progress requires loopback same-origin request and active ID (0.372542ms)
+✔ upload progress reports measured bytes, isolates jobs and disappears after cancel (12.589958ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 268.044916
+
+> firstcut-local@0.1.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 7 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  1.42 kB │ gzip:  0.67 kB
+dist/assets/index-ClNBtSpa.css  14.66 kB │ gzip:  4.54 kB
+dist/assets/index-CFCywLe0.js   36.09 kB │ gzip: 14.17 kB
+✓ built in 86ms
+
+> firstcut-local@0.1.0 test:e2e
+> node tests/browser.mjs
+
+PASS desktopFlow (1440 × 920)
+PASS mobileFlow (390 × 844)
+PASS recoveryFlow (1280 × 800)
+PASS narrowFlow (320 × 640)
+PASS sampleCutFlow (900 × 700)
+PASS recordingProgressFlow (390 × 844)
+
+> firstcut-local@0.1.0 test:recording
+> node tests/recording.mjs
+
+PASS real WAV → local Whisper → Radar → Vault → JSON
+PASS real MP4 → local Whisper → Radar → Vault → JSON
