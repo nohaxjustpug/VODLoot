@@ -5,6 +5,7 @@ import {
 	writePrivate,
 	removePrivate,
 } from "./account-client.ts";
+import { compareCuts, type CutChoice } from "./compare-cuts.ts";
 import type { CutDraft } from "./cut-draft.ts";
 import { analyze, type Moment } from "./engine.ts";
 
@@ -12,6 +13,7 @@ export type { Project } from "./project.ts";
 import { buildProject, type Project } from "./project.ts";
 
 interface Annotation {
+	cutChoice?: CutChoice;
 	tags: string[];
 	notes: string;
 	status: "planned" | "used" | "skipped";
@@ -166,6 +168,9 @@ export function saveMoment(
 		notes: "",
 	};
 	const next = { ...current, ...patch };
+	if (next.cutChoice !== undefined &&
+		(!["tight", "context"].includes(next.cutChoice) || !compareCuts(record.project.segments, moment)))
+		throw new Error("Choose an available cut variant.");
 	if (!["planned", "used", "skipped"].includes(next.status))
 		throw new Error("Choose a valid status.");
 	if (
@@ -188,6 +193,13 @@ export function unsaveMoment(projectId: string, momentId: string) {
 	return write(record);
 }
 
+function selectedCut(record: RecordV1, id: string, choice?: CutChoice) {
+	const original = findMoment(record, id);
+	return choice === "tight" || choice === "context"
+		? compareCuts(record.project.segments, original)?.[choice] ?? original
+		: original;
+}
+
 export function listSaved(projectId?: string): Saved[] {
 	const ids = projectId ? [projectId] : listProjects().map((p) => p.id);
 	return ids.flatMap((id) => {
@@ -196,7 +208,7 @@ export function listSaved(projectId?: string): Saved[] {
 			...annotation,
 			projectId: id,
 			momentId,
-			moment: findMoment(record, momentId),
+			moment: selectedCut(record, momentId, annotation.cutChoice),
 		}));
 	});
 }
@@ -302,3 +314,4 @@ export async function saveCutDraft(
 	record.cutDraft = draft;
 	await write(record);
 }
+
