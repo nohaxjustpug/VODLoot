@@ -2,6 +2,14 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Visitor landing and signed-in home
+
+The private app home gives signed-out visitors a read-only original sample, plus sign-in and invitation-based registration. Opening a sample passage creates no private project. On signup or return, the account home opens Radar with its source import and existing projects. Old Overview links resolve to Radar. Signed-in Vault and Settings bookmarks open directly. Sign-out returns to the visitor home. The standalone demo remains on port 44173.
+
+The production build, lint, strict type checking and all 40 unit/integration tests passed. Local Chrome tests verified the visitor preview, first signup, returning sign-in, refresh, Back after sign-out and direct account links on HTTP and HTTPS. The six demo regressions, real signed-in recording workflow and MP4 editor download checks passed. On the running local app, the visitor page and sample dialog passed automated accessibility checks at 320 and 1280 px. [Visitor page screenshot](evidence/visitor-home.png)
+
+The product is in Phase 2. Phase 3 covers offer design and demand validation. Phase 4 covers provider sandbox checkout, subscription access, cancellation, refund testing, and the approval gate for production deployment and real charges. External invitations and billing remain on hold. Incremental cost was $0.
+
 ## MP4 feedback, invitations and recovery
 
 Both export actions display a progress bar beside the chosen action. It measures the fraction of the selected footage rendered across all cuts. Preparation and finalization have separate activity states. Canceling preserves the draft, and the completion message confirms the browser download request. [Live editor screenshot](evidence/export-progress.png)

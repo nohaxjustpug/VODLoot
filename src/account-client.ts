@@ -150,6 +150,7 @@ export async function authenticate(
 }
 export async function logout() {
 	await json("/api/account/logout", "POST", {}, true);
+	history.replaceState(null, "", location.pathname + location.search);
 	changes?.postMessage("changed");
 	resetWorkspace();
 }

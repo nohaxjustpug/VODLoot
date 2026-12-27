@@ -1164,3 +1164,22 @@ h3,
 .account-gate .actions { margin-top: 1.5rem; }
 #auth-error { color: var(--error); margin-top: 1rem; }
 #auth-error:empty { display: none; }
+
+.visitor {
+	max-width: 78rem;
+	margin: 0 auto;
+}
+.visitor header {
+	height: auto;
+	min-height: 4.6rem;
+	gap: 1rem;
+}
+.visitor header .brand {
+	border: 0;
+	padding: 0;
+}
+.admission-note {
+	display: block;
+	margin-top: .65rem;
+	color: var(--muted);
+}

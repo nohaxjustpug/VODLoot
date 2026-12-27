@@ -85,23 +85,64 @@ try {
 		});
 	const session = () =>
 		page.evaluate(async () => (await fetch("/api/account/session")).json());
+	const hero = page.getByRole("heading", {
+		name: /Stop watching hours of footage to find one moment/,
+	});
+	const radar = page.getByRole("heading", {
+		name: "Radar",
+		level: 1,
+		exact: true,
+	});
+	async function checkVisitor() {
+		await hero.waitFor();
+		await button("Create account").waitFor();
+		await button("Sign in").waitFor();
+		assert.equal(
+			await page.getByRole("link", { name: "Vault", exact: true }).count(),
+			0,
+		);
+	}
+	async function checkRadar() {
+		await radar.waitFor();
+		assert.equal(await hero.count(), 0);
+		assert.equal(
+			await page.getByRole("link", { name: "Overview", exact: true }).count(),
+			0,
+		);
+	}
 	async function auth(email, register) {
 		if (register) {
 			await button("Create account").click();
 			await page.getByLabel("Invitation code").fill(issueCode("invite", email));
+		} else if (await hero.isVisible()) {
+			await button("Sign in").click();
 		}
 		await page.getByLabel("Email", { exact: true }).fill(email);
 		await page.getByLabel("Password", { exact: true }).fill(password);
 		await button(register ? "Create account" : "Sign in").click();
-		await page.getByRole("link", { name: "Settings", exact: true }).waitFor();
+		await checkRadar();
 	}
 	async function logout() {
 		await settings();
 		await button("Sign out").click();
-		await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+		await checkVisitor();
 	}
 	await page.goto(base);
-	await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+	await checkVisitor();
+	const projectWrites = [];
+	page.on("request", (request) => {
+		if (
+			new URL(request.url()).pathname.startsWith("/api/account/projects") &&
+			request.method() !== "GET"
+		)
+			projectWrites.push(request.method());
+	});
+	await page.locator(".samplepick").first().click();
+	await page.getByRole("dialog").waitFor();
+	await page.keyboard.press("Escape");
+	await page.getByRole("dialog").waitFor({ state: "hidden" });
+	assert.deepEqual(projectWrites, []);
+	assert.equal((await session()).account, null);
 	assert.equal(
 		(
 			await context.request.post(`${base}/api/transcribe`, {
@@ -125,6 +166,13 @@ try {
 	);
 	assert.ok(sessionCookie?.httpOnly);
 	assert.equal(sessionCookie.secure, tls);
+	assert.deepEqual(await projects(), []);
+	await page.goto(base);
+	await checkRadar();
+	await page.goto(`${base}/#workspace`);
+	await checkRadar();
+	await page.reload();
+	await checkRadar();
 	await button("Explore sample").click();
 	await button("Save to Vault").first().click();
 	await button("Saved to Vault").first().waitFor();
@@ -138,8 +186,29 @@ try {
 		),
 		[],
 	);
+	await page.goto(`${base}/#vault`);
+	await page
+		.getByRole("heading", { name: "Vault", level: 1, exact: true })
+		.waitFor();
+	await page.goto(`${base}/#settings`);
+	await page
+		.getByRole("heading", { name: "Settings", level: 1, exact: true })
+		.waitFor();
 	const uid = (await session()).account.id;
 	await logout();
+	await page.goBack();
+	assert.equal((await session()).account, null);
+	await page.waitForFunction(
+		() =>
+			document.querySelector("h1") &&
+			!document.querySelector("nav a[href='#vault']"),
+	);
+	assert.equal(
+		await page.getByRole("link", { name: "Settings", exact: true }).count(),
+		0,
+	);
+	await page.goto(base);
+	await checkVisitor();
 	await auth("bravo@example.invalid", true);
 	assert.deepEqual(await projects(), []);
 	assert.equal((await session()).usage.projects, 0);
@@ -159,7 +228,7 @@ try {
 	await page.getByRole("heading", { name: "Account usage" }).waitFor();
 	assert.equal((await session()).usage.maxSeconds, 7200);
 	console.log(
-		"PASS private registration, sign-in, persisted Vault save, sign-out, owner isolation, stale-tab refusal and account usage",
+		"PASS visitor sample preview, sign-up and returning sign-in to Radar, direct workspace links, persisted Vault save, sign-out, owner isolation, stale-tab refusal and account usage",
 	);
 
 	if (process.env.FIRSTCUT_TEST_SPEECH === "1") {
@@ -216,6 +285,7 @@ try {
 		);
 	}
 	await logout();
+	await button("Sign in").click();
 	await button("Reset password").click();
 	const email = "alpha@example.invalid";
 	await page.getByLabel("Email", { exact: true }).fill(email);

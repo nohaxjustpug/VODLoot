@@ -7,7 +7,7 @@ Open [the local product](http://127.0.0.1:44173). To restart it, double-click `s
 
 ## Try the private account workspace
 
-Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](http://127.0.0.1:44174). Existing users can sign in with their current password. New accounts need an invitation code for their email address.
+Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](http://127.0.0.1:44174). Visitors can inspect an original sample cut and its transcript before choosing **Create account** or **Sign in**. New accounts need an invitation code for their email address. Once signed in, the home address opens Radar, where you can import a source or pick up an existing project. Sign out in Settings to return to the visitor page.
 
 As the local operator, open a terminal in this checkout using Node 24. On this prepared Mac you can first run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. To create a code for your own test, replace the example email with the address you will enter in the form.
 

@@ -47,3 +47,8 @@ The local account controls and single-source editor are implemented. The sequenc
 Measure single-clip and sequence export progress from the selected footage, show the final MP4 preparation stage, and confirm the browser download handoff. Test cancellation and retry with real video. Continue Phase 2 with operator-issued, expiring invitations, password recovery, database migration for existing accounts, and local HTTPS verification.
 
 Verified locally for both export paths, HTTP and HTTPS account access, recovery and schema migration. The next engineering milestone is a backup and restore drill using an isolated account workspace. See STATUS.md for results and remaining release gates.
+
+## Visitor journey and billing milestones
+Use the private app home to demonstrate a real sample and lead guests into invitation-based registration. Signed-in users go to Radar to import, resume or review a source. The device-local demo remains available separately.
+
+Phase 2 supplies account ownership, metered usage and limits. In Phase 3, design and test plan descriptions, pricing and upgrade paths with consenting testers after approval. In Phase 4, implement and test subscription checkout, payment notifications, plan access, cancellation and refunds in a payment sandbox. Production deployment and real charges require founder approval at the launch gate. The proposed higher duration tiers and monthly prices are hypotheses.

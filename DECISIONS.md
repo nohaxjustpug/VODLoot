@@ -33,3 +33,6 @@ Report stage-local progress from uploaded bytes and native Whisper callbacks, wi
 - Use elapsed source playback within each selected range, weighted by its duration, to measure rendering. Show an indeterminate state for preparation and finalization. Browser download handoff is the last stage the page can observe.
 - The local operator issues email-bound invitations and recovery codes from the terminal. Reissue replaces the previous code. Recovery revokes the account’s existing sessions. Codes use expiration and single-use redemption, following the [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 - Keep HTTP on loopback for existing founder trials. Support direct local TLS with an operator-provided certificate and key. Use the connection’s scheme for same-origin checks and secure-cookie behavior.
+
+## Visitor and account home
+Use the server-confirmed session to select the home page. Visitors can inspect source context from the built-in example without creating a project. Signed-in users land in Radar, and existing workspace links remain usable. Keep the guest call to action tied to invitation-based signup until the subscription launch gate.

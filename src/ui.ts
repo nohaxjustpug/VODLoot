@@ -52,7 +52,22 @@ const notice = required<HTMLElement>("#notice");
 const sampleName = "The midnight repair club";
 let ready = false;
 let bootError = "";
-let authAction: "login" | "register" | "recover" = "login";
+type AuthAction = "login" | "register" | "recover";
+function authRoute(): AuthAction | null {
+	switch (location.hash) {
+		case "#register":
+			return "register";
+		case "#recover":
+			return "recover";
+		case "#login":
+		case "#radar":
+		case "#vault":
+		case "#settings":
+			return "login";
+		default:
+			return null;
+	}
+}
 let selected = "";
 let vaultScope = "";
 let query = "";
@@ -132,8 +147,8 @@ function shell(page: string, body: string) {
 		vault: "Vault",
 		settings: "Settings",
 	};
-	return `<aside><a class="brand" href="#workspace" aria-label="Firstcut overview"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>
- <nav aria-label="Main navigation">${navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
+	return `<aside><a class="brand" href="${privateAccounts ? "#radar" : "#workspace"}" aria-label="${privateAccounts ? "Firstcut Radar" : "Firstcut overview"}"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>
+ <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
  <span class="planned">${icon("intel")}<span>Intel</span><em>PLANNED</em></span><div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
  <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><span class="local"><b></b>${privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span></header>
@@ -145,7 +160,12 @@ function activeProject() {
 }
 function pageName() {
 	const page = location.hash.slice(1);
-	return ["radar", "vault", "settings"].includes(page) ? page : "workspace";
+	if (["radar", "vault", "settings"].includes(page)) return page;
+	if (privateAccounts && account) {
+		history.replaceState(null, "", "#radar");
+		return "radar";
+	}
+	return "workspace";
 }
 function go(page: string) {
 	if (location.hash !== `#${page}`) history.pushState(null, "", `#${page}`);
@@ -158,20 +178,20 @@ function heading(title: string, desc: string, action = "") {
 }
 const sampleSegments = parseTranscript(SAMPLE);
 const preview = analyze(sampleSegments, "preview");
-function landing() {
+function landing(visitor = false) {
 	const pick = preview[0];
 	const cue =
 		sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ??
 		sampleSegments[0];
 	const duration = stamp(sampleSegments[sampleSegments.length - 1].end_ms);
 	return `<section class="hero"><div class="herocopy"><p class="tagline">Be first to the clip.</p><h1>Stop watching hours of footage to find <em>one moment.</em></h1>
-  <p>Start with a recording. FIRSTCUT transcribes the speech on your Mac and helps you find moments for your next edit.</p>
-  <div class="actions">${button("recording", "Import recording", "plus", "primary")}${button("sample", "Explore sample", "play")}${button("import", "Import transcript", "", "plain")}</div></div>
+  <p>${visitor ? "Find a promising passage in your recording, check the words around it, then trim and export a clip or a sequence." : "Start with a recording. FIRSTCUT transcribes the speech on your Mac and helps you find moments for your next edit."}</p>
+  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
   <figure class="sourceproof"><figcaption><span>Sample transcript</span><span>${duration}</span></figcaption>
   <h2>${sampleName}</h2><div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
   <blockquote>${h(cue.text)}</blockquote></div><footer>Original transcript <span>WebVTT</span></footer></figure></section>
   <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Deterministic mock · ${preview.length} candidates</span></div>
-  <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="sample" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>`;
+  <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>`;
 }
 function sourceDuration(p: Project) {
 	return p.segments.reduce((end, cue) => Math.max(end, cue.end_ms), 0);
@@ -294,7 +314,7 @@ function settings() {
 		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, mock analysis, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local deterministic mock ranks the moments.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>`;
 }
-function accountGate() {
+function accountGate(authAction: AuthAction = "login") {
 	const signingIn = authAction === "login";
 	const registering = authAction === "register";
 	const title = signingIn
@@ -322,11 +342,18 @@ function accountGate() {
 		: bootError
 			? `<h1>Workspace unavailable</h1><p role="alert">${h(bootError)}</p>${button("reload", "Reload workspace")}`
 			: "<h1>Opening workspace…</h1>";
-	return `<main class="account-gate" id="main" tabindex="-1"><div class="brand"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</div><section>${content}</section></main>`;
+	return `<main class="account-gate" id="main" tabindex="-1"><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a><section>${content}</section></main>`;
 }
 function render() {
-	if (!ready || (privateAccounts && !account)) {
+	if (!ready) {
 		app.innerHTML = accountGate();
+		return;
+	}
+	if (privateAccounts && !account) {
+		const route = authRoute();
+		app.innerHTML = route
+			? accountGate(route)
+			: `<div class="visitor"><header><span class="brand"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</span>${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${landing(true)}</main></div>`;
 		return;
 	}
 	const page = pageName();
@@ -552,7 +579,7 @@ function edit(s: Saved) {
 		`<p>${h(s.moment.title)}</p><form id="edit" data-pid="${h(s.projectId)}" data-mid="${h(s.momentId)}"><label class="field">Status<select name="status">${["planned", "used", "skipped"].map((st) => `<option ${st === s.status ? "selected" : ""}>${st}</option>`).join("")}</select></label><label class="field">Tags (comma separated)<input name="tags" value="${h(s.tags.join(", "))}"></label><label class="field">Notes<textarea name="notes" rows="3">${h(s.notes)}</textarea></label><button class="btn primary">Save changes</button></form>`,
 	);
 }
-function context(p: Project, m: Moment) {
+function context(p: Pick<Project, "segments" | "transcriptOrigin">, m: Moment) {
 	const evidenceIds = new Set(m.evidence);
 	const start = p.segments.findIndex((cue) => evidenceIds.has(cue.id));
 	const end = p.segments.findIndex(
@@ -632,14 +659,17 @@ document.addEventListener("click", async (event) => {
 			act === "auth-register" ||
 			act === "auth-recover"
 		) {
-			authAction =
-				act === "auth-register"
-					? "register"
-					: act === "auth-recover"
-						? "recover"
-						: "login";
-			render();
+			go(act.slice("auth-".length));
 			app.querySelector<HTMLInputElement>("input")?.focus();
+		} else if (act === "sample-preview") {
+			const pick = preview[Number(index)];
+			if (pick)
+				context(
+					{ segments: sampleSegments, transcriptOrigin: "supplied" },
+					pick,
+				);
+		} else if (act === "close") {
+			dialog.close();
 		}
 		return;
 	}
@@ -800,7 +830,8 @@ document.addEventListener("submit", async (event) => {
 			if (submit.disabled) return;
 			submit.disabled = true;
 			try {
-				const mode = authAction;
+				const mode = authRoute();
+				if (!mode) return;
 				await authenticate(
 					mode,
 					val("email"),
@@ -808,8 +839,7 @@ document.addEventListener("submit", async (event) => {
 					mode === "login" ? undefined : val("code").trim(),
 				);
 				if (mode === "recover") {
-					authAction = "login";
-					render();
+					go("login");
 					const email = required<HTMLInputElement>('[name="email"]', app);
 					email.value = val("email");
 					required<HTMLInputElement>('[name="password"]', app).focus();
@@ -928,6 +958,7 @@ document.addEventListener("input", (event) => {
 	}
 });
 window.addEventListener("hashchange", () => {
+	if (privateAccounts && !account && dialog.open) dialog.close();
 	render();
 	window.scrollTo(0, 0);
 	document.getElementById("main")?.focus();
