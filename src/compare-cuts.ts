@@ -1,6 +1,6 @@
 import type { Moment, Segment } from "./engine.ts";
 
-export type CutChoice = "tight" | "context";
+export type CutChoice = "tight" | "context" | "original";
 
 /** Compare adjacent verbatim cues without changing the ranked candidate. */
 export function compareCuts(segments: Segment[], moment: Moment) {
@@ -35,5 +35,6 @@ export function compareCuts(segments: Segment[], moment: Moment) {
 	return {
 		tight: option([first], "tight"),
 		context: option([first, next], "context"),
+		original: moment,
 	};
 }
