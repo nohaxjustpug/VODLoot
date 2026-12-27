@@ -32,6 +32,7 @@ function setup() {
 	};
 	const checkout = {
 		id: sessionId,
+		payment_status: "paid",
 		url,
 		mode: "subscription",
 		client_reference_id: owner,
@@ -178,6 +179,15 @@ test("Stripe sandbox checkout binds an idempotent attempt to the signed-in accou
 	assert.equal(params.get("managed_payments[enabled]"), "false");
 	assert.equal(params.get("automatic_tax[enabled]"), "true");
 	assert.equal(params.get("mode"), "subscription");
+	assert.match(
+		params.get("integration_identifier") ?? "",
+		/^firstcut_starter_[a-z]{8}$/,
+	);
+	await provider.checkout(owner, attempt, origin);
+	assert.equal(
+		calls.at(-1)?.params.get("integration_identifier"),
+		params.get("integration_identifier"),
+	);
 	assert.equal(
 		params.get("line_items[0][price]"),
 		env.FIRSTCUT_STRIPE_PRICE_ID,
@@ -195,6 +205,9 @@ test("Stripe rejects live keys, external return addresses, invalid prices and un
 	);
 	assert.throws(() =>
 		stripeProvider({ ...env, FIRSTCUT_STRIPE_WEBHOOK_SECRET: "" }),
+	);
+	assert.throws(() =>
+		stripeProvider({ ...env, FIRSTCUT_STRIPE_SECRET_KEY: "rk_live_invalid" }),
 	);
 	const { provider, calls, checkout, price } = setup();
 	await assert.rejects(
@@ -345,4 +358,12 @@ test("moving a billing date cannot extend the term on a previous invoice", async
 	assert.equal((await read()).status, "active");
 	invoice.lines.data[0].parent.subscription_item_details.proration = true;
 	assert.equal((await read()).status, "past_due");
+});
+
+test("an unpaid completed Checkout cannot grant access on the basis of the invoice alone", async () => {
+	const { checkout, read } = setup();
+	checkout.payment_status = "unpaid";
+	assert.equal((await read()).status, "pending");
+	checkout.payment_status = "paid";
+	assert.equal((await read()).status, "active");
 });

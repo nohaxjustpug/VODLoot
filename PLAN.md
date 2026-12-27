@@ -93,3 +93,7 @@ The beta plan limits, local host runner, encrypted recovery rehearsal and initia
 1. Connect the isolated application to server-side sandbox configuration and a verified HTTPS return. Repeat signed webhook delivery, test-clock renewal failure, recovery, refund and cancellation with a fresh test account.
 2. When an approved machine is supplied, run the [Linux verification suite](HOSTING.md). Benchmark sustained demand, disk pressure and host throttling. Restore a verified backup onto a separate host.
 3. Verify external access controls and owner recovery, agree on retention and response procedures, finish billing and privacy review, and return for an invitation decision. Keep Phase 3 customer evidence separate from synthetic benchmarks.
+
+### Stripe connection follow-up
+
+Accept restricted sandbox keys. Keep Checkout retries stable and withhold access until payment is confirmed. Verify with synthetic signed deliveries and replay the sandbox records again. No live credentials or live settings.

@@ -80,3 +80,5 @@ The server checks the account when it accepts a file and again before reserving 
 Use Stripe Tax with exclusive tax per founder direction. Business-use SaaS is a provisional sandbox classification. Leave registration and live billing untouched. Disable Managed Payments only for these test sessions because the account default rejected the chosen payment method filter. Require a single matching paid invoice line and service period, completed tax calculation and the full invoice total captured. A billing date change by itself must never extend access. Verify provider actions and the app's signed delivery separately.
 
 Keep Linux execution deferred until the founder names the host. The portable suite must identify its platform. The browser certificate trust warning is a launch blocker even when a pinned local test passes. [Actual evidence](STATUS.md)
+
+Use a dedicated restricted sandbox key for the service. Keep operator access separate. A completed but unpaid Checkout session stays pending, even with an otherwise valid invoice. Reconcile delayed success from verified events and current Stripe records.

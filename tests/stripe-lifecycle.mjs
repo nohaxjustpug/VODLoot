@@ -36,6 +36,7 @@ const checkout = {
 	mode: "subscription",
 	url: "https://checkout.stripe.com/c/pay/cs_test_fixture",
 	status: "open",
+	payment_status: "unpaid",
 	customer: null,
 	subscription: null,
 	livemode: false,
@@ -194,7 +195,7 @@ try {
 		FIRSTCUT_TLS_CERT: cert,
 		FIRSTCUT_TLS_KEY: key,
 		FIRSTCUT_BILLING: "stripe-test",
-		FIRSTCUT_STRIPE_SECRET_KEY: `sk_test_${randomBytes(16).toString("hex")}`,
+		FIRSTCUT_STRIPE_SECRET_KEY: `rk_test_${randomBytes(16).toString("hex")}`,
 		FIRSTCUT_STRIPE_PRICE_ID: price.id,
 		FIRSTCUT_STRIPE_WEBHOOK_SECRET: secret,
 	});
@@ -254,7 +255,7 @@ try {
 			if (starter) assert.equal(state.endsAt, item.current_period_end * 1000);
 			assert.doesNotMatch(
 				JSON.stringify(state),
-				/cs_test_|cus_fixture|sub_fixture|whsec_|sk_test_/,
+				/cs_test_|cus_fixture|sub_fixture|whsec_|[sr]k_test_/,
 			);
 			const { usage } = await (
 				await request("/api/account/session", headers)
@@ -339,7 +340,10 @@ try {
 		amount_paid: 1499,
 		amount_remaining: 0,
 	});
-	const paid = event("invoice.paid", invoice);
+	await event("checkout.session.completed", checkout)();
+	await first.check("pending");
+	checkout.payment_status = "paid";
+	const paid = event("checkout.session.async_payment_succeeded", checkout);
 	sub.metadata.owner = other.id;
 	await paid(503);
 	await first.check("pending");

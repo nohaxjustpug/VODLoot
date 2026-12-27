@@ -70,7 +70,7 @@ export function stripeProvider(
 	const secret = env.FIRSTCUT_STRIPE_WEBHOOK_SECRET;
 	if (
 		!key ||
-		!/^sk_test_[a-zA-Z0-9]+$/.test(key) ||
+		!/^[sr]k_test_[a-zA-Z0-9]+$/.test(key) ||
 		!price ||
 		!/^price_[a-zA-Z0-9]+$/.test(price) ||
 		!secret ||
@@ -98,9 +98,16 @@ export function stripeProvider(
 			);
 			await verifyOffer();
 			const metadata = { owner, attempt };
+			// The random attempt UUID provides a stable letter suffix for retries
+			// under the same Stripe idempotency key.
+			const suffix = attempt
+				.replaceAll("-", "")
+				.slice(0, 8)
+				.replace(/[0-9]/g, (digit) => String.fromCharCode(103 + Number(digit)));
 			const session = await stripe.checkout.sessions.create(
 				{
 					mode: "subscription",
+					integration_identifier: `firstcut_starter_${suffix}`,
 					allowed_payment_method_types: ["card"],
 					automatic_tax: { enabled: true },
 					// Use direct Stripe Tax for this sandbox session regardless of account defaults.
@@ -165,6 +172,8 @@ export function stripeProvider(
 					...state,
 					status: sub.status === "incomplete" ? "pending" : "past_due",
 				};
+			if (session.payment_status !== "paid")
+				return { ...state, status: "pending" };
 			const item = sub.items.data[0];
 			if (
 				sub.items.has_more ||

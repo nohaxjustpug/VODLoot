@@ -11,7 +11,11 @@
 - Open provider checks include securely supplying dedicated server-side test credentials, trusted return URL, signed event forwarding into the application, renewal failure and retry on an actual [test clock](https://docs.stripe.com/billing/testing), taxable calculation in a registered jurisdiction and recovery against the sandbox. The read-only check refused an unconfigured process as intended. Do not enable live mode.
 - [Host runner](HOSTING.md) passed on this FileVault Mac with the explicit Mac option. Default mode refused macOS as expected. No Linux test has run. External review, trusted HTTPS ingress, remote owner verification, restore to independent infrastructure, retention, operational limits, policies, customer validation and approval remain open.
 
-### Development verification
+### Stripe connection follow-up
+
+The Stripe connection covers operator actions only. The app now supports restricted test keys, rejects live keys and requires a paid Checkout status alongside a matching paid invoice. The retry identifier stays stable per checkout attempt. The latest run passed all **100 unit tests**, lint, type checking, production build, the billing browser suite and signed offline lifecycle through restore. The latter used a generated restricted-key fixture and verified delayed payment activation. The subscription adapter was rechecked against the recorded sandbox responses. Direct credential permissions, event delivery and provider renewal remain unverified. See [private configuration](BILLING.md).
+
+### Development verification before the connection follow-up
 
 Node 24.12.0 on Apple silicon. Lint, type checking, production build and all **99 unit tests** passed. Commands were `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. The compiler initially flagged price ID narrowing in the new read-only check. A scoped closure fixed it before these runs. Browser and integration suites passed for `test:e2e`, `test:accounts`, `test:owner`, `test:owner-live`, `test:recording`, `test:editor`, `test:restart`, `test:queue`, `test:billing`, `test:host-browser`, `test:stripe-lifecycle` and hosted-mode `test:restore` on loopback. The signed offline Stripe drill restored a fresh copy with paid access suspended, rejected stale sessions and reconciled through simulated provider reads.
 
