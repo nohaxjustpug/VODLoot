@@ -30,6 +30,7 @@ import {
 	starterRecordingMinutes,
 } from "./recording-limits.ts";
 import { SAMPLE, MAX_BYTES, analyze, parseTranscript } from "./engine.ts";
+import { compareCuts } from "./compare-cuts.ts";
 import type { Moment } from "./engine.ts";
 import {
 	listProjects,
@@ -314,7 +315,7 @@ function radar() {
 						? moments
 								.map((m) => {
 									const i = p.moments.indexOf(m);
-									return `<article class="moment candidate" id="moment-${i}" tabindex="-1"><div class="momenttop"><span class="rank">Rank ${i + 1}</span><span class="cuetime">${range(m)}</span></div><div class="cutbody"><h3>${h(m.title)}</h3><blockquote>${h(m.excerpt)}</blockquote><p class="reason">${h(m.reason)}</p><div class="tags">${m.tags.map((t) => `<span>${h(t)}</span>`).join("")}</div><div class="actions">${button("clip", "Edit clip", "", "", `data-index="${i}"`)}${button("context", "View context", "", "", `data-index="${i}"`)}${button("save", saved.has(m.id) ? "Saved to Vault" : "Save to Vault", "bookmark", "", `data-index="${i}" ${saved.has(m.id) ? "disabled" : ""}`)}${saved.has(m.id) ? "" : button("skip", "Skip", "", "plain", `data-index="${i}"`)}${button("review", "Feedback", "", "plain", `data-index="${i}"`)}</div></div></article>`;
+									return `<article class="moment candidate" id="moment-${i}" tabindex="-1"><div class="momenttop"><span class="rank">Rank ${i + 1}</span><span class="cuetime">${range(m)}</span></div><div class="cutbody"><h3>${h(m.title)}</h3><blockquote>${h(m.excerpt)}</blockquote><p class="reason">${h(m.reason)}</p><div class="tags">${m.tags.map((t) => `<span>${h(t)}</span>`).join("")}</div><div class="actions">${button("clip", "Edit clip", "", "", `data-index="${i}"`)}${button("context", "View context", "", "", `data-index="${i}"`)}${compareCuts(p.segments, m) ? button("compare", "Compare cuts", "", "", `data-index="${i}"`) : ""}${button("save", saved.has(m.id) ? "Saved to Vault" : "Save to Vault", "bookmark", "", `data-index="${i}" ${saved.has(m.id) ? "disabled" : ""}`)}${saved.has(m.id) ? "" : button("skip", "Skip", "", "plain", `data-index="${i}"`)}${button("review", "Feedback", "", "plain", `data-index="${i}"`)}</div></div></article>`;
 								})
 								.join("")
 						: empty(
@@ -945,6 +946,15 @@ function edit(s: Saved) {
 		`<p>${h(s.moment.title)}</p><form id="edit" data-pid="${h(s.projectId)}" data-mid="${h(s.momentId)}"><label class="field">Status<select name="status">${["planned", "used", "skipped"].map((st) => `<option ${st === s.status ? "selected" : ""}>${st}</option>`).join("")}</select></label><label class="field">Tags (comma separated)<input name="tags" value="${h(s.tags.join(", "))}"></label><label class="field">Notes<textarea name="notes" rows="3">${h(s.notes)}</textarea></label><button class="btn primary">Save changes</button></form>`,
 	);
 }
+function compare(p: Project, m: Moment) {
+	const cuts = compareCuts(p.segments, m);
+	if (!cuts) throw new Error("No adjacent cue is available for comparison.");
+	const previous = listSaved(p.id).find((item) => item.momentId === m.id);
+	modal(
+		"Compare cuts",
+		`<p class="sub">Choose the tighter opening or include the next cue. The ranked candidate and editor sequence stay unchanged.</p><form id="compare" data-pid="${h(p.id)}" data-mid="${h(m.id)}"><fieldset class="compare-options"><legend>Choose an editorial cut</legend>${(["tight", "context"] as const).map((choice, i) => `<label class="compare-option"><input type="radio" name="choice" value="${choice}" ${(previous?.cutChoice ?? "tight") === choice ? "checked" : ""}><span><strong>${i === 0 ? "A · Tight opening" : "B · With context"}</strong><span class="cuetime">${range(cuts[choice])}</span><span>${h(cuts[choice].excerpt)}</span></span></label>`).join("")}</fieldset><label class="field">Editorial note<textarea name="notes" rows="3" maxlength="4000">${h(previous?.notes ?? "")}</textarea></label><small>Transcript only. To preview media, open Edit clip and attach the matching authorized recording.</small><button class="btn primary">Save chosen cut to Vault</button></form>`,
+	);
+}
 function context(p: Pick<Project, "segments" | "transcriptOrigin">, m: Moment) {
 	const evidenceIds = new Set(m.evidence);
 	const start = p.segments.findIndex((cue) => evidenceIds.has(cue.id));
@@ -1120,7 +1130,7 @@ document.addEventListener("click", async (event) => {
 				const cut =
 					act === "clip"
 						? mid
-							? project.moments.find((item) => item.id === mid)
+							? listSaved(project.id).find((item) => item.momentId === mid)?.moment ?? project.moments.find((item) => item.id === mid)
 							: m
 						: undefined;
 				const owner = account?.id;
@@ -1134,6 +1144,9 @@ document.addEventListener("click", async (event) => {
 				});
 				break;
 			}
+			case "compare":
+				if (p && m) compare(p, m);
+				break;
 			case "context":
 				if (p && m) context(p, m);
 				break;
@@ -1313,6 +1326,19 @@ document.addEventListener("submit", async (event) => {
 			dialog.close();
 			await analyzeProject(p);
 		}
+		if (f.id === "compare" && f.dataset.pid && f.dataset.mid) {
+			const choice = val("choice");
+			if (choice !== "tight" && choice !== "context") throw new Error("Choose a cut.");
+			await saveMoment(f.dataset.pid, f.dataset.mid, {
+				cutChoice: choice,
+				notes: val("notes"),
+				status: "planned",
+			});
+			dialog.close();
+			render();
+			app.querySelector<HTMLElement>(`button[data-act="compare"][data-index="${activeProject()?.moments.findIndex((m) => m.id === f.dataset.mid)}"]`)?.focus();
+			say("Chosen cut saved to Vault.");
+		}
 		if (f.id === "edit" && f.dataset.pid && f.dataset.mid) {
 			await saveMoment(f.dataset.pid, f.dataset.mid, {
 				status: val("status") as Saved["status"],
@@ -1450,3 +1476,4 @@ void startWorkspace()
 				: "The workspace could not be opened.",
 		);
 	});
+
