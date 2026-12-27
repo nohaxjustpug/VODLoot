@@ -2,6 +2,21 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## MP4 feedback, invitations and recovery
+
+Both export actions display a progress bar beside the chosen action. It measures the fraction of the selected footage rendered across all cuts. Preparation and finalization have separate activity states. Canceling preserves the draft, and the completion message confirms the browser download request. [Live editor screenshot](evidence/export-progress.png)
+
+New private accounts need a single-use, email-bound invitation. Existing users can sign in as before. The local operator can issue a recovery code. Resetting a password revokes existing sessions and keeps the account's projects. The local server also accepts an operator-provided TLS keypair. The default founder preview remains on loopback HTTP. [Setup and operator commands](README.md)
+
+Verified on the prepared Mac with Node 24.12.0 and Chrome:
+
+- Lint, strict type checking, all 40 unit/integration tests and the production build passed. Tests covered migration of an existing account workspace, expiration, one-use redemption, password reset and session revocation.
+- Chrome checked a 390 px viewport with reduced motion, including visible intermediate percentages, keyboard cancellation, retry, and progress through reordered cuts of different lengths. It decoded the downloaded single clip (1.509 seconds) and sequence (2.508 seconds) and checked their moving picture and audio order.
+- The six existing browser scenarios and the real WAV and MP4 recording suites passed. The account browser suite passed on loopback HTTP and HTTPS. The HTTPS run checked the Secure cookie, transcribed the original 20-second workshop fixture, reopened a saved cut and recovered the account. A first test left the cut editor open when navigating to Settings. Closing the editor before navigation fixed the test.
+- The running founder previews served the new build. The sign-up and recovery screens passed automated accessibility checks. A fresh browser profile showed progress and downloaded an MP4 from the live demo. No invitations were sent. Incremental spend was $0.
+
+**Next gate:** verify backup and restoration with real application reads, then recover interrupted jobs and transcription reservations after a process restart. Hosted network configuration, privacy/deletion review and independent multi-user review remain open before external admission.
+
 ## Local Phase 2 and editing verification
 
 - The signed-in workspace at [127.0.0.1:44174](http://127.0.0.1:44174) supports account registration, sign-in/out, server-side project and draft storage, and usage reporting. The existing [device-local demo](http://127.0.0.1:44173) uses the original browser storage. No founder projects were migrated.
@@ -10,7 +25,7 @@
 - In a separate editor browser test, Chrome decoded actual 160×96 MP4 downloads. The single cut contained moving blue footage and a 790 Hz tone over 1.486 s. The reordered assembly contained blue then red footage with corresponding 790 Hz then 320 Hz audio over 3.018 s. Reattachment, source mismatch handling and account cleanup during export were checked. This establishes the short-fixture workflow in desktop Chrome. Other browsers, long MP4 exports and frame-accurate timelines are unverified.
 - GitHub confirmed the supplied repository is private and initially empty. The original local development commits are preserved. The private source handoff uses a project-tree comparison, including both file content and executable permissions. Reporter fixtures, screenshots and original sample media are versioned. Founder recordings and account databases are outside the handoff.
 - Local limits are 20 projects, 32 MiB combined project data and 120 minutes of audio per UTC month per account. Each recording can still occupy up to 32 GiB and contain up to 30 minutes of audio. Ranking is a deterministic mock. Pricing and commercial demand remain unvalidated. Incremental spend **$0**.
-- Next gate: invitation-only registration and recovery, TLS configuration for hosted sessions, backup and restore proof, durable job/usage recovery after a crash, privacy/deletion review and an independent multi-user security review. Founder approval is required for hosting and tester invitations.
+- The subsequent local admission and recovery milestone is recorded above. Founder approval is required for hosting and tester invitations.
 
 ## Transcription progress and timestamp diagnosis
 Recording import now displays current stage, elapsed time and measured upload or speech-recognition percentages. The tested MP4 contained a supported AAC track lasting 1,700.93 seconds. Its first 65 seconds yielded 28 valid cues. A full local audio-only pass produced 922 cues and 30 Radar candidates using both the previous and revised parser paths. The original failure did not reproduce. Inspection found that unrelated output and parsing failures previously shared a misleading no-speech error. Machine-generated empty and zero-duration cues are now isolated and error messages identify the actual failure category.

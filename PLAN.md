@@ -41,4 +41,9 @@ Inspect the supplied file locally, identify where timed speech is rejected, pres
 4. Later evaluate adjustable 9:16 crop with an actual export preview, then editable captions. Do not invite testers until deployment, privacy, operations and security gates have passed.
 
 
-The local account controls and single-source editor are implemented. The next development milestone is invitation-only registration and recovery under HTTPS, followed by backup/restore, durable job and quota recovery, privacy controls and an isolation review. External testers require a separate approval at the readiness gate.
+The local account controls and single-source editor are implemented. The sequence of beta milestones is invitation-only registration and recovery under HTTPS, backup/restore, durable job and quota recovery, privacy controls and an isolation review. External testers require a separate approval at the readiness gate.
+
+## Export feedback and private account admission
+Measure single-clip and sequence export progress from the selected footage, show the final MP4 preparation stage, and confirm the browser download handoff. Test cancellation and retry with real video. Continue Phase 2 with operator-issued, expiring invitations, password recovery, database migration for existing accounts, and local HTTPS verification.
+
+Verified locally for both export paths, HTTP and HTTPS account access, recovery and schema migration. The next engineering milestone is a backup and restore drill using an isolated account workspace. See STATUS.md for results and remaining release gates.

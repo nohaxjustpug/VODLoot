@@ -6,9 +6,10 @@ import {
 	scrypt,
 	timingSafeEqual,
 } from "node:crypto";
-import { chmodSync, mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { localOrigin, isTls } from "./local-origin.ts";
 import { DatabaseSync } from "node:sqlite";
 
 const limits = {
@@ -21,7 +22,8 @@ const sessionLifetime = 12 * 3600 * 1000;
 const attemptWindow = 15 * 60 * 1000;
 const cookie = "firstcut_session";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const localHosts = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+type CodeKind = "invite" | "recover";
+const codeLifetime = { invite: 24 * 3600000, recover: 30 * 60000 };
 type Fields = Record<string, unknown>;
 
 export class AccountError extends Error {
@@ -36,17 +38,31 @@ function object(value: unknown): value is Fields {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function setSessionCookie(
+	req: IncomingMessage,
+	res: ServerResponse,
+	token: string,
+) {
+	const age = token ? sessionLifetime / 1000 : 0;
+	res.setHeader(
+		"Set-Cookie",
+		`${cookie}=${token}; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=${age}${isTls(req) ? "; Secure" : ""}`,
+	);
+}
+
+function normalizeEmail(value: unknown) {
+	if (typeof value !== "string")
+		throw new AccountError(400, "Enter a valid email address.");
+	const email = value.trim().toLowerCase();
+	if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+		throw new AccountError(400, "Enter a valid email address.");
+	return email;
+}
+
 function sameOrigin(req: IncomingMessage) {
-	const host = req.headers.host ?? "";
-	if (
-		!localHosts.test(host) ||
-		!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
-			req.socket.remoteAddress ?? "",
-		)
-	)
-		return false;
-	if (req.headers.origin !== undefined)
-		return req.headers.origin === `http://${host}`;
+	const origin = localOrigin(req);
+	if (!origin) return false;
+	if (req.headers.origin !== undefined) return req.headers.origin === origin;
 	return (
 		req.method === "GET" && req.headers["sec-fetch-site"] === "same-origin"
 	);
@@ -137,6 +153,37 @@ function checkRecord(data: unknown, id: string) {
 	return payload;
 }
 
+export function accountDirectory(
+	root: string,
+	configured = process.env.FIRSTCUT_ACCOUNT_DIR,
+) {
+	const app = realpathSync(root);
+	const directory = resolve(
+		configured || resolve(app, "..", ".firstcut-private"),
+	);
+	mkdirSync(directory, { recursive: true, mode: 0o700 });
+	const actual = realpathSync(directory);
+	if (
+		actual === app ||
+		actual.startsWith(app + sep) ||
+		app.startsWith(actual + sep)
+	)
+		throw new Error(
+			"Choose a dedicated private data directory outside the app.",
+		);
+	if (
+		readdirSync(actual, { withFileTypes: true }).some(
+			(entry) =>
+				!entry.isFile() ||
+				!/^accounts\.sqlite(?:-wal|-shm|-journal)?$/.test(entry.name),
+		)
+	)
+		throw new Error(
+			"Use a dedicated account data directory containing only FIRSTCUT database files.",
+		);
+	return actual;
+}
+
 /** Supply a dedicated directory outside every static and development serving root. */
 export function createAccounts(
 	directory: string,
@@ -163,18 +210,22 @@ export function createAccounts(
 	}
 	transaction(() => {
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version === 1) return;
-		if (version !== 0)
+		if (version === 2) return;
+		if (version !== 0 && version !== 1)
 			throw Error("Unsupported private workspace database version.");
-		db.exec(`
+		if (version === 0)
+			db.exec(`
     CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, password_hash TEXT NOT NULL);
     CREATE TABLE sessions(digest TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
     CREATE INDEX session_expiry ON sessions(expires);
     CREATE TABLE projects(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,id TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL,bytes INTEGER NOT NULL,PRIMARY KEY(user_id,id));
     CREATE TABLE usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL CHECK(seconds>=0),PRIMARY KEY(user_id,month));
     CREATE TABLE attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
-    PRAGMA user_version=1;
    `);
+		db.exec(`
+			CREATE TABLE access_codes(kind TEXT NOT NULL CHECK(kind IN ('invite','recover')), email TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(kind,email));
+			PRAGMA user_version=2;
+		`);
 	});
 	function userId(req: IncomingMessage): string | null {
 		const digest = sessionDigest(req);
@@ -259,78 +310,136 @@ export function createAccounts(
 			}
 		});
 	}
+	// Issuance is operator-only. There is no HTTP route for minting codes.
+	function issueCode(kind: CodeKind, rawEmail: string) {
+		const email = normalizeEmail(rawEmail);
+		return transaction(() => {
+			const exists = !!db
+				.prepare("SELECT id FROM users WHERE email=?")
+				.get(email);
+			if (kind === "recover" && !exists)
+				throw new AccountError(404, "Account unavailable for recovery.");
+			if (kind === "invite" && exists)
+				throw new AccountError(
+					409,
+					"An account already exists for this email.",
+				);
+			const code = randomBytes(32).toString("base64url");
+			db.prepare("DELETE FROM access_codes WHERE expires<=?").run(now());
+			db.prepare(
+				"INSERT INTO access_codes VALUES (?,?,?,?) ON CONFLICT(kind,email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires",
+			).run(
+				kind,
+				email,
+				createHash("sha256").update(code).digest("hex"),
+				now() + codeLifetime[kind],
+			);
+			return code;
+		});
+	}
 	let inFlight = 0;
 	async function authenticate(
 		req: IncomingMessage,
 		res: ServerResponse,
-		register: boolean,
+		action: "login" | "invite" | "recover",
 	) {
-		const { email: raw, password } = await body(req, 4096);
+		const { email: raw, password, code } = await body(req, 4096);
+		const email = normalizeEmail(raw);
 		if (
-			typeof raw !== "string" ||
 			typeof password !== "string" ||
 			password.length < 12 ||
 			password.length > 128
 		)
-			throw new AccountError(
-				400,
-				"Use an email and a password of 12–128 characters.",
-			);
-		const email = raw.trim().toLowerCase();
-		if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-			throw new AccountError(400, "Enter a valid email address.");
+			throw new AccountError(400, "Use a password of 12–128 characters.");
 		if (inFlight >= 2)
 			throw new AccountError(429, "Sign-in is busy. Try again shortly.");
 		takeAttempt(email);
+		const invalidCode = () =>
+			new AccountError(
+				403,
+				"The access code is invalid or expired. Check the email and code, or ask for a new one.",
+			);
+		const codeDigest =
+			typeof code === "string" && /^[a-zA-Z0-9_-]{43}$/.test(code)
+				? createHash("sha256").update(code).digest("hex")
+				: "";
+		const matchCode = "kind=? AND email=? AND digest=? AND expires>?";
+		if (
+			action !== "login" &&
+			!db
+				.prepare(`SELECT 1 FROM access_codes WHERE ${matchCode}`)
+				.get(action, email, codeDigest, now())
+		)
+			throw invalidCode();
 		inFlight++;
 		try {
 			const user = db
 				.prepare("SELECT id,email,salt,password_hash FROM users WHERE email=?")
 				.get(email);
 			const salt =
-				register || !user ? randomBytes(16).toString("hex") : String(user.salt);
+				action === "login" && user
+					? String(user.salt)
+					: randomBytes(16).toString("hex");
 			const hash = await derive(password, salt);
+			const invalidLogin = () =>
+				new AccountError(401, "Email or password was incorrect.");
 			if (
-				!register &&
+				action === "login" &&
 				(!user ||
 					!timingSafeEqual(
 						hash,
 						Buffer.from(String(user.password_hash), "hex"),
 					))
-			) {
-				throw new AccountError(401, "Email or password was incorrect.");
-			}
-			const token = randomBytes(32).toString("hex");
-			const id = register ? randomUUID() : String(user?.id);
+			)
+				throw invalidLogin();
+			const token = action === "recover" ? "" : randomBytes(32).toString("hex");
+			const id = action === "invite" ? randomUUID() : String(user?.id);
 			transaction(() => {
-				if (register) {
+				if (
+					action !== "login" &&
+					!db
+						.prepare(`DELETE FROM access_codes WHERE ${matchCode}`)
+						.run(action, email, codeDigest, now()).changes
+				)
+					throw invalidCode();
+				if (action === "invite") {
 					const added = db
 						.prepare(
 							"INSERT INTO users VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",
 						)
 						.run(id, email, salt, hash.toString("hex"));
-					if (!added.changes)
-						throw new AccountError(
-							409,
-							"An account could not be created using this email.",
-						);
+					if (!added.changes) throw invalidCode();
+				} else if (action === "recover") {
+					const updated = db
+						.prepare(
+							"UPDATE users SET salt=?,password_hash=? WHERE id=? AND email=?",
+						)
+						.run(salt, hash.toString("hex"), id, email);
+					if (!updated.changes) throw invalidCode();
+					db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+				} else {
+					// A reset may have completed while the password derivation was pending.
+					if (
+						!db
+							.prepare("SELECT 1 FROM users WHERE id=? AND salt=?")
+							.get(id, salt)
+					)
+						throw invalidLogin();
 				}
 				const previous = sessionDigest(req);
 				if (previous)
 					db.prepare("DELETE FROM sessions WHERE digest=?").run(previous);
 				db.prepare("DELETE FROM sessions WHERE expires<=?").run(now());
-				db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-					createHash("sha256").update(token).digest("hex"),
-					id,
-					now() + sessionLifetime,
-				);
+				if (token)
+					db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+						createHash("sha256").update(token).digest("hex"),
+						id,
+						now() + sessionLifetime,
+					);
 				db.prepare("DELETE FROM attempts WHERE key=?").run(`email:${email}`);
 			});
-			res.setHeader(
-				"Set-Cookie",
-				`${cookie}=${token}; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=${sessionLifetime / 1000}`,
-			);
-			return view(id);
+			setSessionCookie(req, res, token);
+			return view(token ? id : null);
 		} finally {
 			inFlight--;
 		}
@@ -352,19 +461,19 @@ export function createAccounts(
 		const route = req.url?.split("?")[0];
 		if (route === "/api/account/session" && req.method === "GET")
 			return view(userId(req));
-		if (
-			req.method === "POST" &&
-			(route === "/api/account/register" || route === "/api/account/login")
-		)
-			return authenticate(req, res, route.endsWith("register"));
+		if (req.method === "POST") {
+			if (route === "/api/account/login")
+				return authenticate(req, res, "login");
+			if (route === "/api/account/register")
+				return authenticate(req, res, "invite");
+			if (route === "/api/account/recover")
+				return authenticate(req, res, "recover");
+		}
 		if (route === "/api/account/logout" && req.method === "POST") {
 			if (userId(req)) guardUser(req);
 			const digest = sessionDigest(req);
 			if (digest) db.prepare("DELETE FROM sessions WHERE digest=?").run(digest);
-			res.setHeader(
-				"Set-Cookie",
-				`${cookie}=; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=0`,
-			);
+			setSessionCookie(req, res, "");
 			return { account: null, usage: null };
 		}
 		const account = guardUser(req);
@@ -451,5 +560,11 @@ export function createAccounts(
 			);
 		}
 	}
-	return { handle, userId, reserveTranscription, close: () => db.close() };
+	return {
+		handle,
+		userId,
+		reserveTranscription,
+		issueCode,
+		close: () => db.close(),
+	};
 }

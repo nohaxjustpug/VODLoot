@@ -45,7 +45,7 @@ function mediaEvent(
 					"This browser could not read the recording. Try an H.264 MP4 with AAC audio.",
 				),
 			);
-		const canceled = () => finish(new DOMException("Closed", "AbortError"));
+		const canceled = () => finish(signal.reason);
 		const timer = setTimeout(
 			() => finish(new Error("The recording took too long to load.")),
 			30000,
@@ -55,6 +55,23 @@ function mediaEvent(
 		signal.addEventListener("abort", canceled, { once: true });
 		if (signal.aborted) canceled();
 	});
+}
+
+// A renderer or media element can take time to acknowledge a browser operation.
+function untilCanceled<T>(work: Promise<T>, signal: AbortSignal) {
+	return new Promise<T>((resolve, reject) => {
+		const cancel = () => reject(signal.reason);
+		signal.addEventListener("abort", cancel, { once: true });
+		if (signal.aborted) cancel();
+		work
+			.then(resolve, reject)
+			.finally(() => signal.removeEventListener("abort", cancel));
+	});
+}
+
+function wholeTime(ms: number) {
+	const seconds = Math.floor(ms / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function labelTime(ms: number) {
@@ -98,7 +115,11 @@ export function openCutEditor(
 <div class="cut-actions"><button class="btn" data-preview>Preview cut</button><button class="btn primary" data-add>Add to sequence</button><button class="btn" data-single>Export this clip</button></div>
 </section><section><h3>Sequence</h3><p class="cut-total"></p><ol></ol>
 <div class="cut-actions"><button class="btn" data-play>Play sequence</button><button class="btn" data-export>Export sequence</button></div>
-</section></div><button class="btn" data-stop hidden>Stop playback</button>`;
+</section></div>
+<div class="cut-export" hidden><div class="cut-export-heading"><strong role="status" data-export-stage></strong><span data-export-percent aria-hidden="true"></span></div>
+<progress max="100" aria-label="MP4 export progress"></progress>
+<small data-export-note><span data-export-time></span>Keep this tab visible.</small></div>
+<button class="btn" data-stop hidden>Stop playback</button>`;
 	document.body.append(dialog);
 	const q = <T extends HTMLElement>(selector: string) => {
 		const el = dialog.querySelector<T>(selector);
@@ -115,6 +136,12 @@ export function openCutEditor(
 		endRange = q<HTMLInputElement>("[data-end-range]");
 	const attach = q<HTMLInputElement>('[type="file"]');
 	const stop = q<HTMLButtonElement>("[data-stop]");
+	const exportPanel = q<HTMLElement>(".cut-export");
+	const exportStage = q<HTMLElement>("[data-export-stage]");
+	const exportPercent = q<HTMLElement>("[data-export-percent]");
+	const exportMeter = q<HTMLProgressElement>(".cut-export progress");
+	const exportTime = q<HTMLElement>("[data-export-time]");
+	const exportNote = q<HTMLElement>("[data-export-note]");
 	const life = new AbortController();
 	let source: SourceIdentity | null = null,
 		loadedUrl = "",
@@ -258,8 +285,12 @@ export function openCutEditor(
 				? `The suggested cut ends after this ${labelTime(durationMs)} video. Check the source or enter a range within its duration.`
 				: `${file.name} · ${labelTime(durationMs)}`;
 	}
-	async function action(task: () => Promise<void>) {
+	async function action(
+		task: () => Promise<void>,
+		trigger?: HTMLButtonElement,
+	) {
 		if (busy) return;
+		exportPanel.hidden = true;
 		busy = true;
 		render();
 		try {
@@ -274,7 +305,11 @@ export function openCutEditor(
 							: "Action failed.";
 		} finally {
 			busy = false;
-			if (!life.signal.aborted) render();
+			if (!life.signal.aborted) {
+				render();
+				if (trigger && document.activeElement === document.body)
+					trigger.focus();
+			}
 		}
 	}
 	attach.onchange = () => {
@@ -349,7 +384,7 @@ export function openCutEditor(
 		endRange.value = end.value;
 	};
 
-	async function run(pieces: CutRange[], exportVideo: boolean) {
+	async function run(pieces: CutRange[], exportButton?: HTMLButtonElement) {
 		if (!source || !pieces.length) return;
 		for (const piece of pieces) validateRange(piece, source.durationMs);
 		const controller = new AbortController();
@@ -359,13 +394,45 @@ export function openCutEditor(
 		let recorder: MediaRecorder | undefined, frames: MediaStream | undefined;
 		let finished: Promise<Blob> | undefined;
 		let drawFrame: (() => void) | undefined;
+		const totalMs = pieces.reduce(
+			(sum, cut) => sum + cut.end_ms - cut.start_ms,
+			0,
+		);
+		let renderedMs = 0;
+		let lastTick = -1;
+		function reportRendered(ms: number) {
+			const tick = Math.floor(ms / 100);
+			if (tick === lastTick) return;
+			const value = (100 * ms) / totalMs;
+			exportMeter.value = value;
+			const percent = `${Math.floor(value)}%`;
+			if (exportPercent.textContent !== percent)
+				exportPercent.textContent = percent;
+			if (Math.floor(tick / 10) !== Math.floor(lastTick / 10)) {
+				exportTime.textContent = `${wholeTime(ms)} / ${wholeTime(totalMs)} · `;
+			}
+			lastTick = tick;
+		}
 		const priorRate = video.playbackRate;
 		const priorMute = video.muted;
 		const priorVolume = video.volume;
 		try {
 			render();
 			video.playbackRate = 1;
-			if (exportVideo) {
+			if (exportButton) {
+				exportButton.parentElement?.after(exportPanel);
+				exportPanel.append(stop);
+				stop.textContent = "Cancel export";
+				exportStage.textContent = "Preparing MP4…";
+				exportPercent.textContent = "";
+				exportTime.textContent = "";
+				exportMeter.removeAttribute("value");
+				exportMeter.hidden = false;
+				exportNote.hidden = false;
+				exportPanel.hidden = false;
+				message.textContent = "";
+				stop.focus({ preventScroll: true });
+				exportPanel.scrollIntoView({ block: "nearest" });
 				video.muted = false;
 				video.volume = 1;
 				const type = mp4Type();
@@ -381,7 +448,7 @@ export function openCutEditor(
 					node.connect(ctx.destination);
 					audioGraph = { ctx, dest };
 				}
-				await audioGraph.ctx.resume();
+				await untilCanceled(audioGraph.ctx.resume(), signal);
 				canvas = document.createElement("canvas");
 				canvas.width = video.videoWidth;
 				canvas.height = video.videoHeight;
@@ -400,8 +467,9 @@ export function openCutEditor(
 						if (e.data.size) parts.push(e.data);
 					};
 					recorder.onerror = () => {
-						controller.abort();
-						reject(new Error("MP4 encoding failed."));
+						const failure = new Error("MP4 encoding failed.");
+						controller.abort(failure);
+						reject(failure);
 					};
 					recorder.onstop = () =>
 						resolve(new Blob(parts, { type: "video/mp4" }));
@@ -423,22 +491,32 @@ export function openCutEditor(
 					video.currentTime = begin;
 					await sought;
 				}
-				message.textContent = exportVideo
-					? `Exporting cut ${index + 1} of ${pieces.length} in real time. Keep this tab visible.`
-					: `Playing cut ${index + 1} of ${pieces.length}.`;
+				const pieceMs = piece.end_ms - piece.start_ms;
+				if (exportButton) {
+					exportStage.textContent = `Exporting cut ${index + 1} of ${pieces.length}`;
+					reportRendered(renderedMs);
+				} else
+					message.textContent = `Playing cut ${index + 1} of ${pieces.length}.`;
 				drawFrame?.();
 				if (recorder?.state === "inactive") recorder.start(1000);
 				else if (recorder?.state === "paused") recorder.resume();
-				await video.play();
+				await untilCanceled(video.play(), signal);
 				await new Promise<void>((resolve, reject) => {
 					const stopAt =
 						performance.now() + (piece.end_ms - piece.start_ms) + 30000;
 					const check = () => {
+						if (exportButton) {
+							const offsetMs = Math.max(
+								0,
+								Math.min(pieceMs, video.currentTime * 1000 - piece.start_ms),
+							);
+							reportRendered(renderedMs + offsetMs);
+						}
 						if (signal.aborted || video.error || performance.now() > stopAt) {
 							finish();
 							reject(
 								signal.aborted
-									? new DOMException("Stopped", "AbortError")
+									? signal.reason
 									: new Error("Video playback was interrupted."),
 							);
 						} else if (
@@ -459,10 +537,15 @@ export function openCutEditor(
 				});
 				video.pause();
 				if (recorder?.state === "recording") recorder.pause();
+				renderedMs += pieceMs;
 			}
 			if (recorder && finished) {
+				exportStage.textContent = "Finalizing MP4…";
+				exportTime.textContent = "";
+				exportMeter.removeAttribute("value");
+				exportPercent.textContent = "";
 				recorder.stop();
-				const blob = await finished;
+				const blob = await untilCanceled(finished, signal);
 				signal.throwIfAborted();
 				if (!blob.size) throw new Error("MP4 encoding produced an empty file.");
 				const url = URL.createObjectURL(blob);
@@ -471,9 +554,24 @@ export function openCutEditor(
 				link.download = `${project.name.replace(/[^\p{L}\p{N}_ -]/gu, "").slice(0, 100) || "firstcut"}-${pieces.length === 1 ? "clip" : "sequence"}.mp4`;
 				link.click();
 				window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-				message.textContent = "MP4 exported.";
+				exportStage.textContent = "MP4 download requested.";
 			} else message.textContent = "Preview finished.";
+		} catch (error) {
+			if (!exportButton) throw error;
+			exportStage.textContent =
+				error instanceof DOMException && error.name === "AbortError"
+					? "Export canceled."
+					: error instanceof Error
+						? error.message
+						: "MP4 export failed.";
 		} finally {
+			if (exportButton) {
+				exportMeter.hidden = true;
+				exportNote.hidden = true;
+				exportPercent.textContent = "";
+				dialog.append(stop);
+				stop.textContent = "Stop playback";
+			}
 			video.pause();
 			if (recorder && recorder.state !== "inactive") recorder.stop();
 			if (paint !== undefined) cancelAnimationFrame(paint);
@@ -489,9 +587,18 @@ export function openCutEditor(
 		["[data-single]", false, true],
 		["[data-play]", true, false],
 		["[data-export]", true, true],
-	] as const)
-		q(selector).onclick = () =>
-			void action(() => run(sequence ? [...cuts] : [selection()], exportVideo));
+	] as const) {
+		const trigger = q<HTMLButtonElement>(selector);
+		trigger.onclick = () =>
+			void action(
+				() =>
+					run(
+						sequence ? [...cuts] : [selection()],
+						exportVideo ? trigger : undefined,
+					),
+				trigger,
+			);
+	}
 
 	dialog.showModal();
 	render();

@@ -1,3 +1,4 @@
+import { localOrigin } from "./local-origin.ts";
 import { execFile, spawn } from "node:child_process";
 import { constants } from "node:fs";
 import {
@@ -28,7 +29,6 @@ const maxDuration = maxRecordingMinutes * 60;
 // Room for the bounded 16 kHz PCM output and temporary transcript.
 const workingSpace = 128 * 1024 ** 2;
 const formats = new Set(["wav", "mp3", "m4a", "mp4", "mov"]);
-const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 type Stage = "uploading" | "decoding" | "transcribing" | "finalizing";
 interface Progress {
 	stage: Stage;
@@ -48,15 +48,6 @@ class ImportError extends Error {
 	}
 }
 
-function isLocal(req: IncomingMessage) {
-	const host = req.headers.host;
-	return (
-		host &&
-		/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host) &&
-		loopback.has(req.socket.remoteAddress ?? "")
-	);
-}
-
 export function handleProgress(
 	req: IncomingMessage,
 	res: ServerResponse,
@@ -64,13 +55,14 @@ export function handleProgress(
 ) {
 	const job = new URLSearchParams(req.url?.split("?")[1]).get("job");
 	// Same-origin GETs usually omit Origin. Require browser fetch metadata in that case.
+	const origin = localOrigin(req);
 	const sameOrigin =
 		req.headers.origin !== undefined
-			? req.headers.origin === `http://${req.headers.host}`
+			? req.headers.origin === origin
 			: req.headers["sec-fetch-site"] === "same-origin";
 	let status = 200;
 	let body: Progress | { error: string };
-	if (!isLocal(req) || !sameOrigin) {
+	if (!origin || !sameOrigin) {
 		status = 403;
 		body = { error: "Open FIRSTCUT on localhost to check progress." };
 	} else if (req.method !== "GET") {
@@ -93,7 +85,8 @@ export function handleProgress(
 }
 
 export function checkRequest(req: IncomingMessage) {
-	if (!isLocal(req) || req.headers.origin !== `http://${req.headers.host}`) {
+	const origin = localOrigin(req);
+	if (!origin || req.headers.origin !== origin) {
 		throw new ImportError(
 			403,
 			"Open FIRSTCUT on localhost to transcribe a recording.",

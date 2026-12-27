@@ -52,7 +52,7 @@ const notice = required<HTMLElement>("#notice");
 const sampleName = "The midnight repair club";
 let ready = false;
 let bootError = "";
-let authAction: "login" | "register" = "login";
+let authAction: "login" | "register" | "recover" = "login";
 let selected = "";
 let vaultScope = "";
 let query = "";
@@ -295,10 +295,30 @@ function settings() {
 	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>`;
 }
 function accountGate() {
+	const signingIn = authAction === "login";
 	const registering = authAction === "register";
-	const title = registering ? "Create account" : "Sign in";
+	const title = signingIn
+		? "Sign in"
+		: registering
+			? "Create account"
+			: "Reset password";
+	const detail = signingIn
+		? "Open your private FIRSTCUT workspace."
+		: registering
+			? "Use the invitation code issued for your email address."
+			: "Ask your workspace operator for a recovery code, then choose a new password.";
+	const tokenLabel = registering ? "Invitation code" : "Recovery code";
+	const actions = signingIn
+		? button("auth-register", "Create account", "", "plain") +
+			button("auth-recover", "Reset password", "", "plain")
+		: button("auth-login", "Sign in", "", "plain");
 	const content = ready
-		? `<h1>${title}</h1><p>${registering ? "Create a private workspace on this Mac." : "Open your private FIRSTCUT workspace."}</p><form id="account-auth"><label class="field">Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label><label class="field">Password<input type="password" name="password" autocomplete="${registering ? "new-password" : "current-password"}" ${registering ? 'minlength="12" aria-describedby="password-hint"' : ""} maxlength="128" required></label>${registering ? '<small id="password-hint">Use 12 to 128 characters.</small>' : ""}<p id="auth-error" role="alert"></p><div class="actions"><button class="btn primary" type="submit">${title}</button>${button("auth-switch", registering ? "Sign in" : "Create account", "", "plain")}</div></form>`
+		? `<h1>${title}</h1><p>${detail}</p><form id="account-auth">
+			<label class="field">Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+			${signingIn ? "" : `<label class="field">${tokenLabel}<input type="text" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label>`}
+			<label class="field">${authAction === "recover" ? "New password" : "Password"}<input type="password" name="password" autocomplete="${signingIn ? "current-password" : "new-password"}" ${signingIn ? "" : 'minlength="12" aria-describedby="password-hint"'} maxlength="128" required></label>
+			${signingIn ? "" : '<small id="password-hint">Use 12 to 128 characters.</small>'}
+			<p id="auth-error" role="alert"></p><div class="actions"><button class="btn primary" type="submit">${title}</button>${actions}</div></form>`
 		: bootError
 			? `<h1>Workspace unavailable</h1><p role="alert">${h(bootError)}</p>${button("reload", "Reload workspace")}`
 			: "<h1>Opening workspace…</h1>";
@@ -607,8 +627,17 @@ document.addEventListener("click", async (event) => {
 	if (act === "reload") return location.reload();
 	if (!ready) return;
 	if (privateAccounts && !account) {
-		if (act === "auth-switch") {
-			authAction = authAction === "login" ? "register" : "login";
+		if (
+			act === "auth-login" ||
+			act === "auth-register" ||
+			act === "auth-recover"
+		) {
+			authAction =
+				act === "auth-register"
+					? "register"
+					: act === "auth-recover"
+						? "recover"
+						: "login";
 			render();
 			app.querySelector<HTMLInputElement>("input")?.focus();
 		}
@@ -771,7 +800,21 @@ document.addEventListener("submit", async (event) => {
 			if (submit.disabled) return;
 			submit.disabled = true;
 			try {
-				await authenticate(authAction, val("email"), val("password"));
+				const mode = authAction;
+				await authenticate(
+					mode,
+					val("email"),
+					val("password"),
+					mode === "login" ? undefined : val("code").trim(),
+				);
+				if (mode === "recover") {
+					authAction = "login";
+					render();
+					const email = required<HTMLInputElement>('[name="email"]', app);
+					email.value = val("email");
+					required<HTMLInputElement>('[name="password"]', app).focus();
+					say("Password updated. Sign in with your new password.");
+				}
 			} catch (error) {
 				required("#auth-error", f).textContent =
 					error instanceof Error

@@ -1,8 +1,8 @@
-import { realpathSync, mkdirSync, readdirSync } from "node:fs";
+import { realpathSync, readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
-import { createAccounts } from "./server/accounts.ts";
+import { accountDirectory, createAccounts } from "./server/accounts.ts";
 import { handleRecording, handleProgress } from "./server/transcribe.ts";
 
 function json(res: ServerResponse, status: number, body: object) {
@@ -18,32 +18,7 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
 	if (privateMode) {
-		const directory = resolve(
-			process.env.FIRSTCUT_ACCOUNT_DIR ||
-				resolve(root, "..", ".firstcut-private"),
-		);
-		mkdirSync(directory, { recursive: true, mode: 0o700 });
-		const actual = realpathSync(directory);
-		if (
-			actual === root ||
-			actual.startsWith(root + sep) ||
-			root.startsWith(actual + sep)
-		)
-			throw new Error(
-				"Choose a dedicated private data directory outside the app.",
-			);
-		const files = readdirSync(actual, { withFileTypes: true });
-		if (
-			files.some(
-				(entry) =>
-					!entry.isFile() ||
-					!/^accounts\.sqlite(?:-wal|-shm|-journal)?$/.test(entry.name),
-			)
-		)
-			throw new Error(
-				"Use a dedicated account data directory containing only FIRSTCUT database files.",
-			);
-		accounts = createAccounts(actual);
+		accounts = createAccounts(accountDirectory(root));
 		server.httpServer?.once("close", () => accounts?.close());
 	}
 	server.middlewares.use((req, res, next) => {
@@ -92,8 +67,26 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 	});
 }
 
+function localTls() {
+	const cert = process.env.FIRSTCUT_TLS_CERT;
+	const key = process.env.FIRSTCUT_TLS_KEY;
+	if (!cert && !key) return undefined;
+	if (!cert || !key)
+		throw new Error(
+			"Set both FIRSTCUT_TLS_CERT and FIRSTCUT_TLS_KEY to use HTTPS.",
+		);
+	const keyPath = realpathSync(key);
+	const root = realpathSync(resolve("."));
+	if (keyPath.startsWith(root + sep))
+		throw new Error("Keep the TLS private key outside the checkout.");
+	return { cert: readFileSync(cert), key: readFileSync(keyPath) };
+}
+const https = localTls();
+
 export default defineConfig({
+	preview: { https },
 	server: {
+		https,
 		fs: {
 			deny: [
 				".env",

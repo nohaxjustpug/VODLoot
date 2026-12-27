@@ -28,3 +28,8 @@ Report stage-local progress from uploaded bytes and native Whisper callbacks, wi
 - Use a provisional 20-project, 32 MiB account allowance and 120 transcription minutes per UTC month. Reserve measured decoded audio seconds before speech recognition and refund handled failures. A process crash can leave a reservation charged. Validate longer per-recording tiers and hosting costs before setting a price.
 - Store ordered in/out points against one source video. Keep media in browser memory for the current tab and request reattachment after a reload. Check size, sampled fingerprint and duration. Render MP4 locally in real time in the source framing. The next creative features are adjustable vertical crop and editable captions.
 - GitHub's authorized connection confirmed a private, empty repository. Use the tested workspace as the initial project tree. Preserve the earlier local development commits for provenance.
+
+## MP4 export feedback and account admission
+- Use elapsed source playback within each selected range, weighted by its duration, to measure rendering. Show an indeterminate state for preparation and finalization. Browser download handoff is the last stage the page can observe.
+- The local operator issues email-bound invitations and recovery codes from the terminal. Reissue replaces the previous code. Recovery revokes the account’s existing sessions. Codes use expiration and single-use redemption, following the [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
+- Keep HTTP on loopback for existing founder trials. Support direct local TLS with an operator-provided certificate and key. Use the connection’s scheme for same-origin checks and secure-cookie behavior.

@@ -7,9 +7,21 @@ Open [the local product](http://127.0.0.1:44173). To restart it, double-click `s
 
 ## Try the private account workspace
 
-Double-click `start-private.command` or run `./start-private.command` on this Mac. Open [the private workspace](http://127.0.0.1:44174), select **Create account**, and use an email and a unique password of 12–128 characters. This creates an account on this Mac. Email delivery and password recovery are planned. Existing projects in the demo remain available at port 44173. There is no automatic transfer of those projects to an account.
+Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](http://127.0.0.1:44174). Existing users can sign in with their current password. New accounts need an invitation code for their email address.
+
+As the local operator, open a terminal in this checkout using Node 24. On this prepared Mac you can first run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. To create a code for your own test, replace the example email with the address you will enter in the form.
+
+```sh
+npm run access -- invite founder@example.invalid
+```
+
+Select **Create account**, paste the printed code and choose a password of 12–128 characters. For an existing account, the operator can verify the account holder’s identity and run `npm run access -- recover founder@example.invalid`. Choose **Reset password** and paste that recovery code. Invitations expire after 24 hours and recovery codes after 30 minutes. Each works once. Reissuing a code for the same purpose replaces the previous one. A completed reset signs out all sessions for the account and preserves its projects. Codes are shown in the operator terminal and never emailed by the app. Existing demo projects remain on port 44173.
 
 In **Settings**, each account can see its usage and delete projects. The local trial allows 20 projects, 32 MiB of project data across the account, 8 MiB per saved project and 120 transcription minutes per UTC calendar month. The 32 GiB recording limit applies to temporary video input. Media files are separate from saved project data. The account database lives in `.firstcut-private/accounts.sqlite` beside the checkout, outside the web root. Set `FIRSTCUT_ACCOUNT_DIR` in the launching shell to choose a dedicated private directory. Use this service on loopback for local evaluation.
+
+### Local HTTPS
+
+To test with your own locally trusted certificate, set `FIRSTCUT_TLS_CERT` and `FIRSTCUT_TLS_KEY` in the launching shell to the PEM certificate and private-key paths, then run `./start-private.command`. Keep the key outside the checkout. Use the HTTPS address matching the certificate on port 44174. The server sets a Secure session cookie on a direct TLS connection. The ordinary founder launcher continues to use loopback HTTP. Hosted admission and public network access require a separate review.
 
 ## Edit and export video
 
@@ -18,7 +30,7 @@ In **Settings**, each account can see its usage and delete projects. The local t
 3. **Add to sequence** saves the cut. Add another range, move cuts up or down, edit their bounds, or remove one. **Play sequence** previews the assembly. **Export sequence** downloads one MP4 in the saved order.
 4. On returning after a reload, reattach the original authorized video. The project keeps ranges, order and a sampled file fingerprint. A recording stays available for the current tab session. Transcript-only projects require a matching video supplied by the operator. Audio-only recordings can be transcribed. The video editor needs a playable picture.
 
-Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
+Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export panel shows the current cut and how much of the selected footage has rendered. It shows activity while preparing the MP4, then confirms when FIRSTCUT hands the file to your browser. **Cancel export** stops a render and keeps your saved cuts. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
 
 ## Start from a clean checkout
 
@@ -77,6 +89,8 @@ npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
 FIRSTCUT_TEST_SPEECH=1 npm run test:accounts
+# HTTPS browser regression with a temporary local certificate (requires OpenSSL):
+FIRSTCUT_TEST_TLS=1 npm run test:accounts
 npm run preview -- --port 44173 --strictPort
 ```
 

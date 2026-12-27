@@ -9,12 +9,12 @@ import { createServer } from "vite";
 const fixture = fileURLToPath(
 	new URL("./fixtures/moving-signals.mp4", import.meta.url),
 );
-const html = `<!doctype html><title>FIRSTCUT editor fixture</title><script type="module">
+const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>FIRSTCUT editor fixture</title><script type="module">
 import { clearRecordings, openCutEditor } from "/src/cut-editor.ts";
 let draft = null;
 function open() {
     clearRecordings();
-    openCutEditor({id:"test",name:"Moving signals"},{title:"Red",start_ms:250,end_ms:1750},{
+    openCutEditor({id:"test",name:"Moving signals"},{title:"Red",start_ms:250,end_ms:1250},{
         draft,
         save: async value => { draft = structuredClone(value); }
     });
@@ -114,6 +114,104 @@ async function inspect(page, download, expected) {
 	);
 }
 
+// Observe even the short setup/finalization phases without delaying the real encoder.
+async function observeProgress(dialog) {
+	return dialog.evaluateHandle((editor) => {
+		const bar = editor.querySelector(
+			'progress[aria-label="MP4 export progress"]',
+		);
+		const video = editor.querySelector("video");
+		const samples = [];
+		let previous = "";
+		const observer = new MutationObserver(() => {
+			if (!bar?.checkVisibility()) return;
+			const status = editor.innerText;
+			const stage =
+				status.match(
+					/Preparing MP4|Finalizing MP4|Exporting cut \d+ of \d+/i,
+				)?.[0] ?? "";
+			const percent = bar.hasAttribute("value")
+				? Math.round(bar.position * 100)
+				: null;
+			const key = JSON.stringify([stage, percent]);
+			if (key === previous) return;
+			previous = key;
+			samples.push({
+				stage,
+				percent,
+				sourceTime: video.currentTime,
+				visiblePercent: status.match(/(?:^|\s)(\d+)%/)?.[1],
+				animation: getComputedStyle(bar).animationName,
+			});
+		});
+		observer.observe(editor, {
+			childList: true,
+			attributes: true,
+			subtree: true,
+		});
+		return {
+			finish() {
+				observer.disconnect();
+				return samples;
+			},
+		};
+	});
+}
+
+function checkProgress(samples, sequence) {
+	for (const stage of ["Preparing MP4", "Finalizing MP4"]) {
+		assert.ok(
+			samples.some((s) => s.stage === stage && s.percent === null),
+			stage,
+		);
+	}
+	assert.ok(
+		samples.every((s) => s.animation === "none"),
+		"reduced-motion mode leaves the progress indicator static between updates",
+	);
+	const measured = samples.filter((s) => s.percent !== null);
+	assert.ok(
+		measured.every((s) => Math.abs(Number(s.visiblePercent) - s.percent) <= 1),
+		"visible percentages match the accessible progressbar",
+	);
+	for (let i = 1; i < measured.length; i++) {
+		assert.ok(
+			measured[i].percent >= measured[i - 1].percent,
+			"overall progress moved backwards",
+		);
+	}
+	// Unequal durations and reversed source positions distinguish measured work
+	// from either a percentage of the original source or an equal share per cut.
+	const cuts = sequence
+		? [
+				[4.25, 5.75],
+				[0.25, 1.25],
+			]
+		: [[4.25, 5.75]];
+	let completed = 0;
+	const total = cuts.reduce((sum, [start, end]) => sum + end - start, 0);
+	for (const [index, [start, end]] of cuts.entries()) {
+		const midCut = measured.filter(
+			(s) =>
+				s.stage === `Exporting cut ${index + 1} of ${cuts.length}` &&
+				s.sourceTime > start + 0.12 &&
+				s.sourceTime < end - 0.12,
+		);
+		assert.ok(
+			midCut.length >= 2,
+			`missing intermediate progress in cut ${index + 1}`,
+		);
+		for (const s of midCut) {
+			const expected = (100 * (completed + s.sourceTime - start)) / total;
+			assert.ok(
+				Math.abs(s.percent - expected) < 5,
+				`displayed ${s.percent}%, expected ${expected.toFixed(1)}% at ${s.sourceTime.toFixed(3)}s`,
+			);
+		}
+		completed += end - start;
+	}
+}
+
 let browser;
 try {
 	await server.listen();
@@ -122,7 +220,10 @@ try {
 			? { executablePath: process.env.CHROME_PATH }
 			: { channel: "chrome" },
 	);
-	const page = await browser.newPage();
+	const page = await browser.newPage({
+		viewport: { width: 390, height: 844 },
+		reducedMotion: "reduce",
+	});
 	page.setDefaultTimeout(15000);
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(e.message));
@@ -131,6 +232,11 @@ try {
 	);
 	await page.getByRole("button", { name: "Open fixture" }).click();
 	const dialog = page.getByRole("dialog", { name: "Cut editor" });
+	const progress = dialog.getByRole("progressbar", {
+		name: "MP4 export progress",
+	});
+	const downloads = [];
+	page.on("download", (file) => downloads.push(file.suggestedFilename()));
 	const source = dialog.getByLabel("Attach authorized source video");
 	const button = (name) => dialog.getByRole("button", { name, exact: true });
 	// A user can correct an accidental file choice before saving their first cut.
@@ -148,18 +254,63 @@ try {
 	assert.match(await dialog.locator("li").first().innerText(), /1\. Blue/);
 	await button("Play sequence").click();
 	await dialog.getByText("Preview finished.").waitFor();
+	assert.equal(await progress.isVisible(), false);
+	await button("Export this clip").focus();
+	await page.keyboard.press("Enter");
+	await progress.waitFor();
+	await page.waitForFunction(() => {
+		const bar = document.querySelector(
+			'progress[aria-label="MP4 export progress"]',
+		);
+		return bar?.position > 0.1 && bar.position < 0.95;
+	});
+	const cancel = button("Cancel export");
+	assert.ok(
+		await cancel.evaluate((el) => document.activeElement === el),
+		"keyboard focus follows export to its cancel control",
+	);
+	await page.keyboard.press("Enter");
+	await dialog.getByText("Export canceled.", { exact: true }).waitFor();
+	assert.equal(await progress.isVisible(), false);
+	assert.equal(await button("Export this clip").isEnabled(), true);
+	assert.equal(downloads.length, 0);
+	console.log(
+		"PASS cancel after measured progress using keyboard at 390 px with reduced motion",
+	);
 	for (const [action, samples, colors, duration] of [
 		["Export this clip", [0.35, 0.85], ["blue", "blue"], 1.5],
 		[
 			"Export sequence",
-			[0.35, 0.85, 1.85, 2.35],
+			[0.35, 0.85, 1.85, 2.15],
 			["blue", "blue", "red", "red"],
-			3,
+			2.5,
 		],
 	]) {
+		const trace = await observeProgress(dialog);
 		const downloading = page.waitForEvent("download");
 		await button(action).click();
+		await progress.waitFor();
+		assert.ok(
+			await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+			"progress overflow on mobile",
+		);
+		const bounds = await progress.boundingBox();
+		assert.ok(
+			bounds &&
+				bounds.x >= 0 &&
+				bounds.x + bounds.width <= 390.5 &&
+				bounds.y >= 0 &&
+				bounds.y + bounds.height <= 844.5,
+			"meter visible on the mobile screen",
+		);
 		const download = await downloading;
+		await dialog
+			.getByText("MP4 download requested.", { exact: true })
+			.waitFor();
+		const observed = await trace.evaluate((t) => t.finish());
+		await trace.dispose();
+		checkProgress(observed, action === "Export sequence");
+		assert.equal(await progress.isVisible(), false);
 		const media = await inspect(page, download, samples);
 		assert.deepEqual([media.width, media.height], [160, 96]);
 		assert.ok(Math.abs(media.duration - duration) < 0.3, JSON.stringify(media));
@@ -186,6 +337,11 @@ try {
 			`PASS ${action}: ${media.width}×${media.height}; ${media.duration.toFixed(3)}s; ${colors.join("/")} pictures with moving stripe; ${media.tones.join("/")} Hz.`,
 		);
 	}
+	assert.equal(
+		downloads.length,
+		2,
+		"only the successful clip and sequence downloads were requested",
+	);
 	await button("Close editor").click();
 	await page.getByRole("button", { name: "Open fixture" }).click();
 	await dialog.getByText(/Reattach moving-signals/).waitFor();

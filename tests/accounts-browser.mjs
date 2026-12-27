@@ -1,25 +1,72 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { X509Certificate, createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-const directory = await mkdtemp(join(tmpdir(), "firstcut-account-test-"));
+const root = await mkdtemp(join(tmpdir(), "firstcut-account-test-"));
+const directory = join(root, "accounts");
+const tls = process.env.FIRSTCUT_TEST_TLS === "1";
 process.env.FIRSTCUT_ACCOUNT_DIR = directory;
 process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 let server, browser;
-const password = "Local example only 815!";
+let password = "Local example only 815!";
+function issueCode(kind, email) {
+	return execFileSync(
+		process.execPath,
+		["scripts/account-access.ts", kind, email],
+		{ encoding: "utf8", env: process.env, stdio: ["ignore", "pipe", "pipe"] },
+	).trim();
+}
 try {
+	let certificatePin;
+	if (tls) {
+		const config = join(root, "openssl.cnf");
+		process.env.FIRSTCUT_TLS_CERT = join(root, "local.crt");
+		process.env.FIRSTCUT_TLS_KEY = join(root, "local.key");
+		await writeFile(
+			config,
+			"[req]\ndistinguished_name=subject\nx509_extensions=ext\nprompt=no\n[subject]\nCN=localhost\n[ext]\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n",
+		);
+		const args = [
+			"req",
+			"-x509",
+			"-newkey",
+			"rsa:2048",
+			"-nodes",
+			"-days",
+			"1",
+			"-config",
+			config,
+			"-out",
+			process.env.FIRSTCUT_TLS_CERT,
+			"-keyout",
+			process.env.FIRSTCUT_TLS_KEY,
+		];
+		execFileSync("openssl", args, { stdio: "ignore" });
+		const cert = new X509Certificate(
+			execFileSync("openssl", ["x509", "-in", process.env.FIRSTCUT_TLS_CERT]),
+		);
+		certificatePin = createHash("sha256")
+			.update(cert.publicKey.export({ format: "der", type: "spki" }))
+			.digest("base64");
+	}
 	server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
-	const base = `http://127.0.0.1:${server.httpServer.address().port}`;
-	browser = await chromium.launch(
-		process.env.CHROME_PATH
+	const base = `${tls ? "https" : "http"}://127.0.0.1:${server.httpServer.address().port}`;
+	browser = await chromium.launch({
+		...(process.env.CHROME_PATH
 			? { executablePath: process.env.CHROME_PATH }
-			: { channel: "chrome" },
-	);
+			: { channel: "chrome" }),
+		args: certificatePin
+			? [`--ignore-certificate-errors-spki-list=${certificatePin}`]
+			: [],
+	});
 	const context = await browser.newContext();
 	const page = await context.newPage();
+	page.setDefaultTimeout(15000);
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(e.message));
 	const button = (name) => page.getByRole("button", { name, exact: true });
@@ -39,7 +86,10 @@ try {
 	const session = () =>
 		page.evaluate(async () => (await fetch("/api/account/session")).json());
 	async function auth(email, register) {
-		if (register) await button("Create account").click();
+		if (register) {
+			await button("Create account").click();
+			await page.getByLabel("Invitation code").fill(issueCode("invite", email));
+		}
 		await page.getByLabel("Email", { exact: true }).fill(email);
 		await page.getByLabel("Password", { exact: true }).fill(password);
 		await button(register ? "Create account" : "Sign in").click();
@@ -53,10 +103,28 @@ try {
 	await page.goto(base);
 	await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
 	assert.equal(
-		(await context.request.post(`${base}/api/transcribe`)).status(),
+		(
+			await context.request.post(`${base}/api/transcribe`, {
+				ignoreHTTPSErrors: tls,
+			})
+		).status(),
 		401,
 	);
+	await button("Create account").click();
+	await page.getByLabel("Email", { exact: true }).fill("alpha@example.invalid");
+	await page.getByLabel("Invitation code").fill("invalid-test-code");
+	await page.getByLabel("Password", { exact: true }).fill(password);
+	await button("Create account").click();
+	await page.waitForFunction(() =>
+		document.querySelector("#auth-error")?.textContent.trim(),
+	);
+	await button("Sign in").click();
 	await auth("alpha@example.invalid", true);
+	const sessionCookie = (await context.cookies()).find(
+		(c) => c.name === "firstcut_session",
+	);
+	assert.ok(sessionCookie?.httpOnly);
+	assert.equal(sessionCookie.secure, tls);
 	await button("Explore sample").click();
 	await button("Save to Vault").first().click();
 	await button("Saved to Vault").first().waitFor();
@@ -79,6 +147,7 @@ try {
 		`${base}/api/account/projects/${record.project.id}`,
 		{
 			headers: { Origin: base, "X-Firstcut-Account": uid },
+			ignoreHTTPSErrors: tls,
 			data: { revision: 1 },
 		},
 	);
@@ -136,15 +205,36 @@ try {
 			.getByText("Workshop introduction", { exact: false })
 			.first()
 			.waitFor();
+		await page
+			.getByRole("dialog", { name: "Cut editor" })
+			.getByRole("button", { name: "Close editor" })
+			.click();
 		console.log(
 			"PASS real signed-in transcription charged " +
 				bill.usedSeconds +
 				" seconds, clip trimmed from attached recording and sequence recovered after reload",
 		);
 	}
+	await logout();
+	await button("Reset password").click();
+	const email = "alpha@example.invalid";
+	await page.getByLabel("Email", { exact: true }).fill(email);
+	await page.getByLabel("Recovery code").fill(issueCode("recover", email));
+	password = "Another local sample password!";
+	await page.getByLabel("New password", { exact: true }).fill(password);
+	await button("Reset password").click();
+	await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+	assert.equal((await session()).account, null);
+	await auth(email, false);
+	assert.ok(
+		(await projects()).some((p) => p.record.project.id === record.project.id),
+	);
+	console.log(
+		`PASS ${tls ? "HTTPS with Secure cookie" : "loopback HTTP"}: invitation required, operator recovery and original project access`,
+	);
 	assert.deepEqual(errors, []);
 } finally {
 	await browser?.close();
 	if (server) await new Promise((resolve) => server.httpServer.close(resolve));
-	await rm(directory, { recursive: true, force: true });
+	await rm(root, { recursive: true, force: true });
 }

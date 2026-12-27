@@ -139,13 +139,14 @@ export async function verifySession() {
 }
 
 export async function authenticate(
-	action: "register" | "login",
+	action: "register" | "login" | "recover",
 	email: string,
 	password: string,
+	code?: string,
 ) {
-	await json(`/api/account/${action}`, "POST", { email, password });
+	await json(`/api/account/${action}`, "POST", { email, password, code });
 	changes?.postMessage("changed");
-	resetWorkspace();
+	if (action !== "recover") resetWorkspace();
 }
 export async function logout() {
 	await json("/api/account/logout", "POST", {}, true);
