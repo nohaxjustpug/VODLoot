@@ -97,3 +97,9 @@ The beta plan limits, local host runner, encrypted recovery rehearsal and initia
 ### Stripe connection follow-up
 
 Accept restricted sandbox keys. Keep Checkout retries stable and withhold access until payment is confirmed. Verify with synthetic signed deliveries and replay the sandbox records again. No live credentials or live settings.
+
+
+## Compare Cuts pilot (isolated Rook branch)
+- Compare a candidate's opening cue with that cue plus a contiguous successor; show both verbatim ranges.
+- Save an explicit choice to the existing Vault annotation; verify reload and export, keeping the original rank and cut draft separate.
+- Reuse the matching-recording editor for playback. No new model or deployment.
