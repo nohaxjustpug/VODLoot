@@ -119,3 +119,27 @@ test("failed result write persists retryable job and retry yields one result", a
 	assert.equal(listProjects()[0].status, "succeeded");
 	assert.equal(listProjects().length, 1);
 });
+
+
+test("Compare Cuts saves exactly one source-grounded handoff and preserves the rank", async () => {
+	const p = importProject("Compare", SAMPLE, true, true);
+	const analyzed = await runAnalysis(p.id);
+	const original = analyzed.moments.find((m) => m.start_ms === 88000);
+	assert.ok(original);
+	saveMoment(p.id, original.id, { notes: "Keep the reason.", cutChoice: "context" });
+	let rows = JSON.parse(exportSaved(p.id, "json"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].source_id, p.id);
+	assert.equal(rows[0].start_ms, 88000);
+	assert.equal(rows[0].end_ms, 113000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.deepEqual(rows[0].evidence, ["s7", "s8"]);
+	assert.equal(listProjects()[0].moments.find((m) => m.id === original.id)?.end_ms, 125000);
+	saveMoment(p.id, original.id, { cutChoice: "tight" });
+	rows = JSON.parse(exportSaved(p.id, "json"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].end_ms, 99000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.match(exportSaved(p.id, "csv"), /"88000","99000"/);
+	assert.throws(() => saveMoment(p.id, original.id, { cutChoice: "bogus" as never }), /available/);
+});
