@@ -43,3 +43,11 @@ Use the server-confirmed session to select the home page. Visitors can inspect s
 - Keep recent import outcomes for up to 30 days of active use, pruning older completed attempts on subsequent access. The monthly usage ledger is separate. Settings shows the ten most recent attempts. Operator event logs contain fixed event labels, time and result codes. Logs omit account identifiers, source filenames and transcript text.
 - Use validated online snapshots for the local operator. Restore only to a new directory, remove copied sessions and access codes, and interrupt copied active jobs. A restored snapshot requires reconciliation of later deletions and credential changes before reactivation.
 - Allow each owner to download their workspace and delete their live account after reauthentication. Backup expiry, hosted incident handling and the independent review belong to the external-admission gate.
+
+## Phase 3 study design
+
+The moderator assigns a landing message with a URL parameter in the signed-out private preview. The underlying sample, invitation requirement and primary action are identical across messages. Performance learning demonstrates manual note-taking and export. Intel is still planned. There is no random assignment or automatic conversion tracking.
+
+Keep observation separate from account storage. Optional written feedback downloads on the participant's device. The moderator records approved observations in a private, coded ledger and the report reads that file offline. A price answer captures stated interest. A measured time difference requires comparable completed tasks. Count seven-day returns only after the full observation window. Keep unknown, negative and zero outcomes distinct.
+
+Use the existing working name and the spec’s prices for draft interviews. The founder has yet to approve hosted testing, retention terms and outreach. The gate for real payment and refund handling remains in Phase 4.

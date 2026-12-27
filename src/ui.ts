@@ -182,14 +182,50 @@ function heading(title: string, desc: string, action = "") {
 }
 const sampleSegments = parseTranscript(SAMPLE);
 const preview = analyze(sampleSegments, "preview");
+const studyMessages = new Map([
+	[
+		"time-saved",
+		{
+			title: "Start your cut list at <em>a timestamp.</em>",
+			body: "Open a suggested passage, check the surrounding words, and export the timestamp you would hand to an editor.",
+		},
+	],
+	[
+		"overlooked-moments",
+		{
+			title: "What else was in <em>that recording?</em>",
+			body: "Look past the first suggestion. Review another passage in context and save it if the story holds up.",
+		},
+	],
+	[
+		"past-performance",
+		{
+			title: "What would you try on <em>the next cut?</em>",
+			body: "Keep a note beside each saved moment. Export your choices to compare with your own performance records.",
+		},
+	],
+]);
 function landing(visitor = false) {
+	const message = visitor
+		? studyMessages.get(
+				new URLSearchParams(location.search).get("message") ?? "",
+			)
+		: undefined;
+	const title =
+		message?.title ??
+		"Stop watching hours of footage to find <em>one moment.</em>";
+	const body =
+		message?.body ??
+		(visitor
+			? "Find a promising passage in your recording, check the words around it, then trim and export a clip or a sequence."
+			: "Start with a recording. FIRSTCUT transcribes the speech on your Mac and helps you find moments for your next edit.");
 	const pick = preview[0];
 	const cue =
 		sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ??
 		sampleSegments[0];
 	const duration = stamp(sampleSegments[sampleSegments.length - 1].end_ms);
-	return `<section class="hero"><div class="herocopy"><p class="tagline">Be first to the clip.</p><h1>Stop watching hours of footage to find <em>one moment.</em></h1>
-  <p>${visitor ? "Find a promising passage in your recording, check the words around it, then trim and export a clip or a sequence." : "Start with a recording. FIRSTCUT transcribes the speech on your Mac and helps you find moments for your next edit."}</p>
+	return `<section class="hero"><div class="herocopy"><p class="tagline">Be first to the clip.</p><h1>${title}</h1>
+  <p>${body}</p>
   <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
   <figure class="sourceproof"><figcaption><span>Sample transcript</span><span>${duration}</span></figcaption>
   <h2>${sampleName}</h2><div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
@@ -353,7 +389,22 @@ function settings() {
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
-	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}`;
+	const study = `<section class="panel"><h2>Study feedback</h2><p>Make a copy of your feedback to share with the person running your session.</p>${button("study-feedback", "Write feedback")}</section>`;
+	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}`;
+}
+function studyFeedback() {
+	modal(
+		"Study feedback",
+		`<p class="sub">Answer any questions you like. Download your answers to review them and decide whether to share. Leave out names, links and private footage details.</p>
+		<form id="study-feedback" autocomplete="off">
+			<label class="field">What did you try?<select name="source"><option value="">Skip</option><option value="sample">The FIRSTCUT sample</option><option value="own">My own authorized material</option><option value="both">Both</option></select></label>
+			<label class="field">What worked for you?<textarea name="worked" rows="2" maxlength="1000"></textarea></label>
+			<label class="field">Where did you get stuck?<textarea name="obstacle" rows="2" maxlength="1000"></textarea></label>
+			<label class="field">What would you change first?<textarea name="change" rows="2" maxlength="1000"></textarea></label>
+			<label class="field">Would you use FIRSTCUT for your next cut?<select name="next_use"><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option></select></label>
+			<div class="actions"><button class="btn primary" type="submit">Download answers</button>${button("close", "Cancel")}</div>
+		</form>`,
+	);
 }
 function accountGate(authAction: AuthAction = "login") {
 	const signingIn = authAction === "login";
@@ -627,7 +678,9 @@ dialog.addEventListener("cancel", (event) => {
 dialog.addEventListener("close", () => {
 	if (!dialog.open) {
 		recordingRequest?.abort();
-		dialog.querySelector<HTMLFormElement>("#account-delete")?.reset();
+		dialog
+			.querySelector<HTMLFormElement>("#account-delete, #study-feedback")
+			?.reset();
 	}
 });
 window.addEventListener("pagehide", () => recordingRequest?.abort());
@@ -853,6 +906,9 @@ document.addEventListener("click", async (event) => {
 					say("Moment removed from Vault.");
 				}
 				break;
+			case "study-feedback":
+				studyFeedback();
+				break;
 			case "workspace-export":
 				if (!account) break;
 				el.disabled = true;
@@ -935,6 +991,27 @@ document.addEventListener("submit", async (event) => {
 			} finally {
 				submit.disabled = false;
 			}
+			return;
+		}
+		if (f.id === "study-feedback") {
+			const answers = Object.fromEntries(
+				Array.from(data, ([key, value]) => [key, String(value).trim()]).filter(
+					([, value]) => value.length > 0,
+				),
+			);
+			if (!Object.keys(answers).length)
+				throw new Error("Answer at least one question to download a copy.");
+			const json = JSON.stringify(
+				{ form: "firstcut-study-v1", answers },
+				null,
+				2,
+			);
+			downloadFile(
+				new Blob([json], { type: "application/json" }),
+				"firstcut-study-feedback.json",
+			);
+			dialog.close();
+			say("Download requested. You choose whether to share the file.");
 			return;
 		}
 		if (f.id === "account-delete" && privateAccounts && account) {

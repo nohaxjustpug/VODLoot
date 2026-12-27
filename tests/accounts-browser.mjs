@@ -128,6 +128,23 @@ try {
 		await button("Sign out").click();
 		await checkVisitor();
 	}
+	for (const [variant, title] of [
+		["time-saved", "Start your cut list at a timestamp."],
+		["overlooked-moments", "What else was in that recording?"],
+		["past-performance", "What would you try on the next cut?"],
+	]) {
+		await page.goto(`${base}/?message=${variant}`);
+		await page.getByRole("heading", { name: title, exact: true }).waitFor();
+		await button("Create account").waitFor();
+		await page.locator(".samplepick").first().click();
+		await page.getByRole("dialog").waitFor();
+		await page.keyboard.press("Escape");
+	}
+	await page.goto(`${base}/?message=unlisted`);
+	await checkVisitor();
+	console.log(
+		"PASS three signed-out message previews, sample context and unknown-message fallback",
+	);
 	await page.goto(base);
 	await checkVisitor();
 	const projectWrites = [];
@@ -162,6 +179,23 @@ try {
 	);
 	await button("Sign in").click();
 	await auth("alpha@example.invalid", true);
+	await page.goto(`${base}/?message=past-performance`);
+	await checkRadar();
+	await settings();
+	await button("Write feedback").click();
+	await page
+		.getByLabel("Where did you get stuck?")
+		.fill("Testing a private study response.");
+	const [study] = await Promise.all([
+		page.waitForEvent("download"),
+		button("Download answers").click(),
+	]);
+	assert.deepEqual(JSON.parse(await readFile(await study.path(), "utf8")), {
+		form: "firstcut-study-v1",
+		answers: { obstacle: "Testing a private study response." },
+	});
+	await page.goto(base);
+	await checkRadar();
 	const sessionCookie = (await context.cookies()).find(
 		(c) => c.name === "firstcut_session",
 	);

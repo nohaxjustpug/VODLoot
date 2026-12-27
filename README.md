@@ -99,6 +99,16 @@ Original pasted input for a quick import:
 
 Start-only lines use the next supplied timestamp as the boundary. Include a final timestamp on its own or an explicit final end time. Untimed notes cannot produce candidates. The parser accepts up to 1 MiB, four hours, 5,000 cues and 8,000 characters per cue. In demo mode browser storage quotas can impose a lower practical limit. Use one tab and the same browser, profile, hostname and port for repeat visits. Clearing site data or ending an incognito session may erase work. Local browser storage provides no account isolation, backup or encryption by the application.
 
+## Rehearse the Phase 3 demand test
+
+Start with the [beta field guide](phase3/guide.md). In a signed-out window, open one of the [three visitor messages](phase3/demos.md) and try its sample passage. Signing in takes you to Radar. In Settings, choose **Write feedback** to download optional answers to your own device. Sharing that file is a separate choice. There is no automatic study enrollment or event collection.
+
+The [interview sheet](phase3/interview.md) walks the moderator through observing a timed task and asking about one proposed price. For an approved cohort, keep the completed CSV outside the repository. Run the following from the checkout to verify the blank template. To review real consented observations later, substitute the path to the private CSV. [Recording rules and denominators](phase3/metrics.md)
+
+```sh
+npm run study:report -- phase3/metrics.csv
+```
+
 ## Verification and production preview
 
 The browser test requires installed Google Chrome. Set CHROME_PATH to a compatible Chromium executable if needed. From a clean checkout:

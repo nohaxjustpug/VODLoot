@@ -2,6 +2,18 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Phase 3 demand-test rehearsal
+
+**Local materials and tools are ready. External demand remains unmeasured.** The [field guide](phase3/guide.md) includes a first-use task, an interview and timing protocol, three filmable demo scripts with working visitor previews, proposed price prompts, a participant form and a spreadsheet-ready cohort template. Settings can download a voluntary response on the participant’s device. The moderator needs separate consent to receive it and record observations. The customer ledger contains only column headings.
+
+- On Node 24.12, lint, strict type checking, all 61 tests (zero failed or skipped) and the production build passed. Seven reporting tests used temporary synthetic rows to check denominators, unknown outcomes, slower handoffs, incomplete costs and invalid entries. Running `npm run study:report -- phase3/metrics.csv` returned **No participants recorded.**
+- All seven demo browser flows passed. At 320 px, Chrome checked the feedback dialog with keyboard and automated accessibility checks, rejected empty downloads, read the actual JSON, verified that a canceled answer was discarded and observed no HTTP writes during the flow. [Feedback screenshot](evidence/study-feedback.png)
+- Private account tests passed on local HTTP and HTTPS. They exercised all three visitor messages, unknown-message fallback, a signed-in visit with a message link opening Radar, and a feedback download containing only the form version and supplied answer. Each live visitor preview passed automated accessibility and width checks at 320 and 1280 px. [Visitor screenshot](evidence/study-visitor.png)
+- Original WAV and MP4 recording imports passed through Whisper, Radar, Vault and JSON export. Chrome decoded the single-clip and sequence MP4 downloads and verified the picture and audio order. These are product regression checks with original fixtures.
+- Incremental spend **$0**. No deployment, outside invitations, participant media, charges or demand observations. Proposed prices, longer paid recording limits, and a 20–30 person recruitment target are study inputs. A participant's stated intention to buy is recorded separately from a verified payment.
+
+**Next gate.** Rehearse the session locally. Benchmark one authorized representative recording on a Linux setup comparable to the proposed host, verify the hosting/privacy prerequisites below, and get founder approval before recruiting. After genuine sessions, review activation, exports, seven-day use, paired time differences and objections by cohort. Billing stays in Phase 4.
+
 ## Phase 2 recovery and privacy checkpoint
 
 **Decision: continue founder testing locally. Hold external invitations.** Private recording imports now save the transcript project and settle its minutes together. Radar can pick up a saved project after a lost completion response. Settings shows the last ten recording attempts, supports downloading the account's workspace, and requires a password and typed confirmation to delete the account.

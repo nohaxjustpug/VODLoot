@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
-    "lint": "biome lint src tests server scripts/*.ts vite.config.ts",
+    "lint": "biome lint src tests server scripts/*.ts scripts/*.mjs vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "build": "vite build",
@@ -21,6 +21,7 @@
     "test:editor": "node tests/cut-editor.browser.mjs",
     "access": "node scripts/account-access.ts",
     "workspace": "node scripts/workspace-backup.ts",
+    "study:report": "node scripts/cohort-report.mjs",
     "test:restore": "node tests/restore-browser.mjs",
     "test:restart": "node tests/recording-restart.mjs"
   },

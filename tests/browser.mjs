@@ -386,6 +386,58 @@ async function narrowFlow(page, base) {
 	await checkActionLabel(button("Delete project"));
 }
 
+async function studyFeedbackFlow(page, base) {
+	await page.goto(`${base}/#settings`);
+	const trigger = page.getByRole("button", { name: "Write feedback" });
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	const dialog = page.getByRole("dialog", { name: "Study feedback" });
+	await dialog.waitFor();
+	await checkWidth(page);
+	await checkAccessibility(page, "study feedback");
+	const download = dialog.getByRole("button", { name: "Download answers" });
+	await download.click();
+	await dialog
+		.getByText("Answer at least one question to download a copy.")
+		.waitFor();
+	const writes = [];
+	page.on("request", (req) => {
+		if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method()))
+			writes.push(req.url());
+	});
+	await dialog.getByLabel("What did you try?").selectOption("sample");
+	await dialog.getByLabel("What worked for you?").fill("Fixture answer only.");
+	await dialog
+		.getByLabel("Would you use FIRSTCUT for your next cut?")
+		.selectOption("no");
+	const [file] = await Promise.all([
+		page.waitForEvent("download"),
+		download.click(),
+	]);
+	assert.equal(file.suggestedFilename(), "firstcut-study-feedback.json");
+	assert.deepEqual(JSON.parse(await readFile(await file.path(), "utf8")), {
+		form: "firstcut-study-v1",
+		answers: {
+			source: "sample",
+			worked: "Fixture answer only.",
+			next_use: "no",
+		},
+	});
+	await trigger.click();
+	assert.equal(
+		await dialog.getByLabel("What worked for you?").inputValue(),
+		"",
+	);
+	await dialog.getByLabel("Where did you get stuck?").fill("Discard this.");
+	await page.keyboard.press("Escape");
+	assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+	await trigger.click();
+	assert.equal(
+		await dialog.getByLabel("Where did you get stuck?").inputValue(),
+		"",
+	);
+	assert.deepEqual(writes, []);
+}
 async function mobileFlow(page, base) {
 	await page.goto(base);
 	await page.getByRole("button", { name: "Explore sample" }).waitFor();
@@ -425,6 +477,7 @@ try {
 		[mobileFlow, { width: 390, height: 844 }],
 		[recoveryFlow, { width: 1280, height: 800 }],
 		[narrowFlow, { width: 320, height: 640 }],
+		[studyFeedbackFlow, { width: 320, height: 640 }],
 		[sampleCutFlow, { width: 900, height: 700 }],
 		[recordingProgressFlow, { width: 390, height: 844 }],
 	]) {
