@@ -206,3 +206,11 @@ Incremental purchases, API charges, hosting, domains, subscriptions and outreach
 2. Before external users, complete the hosted identity, recovery, operations and privacy gates above. Browser-profile demo storage is suitable for a single local operator.
 3. Obtain approval for any provider, budget, external data handling or outreach. Confirm brand and rights handling before public use.
 4. When cleared, compare end-to-end clipper workflows with authorized sources. Include time spent acquiring captions, whether the saved moment actually becomes an edit, repeat use and willingness to pay. No customers, measured savings, retention or commercial viability have been established.
+
+
+## Remote Compare Cuts pilot · 27 December 2026
+Implemented a transcript-only A/B comparison, accessible native radio selection, note and a single Vault handoff. The original rank/evidence and separate video sequence are left intact; exported selected boundaries are derived from contiguous project cues, and the rubric is labeled as belonging to the original candidate. The existing video editor opens the chosen range from Vault and requires a matching authorized recording. No media is automatically attached.
+- Local Linux materialization: npm ci, lint, typecheck and production build passed. Targeted store suite: 6 passed (including one chosen cut, exact 88,000–113,000 / 88,000–99,000 ms, preserved source ID and annotation, original range untouched).
+- Full unit suite: 80 passed, 15 failed, 1 skipped in this environment. Failures include host account-worker/capacity tests, media fixture/recording tests and enforced Linux LUKS storage checks. Do not infer full readiness from the targeted pass.
+- Added a 320 px browser scenario for keyboard opening, selection, accessibility, save, reload and downloaded JSON verification. Browser execution blocked: system Chromium wrapper lacks its binary; a downloaded Chrome binary also fails with socket permission restrictions, including an escalated launch. End-to-end UI and matching-media playback remain unverified.
+- Incremental spending $0. Review this branch before integration; no external beta, deployment or live billing.
