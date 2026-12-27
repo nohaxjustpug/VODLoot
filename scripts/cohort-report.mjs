@@ -308,11 +308,25 @@ function main(args) {
 	console.log(lines.join("\n"));
 }
 
-try {
-	main(process.argv.slice(2));
-} catch (error) {
-	console.error(
-		error instanceof Error ? error.message : "Unable to read the ledger.",
-	);
-	process.exitCode = 1;
+export function studyCounts(file, date) {
+	const rows = readLedger(file, day(date, "Report date"));
+	const activated = rows.filter((row) => row.analyzed === "yes");
+	const mature = rows.filter((row) => row.mature);
+	return {
+		enrolled: rows.length,
+		analysis: rate("First analysis", rows, "analyzed"),
+		exports: rate("Export after analysis", activated, "exported"),
+		d7: rate("7-day return", mature, "d7_return"),
+		awaiting: rows.length - mature.length,
+	};
 }
+
+if (import.meta.main)
+	try {
+		main(process.argv.slice(2));
+	} catch (error) {
+		console.error(
+			error instanceof Error ? error.message : "Unable to read the ledger.",
+		);
+		process.exitCode = 1;
+	}

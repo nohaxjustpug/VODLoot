@@ -1,6 +1,7 @@
+import { testTls } from "./test-tls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -9,7 +10,12 @@ import { preview } from "vite";
 const root = await mkdtemp(join(tmpdir(), "firstcut-restore-drill-"));
 const source = join(root, "source");
 const restored = join(root, "restored");
-const snapshot = join(root, "point-in-time.sqlite");
+const keys = join(root, "keys"),
+	archives = join(root, "archives");
+await mkdir(keys, { mode: 0o700 });
+await mkdir(archives, { mode: 0o700 });
+process.env.FIRSTCUT_BACKUP_KEY_FILE = join(keys, "backup.key");
+const snapshot = join(archives, "point-in-time.fcb");
 const owner = "workshop@example.invalid";
 const secondOwner = "other-workshop@example.invalid";
 const password = "Local restore drill 45!";
@@ -20,15 +26,16 @@ const video = "examples/clock-workshop.mp4";
 const speech = process.env.FIRSTCUT_TEST_SPEECH === "1";
 
 process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
-delete process.env.FIRSTCUT_TLS_KEY;
-delete process.env.FIRSTCUT_TLS_CERT;
+const { cert, key, pin } = testTls(root);
+process.env.FIRSTCUT_TLS_KEY = key;
+process.env.FIRSTCUT_TLS_CERT = cert;
 let browser;
 const servers = [];
 async function start(directory) {
 	process.env.FIRSTCUT_ACCOUNT_DIR = directory;
 	const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 	servers.push(server);
-	return `http://127.0.0.1:${server.httpServer.address().port}`;
+	return `https://127.0.0.1:${server.httpServer.address().port}`;
 }
 function operator(script, ...args) {
 	return execFileSync(process.execPath, [`scripts/${script}.ts`, ...args], {
@@ -114,11 +121,12 @@ async function uploadProject(page) {
 }
 try {
 	const live = await start(source);
-	browser = await chromium.launch(
-		process.env.CHROME_PATH
+	browser = await chromium.launch({
+		...(process.env.CHROME_PATH
 			? { executablePath: process.env.CHROME_PATH }
-			: { channel: "chrome" },
-	);
+			: { channel: "chrome" }),
+		args: [`--ignore-certificate-errors-spki-list=${pin}`],
+	});
 	const ownerContext = await browser.newContext();
 	const ownerPage = await ownerContext.newPage();
 	ownerPage.setDefaultTimeout(15000);
@@ -143,6 +151,7 @@ try {
 		(c) => c.name === "firstcut_session",
 	);
 	assert.ok(cookie);
+	operator("workspace-backup", "keygen");
 	operator("workspace-backup", "backup", snapshot);
 	await changeNote(ownerPage, after);
 	assert.equal(

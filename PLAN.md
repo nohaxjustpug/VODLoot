@@ -63,3 +63,9 @@ The live restore, hard-stop/retry and lost-response drills passed using disposab
 Prepare the facilitator and participant materials, preview the three positioning messages on the local visitor page, and make optional feedback downloadable in Settings. Implement and test a cohort report using a header-only CSV and disposable synthetic fixtures. Keep public recruitment, real customer records and payments outside this local rehearsal. Test the signed-out and signed-in journeys before choosing a first cohort.
 
 The local study kit and report are implemented. Rehearse one session with the original sample, choose the first message and offer, and complete the separate Linux hosting rehearsal and privacy review before inviting anyone. Once authorized, observe 20–30 consenting clippers and review outcomes by cohort, including abandoned tasks and missing follow-ups. Use the evidence to revise the offer or decide whether to build checkout. Five actual paying testers is a later decision threshold after approved checkout and refund terms.
+
+## Owner operations and storage protection
+
+Build a read-only owner view with a server-enforced account designation, direct HTTPS, short session-bound second-factor approval and bounded security history. Keep the live SQLite workspace and recording scratch on a verified encrypted volume, and encrypt portable backups with a separately held key. Surface actual operational counts, consented study outcomes, verified backup evidence and operator-entered bills, with unavailable observations labeled. Rehearse designation, access denial, revocation and recovery using disposable accounts before handing enrollment to the founder.
+
+Delivered and verified on the prepared Mac. The founder can now use setup-owner.command to choose their existing account and confirm locally. Off-device backup and key custody, scheduling and retention, production identity/recovery design and independent hosted review remain external-beta gates.

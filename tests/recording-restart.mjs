@@ -1,3 +1,5 @@
+import { testTls } from "./test-tls.mjs";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -8,14 +10,20 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 // Only disposable worker process groups and the original workshop sample are used.
-const directory = await mkdtemp(join(tmpdir(), "firstcut-restart-test-"));
+const root = await mkdtemp(join(tmpdir(), "firstcut-restart-test-"));
+const directory = join(root, "private");
+const { cert, key } = testTls(root);
+setDefaultCACertificates([
+	...getCACertificates(),
+	await readFile(cert, "utf8"),
+]);
 const env = {
 	...process.env,
 	FIRSTCUT_PRIVATE_ACCOUNTS: "1",
 	FIRSTCUT_ACCOUNT_DIR: directory,
 };
-delete env.FIRSTCUT_TLS_CERT;
-delete env.FIRSTCUT_TLS_KEY;
+env.FIRSTCUT_TLS_CERT = cert;
+env.FIRSTCUT_TLS_KEY = key;
 const jobId = randomUUID();
 const email = "restart@example.invalid";
 const password = "Workshop recovery drill 45!";
@@ -46,7 +54,7 @@ async function start() {
 			throw Error("Test preview stopped before startup");
 		}),
 	]);
-	base = `http://127.0.0.1:${port}`;
+	base = `https://127.0.0.1:${port}`;
 }
 async function stop(parentOnly = false) {
 	if (!worker || worker.exitCode !== null || worker.signalCode !== null) return;
@@ -167,5 +175,5 @@ try {
 	);
 } finally {
 	await stop();
-	await rm(directory, { recursive: true, force: true });
+	await rm(root, { recursive: true, force: true });
 }

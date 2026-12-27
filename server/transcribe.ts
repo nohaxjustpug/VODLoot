@@ -417,11 +417,13 @@ export async function handleRecording(
 		const id = req.headers["x-firstcut-job"];
 		if (id !== undefined && (typeof id !== "string" || !uuid.test(id)))
 			throw new ImportError(400, "Invalid recording job.");
-		if (activeJob)
+		if (activeJob) {
+			res.setHeader("Retry-After", "15");
 			throw new ImportError(
 				429,
 				"A recording is already being transcribed. Try again when it finishes.",
 			);
+		}
 		const jobId = id ?? randomUUID();
 		let name: string | undefined;
 		if (workspace && req.headers["x-firstcut-project"] !== undefined) {

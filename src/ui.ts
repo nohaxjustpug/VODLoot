@@ -1,3 +1,4 @@
+import { mountOwnerPanel } from "./owner-panel.ts";
 import {
 	openCutEditor,
 	rememberRecording,
@@ -56,6 +57,7 @@ const notice = required<HTMLElement>("#notice");
 const sampleName = "The midnight repair club";
 let ready = false;
 let bootError = "";
+let closeOwnerPanel: (() => void) | undefined;
 type AuthAction = "login" | "register" | "recover";
 function authRoute(): AuthAction | null {
 	switch (location.hash) {
@@ -150,6 +152,7 @@ function shell(page: string, body: string) {
 		radar: "Radar",
 		vault: "Vault",
 		settings: "Settings",
+		owner: "Owner dashboard",
 	};
 	return `<aside><a class="brand" href="${privateAccounts ? "#radar" : "#workspace"}" aria-label="${privateAccounts ? "Firstcut Radar" : "Firstcut overview"}"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>
  <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
@@ -165,6 +168,8 @@ function activeProject() {
 function pageName() {
 	const page = location.hash.slice(1);
 	if (["radar", "vault", "settings"].includes(page)) return page;
+	if (page === "owner" && privateAccounts && account?.owner === true)
+		return page;
 	if (privateAccounts && account) {
 		history.replaceState(null, "", "#radar");
 		return "radar";
@@ -389,8 +394,12 @@ function settings() {
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
+	const ownerLink =
+		privateAccounts && account?.owner === true
+			? '<section class="panel"><h2>Site operations</h2><a class="btn owner-link" href="#owner">Owner dashboard</a></section>'
+			: "";
 	const study = `<section class="panel"><h2>Study feedback</h2><p>Make a copy of your feedback to share with the person running your session.</p>${button("study-feedback", "Write feedback")}</section>`;
-	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}`;
+	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}${ownerLink}`;
 }
 function studyFeedback() {
 	modal(
@@ -437,6 +446,8 @@ function accountGate(authAction: AuthAction = "login") {
 	return `<main class="account-gate" id="main" tabindex="-1"><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a><section>${content}</section></main>`;
 }
 function render() {
+	closeOwnerPanel?.();
+	closeOwnerPanel = undefined;
 	if (!ready) {
 		app.innerHTML = accountGate();
 		return;
@@ -451,11 +462,19 @@ function render() {
 	const page = pageName();
 	const pages: Record<string, () => string> = {
 		workspace: landing,
+		owner: () =>
+			`${heading("Owner dashboard", "Service health and activity across your private workspace.", '<a class="btn" href="#settings">Back to Settings</a>')}<div id="owner-panel"></div>`,
 		radar,
 		vault,
 		settings,
 	};
 	app.innerHTML = shell(page, pages[page]());
+	if (page === "owner") {
+		closeOwnerPanel = mountOwnerPanel(required("#owner-panel"), () => {
+			history.replaceState(null, "", "#settings");
+			location.reload();
+		});
+	}
 	if (page === "settings" && privateAccounts) {
 		void showRecentImports(required("#recording-jobs"));
 		void verifySession().catch(() => {

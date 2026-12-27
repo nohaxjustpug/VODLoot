@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { X509Certificate, createHash } from "node:crypto";
+import { testTls } from "./test-tls.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -9,7 +9,7 @@ import { preview } from "vite";
 
 const root = await mkdtemp(join(tmpdir(), "firstcut-account-test-"));
 const directory = join(root, "accounts");
-const tls = process.env.FIRSTCUT_TEST_TLS === "1";
+const tls = true;
 process.env.FIRSTCUT_ACCOUNT_DIR = directory;
 process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 let server, browser;
@@ -23,38 +23,9 @@ function issueCode(kind, email) {
 	).trim();
 }
 try {
-	let certificatePin;
-	if (tls) {
-		const config = join(root, "openssl.cnf");
-		process.env.FIRSTCUT_TLS_CERT = join(root, "local.crt");
-		process.env.FIRSTCUT_TLS_KEY = join(root, "local.key");
-		await writeFile(
-			config,
-			"[req]\ndistinguished_name=subject\nx509_extensions=ext\nprompt=no\n[subject]\nCN=localhost\n[ext]\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n",
-		);
-		const args = [
-			"req",
-			"-x509",
-			"-newkey",
-			"rsa:2048",
-			"-nodes",
-			"-days",
-			"1",
-			"-config",
-			config,
-			"-out",
-			process.env.FIRSTCUT_TLS_CERT,
-			"-keyout",
-			process.env.FIRSTCUT_TLS_KEY,
-		];
-		execFileSync("openssl", args, { stdio: "ignore" });
-		const cert = new X509Certificate(
-			execFileSync("openssl", ["x509", "-in", process.env.FIRSTCUT_TLS_CERT]),
-		);
-		certificatePin = createHash("sha256")
-			.update(cert.publicKey.export({ format: "der", type: "spki" }))
-			.digest("base64");
-	}
+	const { cert, key, pin: certificatePin } = testTls(root);
+	process.env.FIRSTCUT_TLS_CERT = cert;
+	process.env.FIRSTCUT_TLS_KEY = key;
 	server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 	const base = `${tls ? "https" : "http"}://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({

@@ -1183,3 +1183,36 @@ h3,
 	margin-top: .65rem;
 	color: var(--muted);
 }
+
+.owner-link {
+	width: fit-content;
+}
+#owner-panel code {
+	display: block;
+	background: var(--bg);
+	padding: 12px;
+	border: 1px solid var(--edge);
+	border-radius: 4px;
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+#owner-panel dl div {
+	align-items: baseline;
+}
+#owner-panel dt,
+#owner-panel dd {
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+#owner-panel dd {
+	text-align: right;
+}
+@media (max-width: 520px) {
+	#owner-panel dl div {
+		display: grid;
+		gap: 4px;
+	}
+	#owner-panel dd {
+		text-align: left;
+	}
+}

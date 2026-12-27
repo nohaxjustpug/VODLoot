@@ -1,6 +1,10 @@
+import { localCertificate } from "./server/local-certificate.ts";
+import { assertEncryptedVolume } from "./server/encrypted-volume.ts";
+import { isTls } from "./server/local-origin.ts";
+import { openOperations } from "./server/owner-metrics.ts";
 import { auditOperation } from "./server/operations.ts";
 import { recordingWorkPrefix } from "./server/recording-work.ts";
-import { realpathSync, readFileSync } from "node:fs";
+import { realpathSync, readFileSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
@@ -20,16 +24,34 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
 	let tempPrefix: string | undefined;
+	let operations: ReturnType<typeof openOperations> | undefined;
 	if (privateMode) {
 		const directory = accountDirectory(root);
+		assertEncryptedVolume(directory);
 		tempPrefix = recordingWorkPrefix(directory);
 		accounts = createAccounts(directory);
 		accounts.recoverTranscriptions();
+		operations = openOperations(directory);
+		server.httpServer?.once("close", () => operations?.close());
 		server.httpServer?.once("close", () => accounts?.close());
 	}
 	server.middlewares.use((req, res, next) => {
 		const path = req.url?.split("?")[0];
-		if (privateMode) auditOperation(req.method, path, res);
+		if (privateMode) {
+			res.setHeader("Referrer-Policy", "no-referrer");
+			res.setHeader("X-Frame-Options", "DENY");
+			res.setHeader("X-Content-Type-Options", "nosniff");
+			if (!isTls(req))
+				return json(res, 403, {
+					error: "Open the private workspace over HTTPS.",
+				});
+			if (!("ws" in server))
+				res.setHeader(
+					"Content-Security-Policy",
+					"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+				);
+			auditOperation(req.method, path, res, operations?.observe);
+		}
 		if (path === "/api/workspace-mode") {
 			if (req.method !== "GET")
 				return json(res, 405, { error: "Use GET to read the workspace mode." });
@@ -83,9 +105,17 @@ function localWorkspace(server: PreviewServer | ViteDevServer) {
 }
 
 function localTls() {
-	const cert = process.env.FIRSTCUT_TLS_CERT;
-	const key = process.env.FIRSTCUT_TLS_KEY;
-	if (!cert && !key) return undefined;
+	let cert = process.env.FIRSTCUT_TLS_CERT;
+	let key = process.env.FIRSTCUT_TLS_KEY;
+	if (!cert && !key) {
+		if (process.env.FIRSTCUT_PRIVATE_ACCOUNTS !== "1") return undefined;
+		const pair = localCertificate(
+			process.cwd(),
+			resolve(process.cwd(), "..", ".firstcut-tls"),
+		);
+		cert = pair.cert;
+		key = pair.key;
+	}
 	if (!cert || !key)
 		throw new Error(
 			"Set both FIRSTCUT_TLS_CERT and FIRSTCUT_TLS_KEY to use HTTPS.",
@@ -94,6 +124,11 @@ function localTls() {
 	const root = realpathSync(resolve("."));
 	if (keyPath.startsWith(root + sep))
 		throw new Error("Keep the TLS private key outside the checkout.");
+	assertEncryptedVolume(keyPath);
+	if ((statSync(keyPath).mode & 0o077) !== 0)
+		throw new Error(
+			"Restrict the private TLS key to the operator (chmod 600).",
+		);
 	return { cert: readFileSync(cert), key: readFileSync(keyPath) };
 }
 const https = localTls();
@@ -103,6 +138,7 @@ export default defineConfig({
 	server: {
 		https,
 		fs: {
+			allow: [realpathSync(process.cwd())],
 			deny: [
 				".env",
 				".env.*",

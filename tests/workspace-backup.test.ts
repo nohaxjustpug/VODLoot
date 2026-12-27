@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {
+	chmodSync,
+	copyFileSync,
 	existsSync,
+	writeFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -19,6 +22,9 @@ import {
 	restoreWorkspace,
 } from "../server/workspace-backup.ts";
 
+import { generateBackupKey } from "../server/backup-envelope.ts";
+import { backupEvidence } from "../server/backup-evidence.ts";
+
 function fixture(t: TestContext) {
 	const base = mkdtempSync(join(tmpdir(), "firstcut-copy-test-"));
 	t.after(() => rmSync(base, { recursive: true, force: true }));
@@ -26,12 +32,19 @@ function fixture(t: TestContext) {
 		live = join(base, "live");
 	mkdirSync(root);
 	createAccounts(live).close();
+	const archives = join(base, "archives"),
+		keys = join(base, "keys");
+	mkdirSync(archives, { mode: 0o700 });
+	mkdirSync(keys, { mode: 0o700 });
+	const keyFile = join(keys, "backup.key");
+	generateBackupKey(root, [live, archives], keyFile);
 	return {
 		base,
 		root,
 		live,
 		dbFile: join(live, "accounts.sqlite"),
-		snapshot: join(base, "snapshot.sqlite"),
+		snapshot: join(archives, "snapshot.fcb"),
+		keyFile,
 		restored: join(base, "restored"),
 	};
 }
@@ -52,13 +65,22 @@ test("online backup includes committed WAL data and restores only the saved poin
 			"INSERT INTO transcription_jobs(user_id,id,status,worker_pid,worker_started,attempt,month,seconds,updated_at) VALUES('one','job','running',1,'fixture','attempt','2026-12',11,456)",
 		);
 		assert.ok(statSync(`${f.dbFile}-wal`).size > 0);
-		await backupWorkspace(f.root, f.live, f.snapshot);
+		await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
 		assert.equal(statSync(f.snapshot).mode & 0o777, 0o600);
 		user.run("two", "two@example.invalid", "another-salt", "another-hash");
 		const unchanged = readFileSync(f.snapshot);
-		await assert.rejects(backupWorkspace(f.root, f.live, f.snapshot));
+		await assert.rejects(
+			backupWorkspace(f.root, f.live, f.snapshot, f.keyFile),
+		);
 		assert.deepEqual(readFileSync(f.snapshot), unchanged);
-		await restoreWorkspace(f.root, f.snapshot, f.restored);
+		assert.ok(!unchanged.includes(Buffer.from("SQLite format 3")));
+		assert.ok(!unchanged.includes(Buffer.from("one@example.invalid")));
+		assert.ok(backupEvidence(f.live).lastBackupAt);
+		assert.equal(backupEvidence(f.live).lastRestoreAt, null);
+		await restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+			keyFile: f.keyFile,
+		});
+		assert.ok(backupEvidence(f.live).lastRestoreAt);
 		assert.equal(statSync(f.restored).mode & 0o777, 0o700);
 		assert.deepEqual(readdirSync(f.restored), ["accounts.sqlite"]);
 		const restoredFile = join(f.restored, "accounts.sqlite");
@@ -103,7 +125,11 @@ test("online backup includes committed WAL data and restores only the saved poin
 			db.prepare("SELECT digest FROM access_codes").get()?.digest,
 			"test-digest",
 		);
-		await assert.rejects(restoreWorkspace(f.root, f.snapshot, f.restored));
+		await assert.rejects(
+			restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+				keyFile: f.keyFile,
+			}),
+		);
 		assert.deepEqual(readFileSync(f.snapshot), unchanged);
 	} finally {
 		db.close();
@@ -112,7 +138,13 @@ test("online backup includes committed WAL data and restores only the saved poin
 
 test("restore validates format, exact schema, compatible version and foreign keys before publication", async (t) => {
 	const f = fixture(t);
-	await backupWorkspace(f.root, f.live, f.snapshot);
+	copyFileSync(f.dbFile, f.snapshot);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+			keyFile: f.keyFile,
+		}),
+		/older trusted/,
+	);
 	const alter = (sql: string) => {
 		const db = new DatabaseSync(f.snapshot);
 		try {
@@ -123,7 +155,7 @@ test("restore validates format, exact schema, compatible version and foreign key
 	};
 	alter("PRAGMA user_version=999");
 	await assert.rejects(
-		restoreWorkspace(f.root, f.snapshot, f.restored),
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, { legacy: true }),
 		/version/,
 	);
 	assert.equal(existsSync(f.restored), false);
@@ -131,17 +163,17 @@ test("restore validates format, exact schema, compatible version and foreign key
 		"PRAGMA user_version=2; CREATE TRIGGER unrelated AFTER DELETE ON sessions BEGIN DELETE FROM users; END",
 	);
 	await assert.rejects(
-		restoreWorkspace(f.root, f.snapshot, f.restored),
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, { legacy: true }),
 		/schema/,
 	);
 	assert.equal(existsSync(f.restored), false);
 	rmSync(f.snapshot);
-	await backupWorkspace(f.root, f.live, f.snapshot);
+	copyFileSync(f.dbFile, f.snapshot);
 	alter(
 		"PRAGMA foreign_keys=OFF; INSERT INTO usage VALUES('orphan','2026-12',10)",
 	);
 	await assert.rejects(
-		restoreWorkspace(f.root, f.snapshot, f.restored),
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, { legacy: true }),
 		/integrity|foreign-key/,
 	);
 	assert.equal(existsSync(f.restored), false);
@@ -160,7 +192,7 @@ test("copy commands protect served paths, the source directory and existing targ
 		backupWorkspace(f.root, f.live, join(f.live, "snap")),
 		/outside/,
 	);
-	await backupWorkspace(f.root, f.live, f.snapshot);
+	await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
 	await assert.rejects(
 		restoreWorkspace(f.root, f.snapshot, join(alias, "new")),
 		/outside/,
@@ -178,7 +210,11 @@ test("copy commands protect served paths, the source directory and existing targ
 		/outside/,
 	);
 	mkdirSync(f.restored);
-	await assert.rejects(restoreWorkspace(f.root, f.snapshot, f.restored));
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+			keyFile: f.keyFile,
+		}),
+	);
 	assert.deepEqual(readdirSync(f.restored), []);
 });
 
@@ -195,8 +231,10 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	} finally {
 		db.close();
 	}
-	await backupWorkspace(f.root, f.live, f.snapshot);
-	await restoreWorkspace(f.root, f.snapshot, f.restored);
+	await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
+	await restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+		keyFile: f.keyFile,
+	});
 	createAccounts(f.restored).close();
 	const migrated = new DatabaseSync(join(f.restored, "accounts.sqlite"), {
 		readOnly: true,
@@ -209,4 +247,53 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	} finally {
 		migrated.close();
 	}
+});
+
+test("encrypted snapshots verify the key and archive before publishing a restore", async (t) => {
+	const f = fixture(t);
+	await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
+	const other = join(f.base, "keys", "other.key");
+	generateBackupKey(f.root, [f.live], other);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+			keyFile: other,
+		}),
+	);
+	assert.equal(existsSync(f.restored), false);
+	assert.equal(backupEvidence(f.live).lastRestoreAt, null);
+	const content = readFileSync(f.snapshot);
+	content[content.length - 1] ^= 1;
+	writeFileSync(f.snapshot, content);
+	await assert.rejects(
+		restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+			keyFile: f.keyFile,
+		}),
+	);
+	assert.equal(existsSync(f.restored), false);
+	assert.deepEqual(readdirSync(join(f.live, "recording-work")), []);
+	assert.ok(
+		!readdirSync(f.base).some((name) => name.startsWith(".firstcut-restore-")),
+	);
+});
+test("backup refuses missing, colocated, linked or readable keys", async (t) => {
+	const f = fixture(t);
+	await assert.rejects(
+		backupWorkspace(f.root, f.live, f.snapshot, ""),
+		/FIRSTCUT_BACKUP_KEY_FILE/,
+	);
+	const misplaced = join(f.base, "archives", "backup.key");
+	copyFileSync(f.keyFile, misplaced);
+	await assert.rejects(
+		backupWorkspace(f.root, f.live, f.snapshot, misplaced),
+		/outside/,
+	);
+	const alias = join(f.base, "keys", "alias");
+	symlinkSync(f.keyFile, alias);
+	await assert.rejects(backupWorkspace(f.root, f.live, f.snapshot, alias));
+	chmodSync(f.keyFile, 0o644);
+	await assert.rejects(
+		backupWorkspace(f.root, f.live, f.snapshot, f.keyFile),
+		/0600/,
+	);
+	assert.equal(existsSync(f.snapshot), false);
 });

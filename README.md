@@ -7,7 +7,7 @@ Open [the local product](http://127.0.0.1:44173). To restart it, double-click `s
 
 ## Try the private account workspace
 
-Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](http://127.0.0.1:44174). Visitors can inspect an original sample cut and its transcript before choosing **Create account** or **Sign in**. New accounts need an invitation code for their email address. Once signed in, the home address opens Radar, where you can import a source or pick up an existing project. Sign out in Settings to return to the visitor page.
+Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](https://127.0.0.1:44174). Visitors can inspect an original sample cut and its transcript before choosing **Create account** or **Sign in**. New accounts need an invitation code for their email address. Once signed in, the home address opens Radar, where you can import a source or pick up an existing project. Sign out in Settings to return to the visitor page.
 
 As the local operator, open a terminal in this checkout using Node 24. On this prepared Mac you can first run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. To create a code for your own test, replace the example email with the address you will enter in the form.
 
@@ -25,29 +25,21 @@ Open **Settings → Recent recording imports** to see the last ten attempts and 
 
 **Settings → Export workspace** downloads a JSON file with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
 
-### Operator backup and restore drill
+### Owner dashboard and secure setup
 
-From the checkout, select the source with `FIRSTCUT_ACCOUNT_DIR` if you use a custom location. The default is the private workspace beside the checkout. The status command reports aggregate counts and current UTC-month usage. A live backup takes a consistent copy of committed database contents, including changes in SQLite's write-ahead log. [SQLite online backup documentation](https://www.sqlite.org/backup.html)
+Start the private preview first. In Finder open **setup-owner.command** on the Mac running FIRSTCUT. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing FIRSTCUT account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
 
-```sh
-npm run workspace -- status
-mkdir -p -m 700 ../private-backups
-npm run workspace -- backup ../private-backups/founder-checkpoint.sqlite
-npm run workspace -- restore ../private-backups/founder-checkpoint.sqlite ../restored-private
-FIRSTCUT_PRIVATE_ACCOUNTS=1 FIRSTCUT_ACCOUNT_DIR="$PWD/../restored-private" npm run preview -- --port 44175 --strictPort
-```
+Sign in again and open **Settings → Owner dashboard**. Run the displayed authorization command in the FIRSTCUT project folder and approve it on this Mac. Paste the one-time code into that same browser session within two minutes of the challenge. A successful check grants five minutes of read-only access. The server enforces the owner check on every report request. The page clears data when hidden and checks for revoked access every 15 seconds while visible. Approval is also required for the owner's workspace export. Keep credentials and codes out of chat.
 
-Use a fresh backup filename and a fresh restore directory each time. Open the restored preview in a separate browser profile, sign in with credentials valid at the time of the snapshot, and check Radar, Vault, a saved sequence and usage. Keep the live workspace in place during the drill. Close the restored preview with Ctrl+C when finished.
+The dashboard shows recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
 
-Backups contain password hashes, account addresses, transcripts, edits and usage. They exclude original media, session tokens and invitation/recovery codes. In-progress jobs reopen as interrupted. A restore returns the workspace to its snapshot date, which can bring back deleted data or an earlier password. Reconcile subsequent deletions and password changes before putting any restored workspace into service.
+For recovery, run `npm run owner -- recover EMAIL` on this Mac, approve the native prompt and use the issued code in **Reset password**. To end ownership run `npm run owner -- revoke` and approve. This revokes active sessions and verification grants. A replacement owner requires a new designation. Owner security history includes up to 200 events from the past 30 days, and the dashboard displays the latest 40. It contains fixed action names and times. Privileged OS users with control of the unlocked Mac are trusted operators.
 
-These manual snapshots have owner-only file permissions and require private encrypted storage and an operator-managed retention period. The app supplies neither encryption nor scheduled expiry. After an abrupt stop of the backup utility, a private staging directory named `.firstcut-backup-*` or `.firstcut-restore-*` may remain beside the selected output. After confirming the utility has exited, inspect and remove its abandoned staging directory. Treat it as sensitive because a partial copy can contain credential digests.
+### HTTPS and backup operations
 
-The private server writes selected account, project and import events to its terminal with only a timestamp, event name and response status. Use the status command for totals. Hosted alerting, log retention and scheduled encrypted backups still need an approved operating environment.
+The private service requires direct HTTPS on loopback. By default the launcher creates a one-year, self-signed local server certificate and a restricted private key in `.firstcut-tls` beside the checkout on verified FileVault storage. The account database and recording scratch must also be on verified encrypted APFS volumes. The HTTP demo on port 44173 is separate. To supply a locally trusted keypair, set both `FIRSTCUT_TLS_CERT` and `FIRSTCUT_TLS_KEY` before startup. Keep the key outside the checkout on encrypted storage with mode 0600. Use your trusted certificate's hostname. Replace the certificate and update trust before it expires. Sign in again after upgrading from the former HTTP workspace. The HTTPS service rejects those older session tokens. [Apple certificate trust settings](https://support.apple.com/guide/keychain-access/change-the-trust-settings-of-a-certificate-kyca11871/mac)
 
-### Local HTTPS
-
-To test with your own locally trusted certificate, set `FIRSTCUT_TLS_CERT` and `FIRSTCUT_TLS_KEY` in the launching shell to the PEM certificate and private-key paths, then run `./start-private.command`. Keep the key outside the checkout. Use the HTTPS address matching the certificate on port 44174. The server sets a Secure session cookie on a direct TLS connection. The ordinary founder launcher continues to use loopback HTTP. Hosted admission and public network access require a separate review.
+Run `npm run workspace -- status` for a local aggregate report. Follow the [encrypted backup, restore and key rotation guide](OWNER-STORAGE.md) to take and verify a portable backup. The key is held separately. Downloaded JSON, CSV and MP4 files remain under the user's control. Backups omit the operator binding, access tokens, security events, cost records and raw media. Reconcile account deletions and credential changes, then designate the owner again after restoring into a fresh workspace.
 
 ## Edit and export video
 
@@ -121,6 +113,8 @@ npm test
 npm run build
 npm run test:e2e
 npm run test:accounts
+npm run test:owner
+npm run test:owner-live
 npm run test:restore
 npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
@@ -128,8 +122,6 @@ npm run test:recording
 npm run test:restart
 FIRSTCUT_TEST_SPEECH=1 npm run test:restore
 FIRSTCUT_TEST_SPEECH=1 npm run test:accounts
-# HTTPS browser regression with a temporary local certificate (requires OpenSSL):
-FIRSTCUT_TEST_TLS=1 npm run test:accounts
 npm run preview -- --port 44173 --strictPort
 ```
 

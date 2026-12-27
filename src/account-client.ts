@@ -3,6 +3,7 @@ import type { RecordV1 } from "./store.ts";
 interface Account {
 	id: string;
 	email: string;
+	owner?: boolean;
 }
 interface Usage {
 	projects: number;
@@ -144,7 +145,8 @@ export async function verifySession() {
 	const expected = account?.id;
 	const next = await json<Session>("/api/account/session");
 	if (resetting || expected !== account?.id) return;
-	if (next.account?.id !== expected) return resetWorkspace();
+	if (next.account?.id !== expected || next.account?.owner !== account?.owner)
+		return resetWorkspace();
 	usage = next.usage;
 	window.dispatchEvent(new Event("firstcut-usage"));
 }

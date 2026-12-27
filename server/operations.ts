@@ -19,6 +19,11 @@ export function auditOperation(
 	method: string | undefined,
 	path: string | undefined,
 	res: ServerResponse,
+	observe?: (
+		event: string,
+		status: number | "disconnected",
+		busy: boolean,
+	) => void,
 ) {
 	let event = operations.get(`${method} ${path}`);
 	if (path?.startsWith("/api/account/projects/")) {
@@ -26,15 +31,28 @@ export function auditOperation(
 		if (method === "DELETE") event = "project.delete";
 	}
 	if (!event) return;
-	res.once("close", () =>
+	const label = event;
+	res.once("close", () => {
+		const status = res.writableFinished ? res.statusCode : "disconnected";
+		try {
+			observe?.(
+				label,
+				status,
+				label === "recording.import" &&
+					status === 429 &&
+					res.hasHeader("Retry-After"),
+			);
+		} catch {
+			console.warn("Operations counter unavailable.");
+		}
 		console.info(
 			JSON.stringify({
 				time: new Date().toISOString(),
 				event,
-				status: res.writableFinished ? res.statusCode : "disconnected",
+				status,
 			}),
-		),
-	);
+		);
+	});
 }
 
 export function workspaceStatus(root: string, directory: string) {

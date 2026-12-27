@@ -15,6 +15,14 @@ import { backup, DatabaseSync } from "node:sqlite";
 import { accountDirectory, createAccounts } from "./accounts.ts";
 import { interruptRestoredTranscriptions } from "./transcription-jobs.ts";
 
+import {
+	openSnapshot,
+	readBackupKey,
+	sealSnapshot,
+} from "./backup-envelope.ts";
+import { assertEncryptedVolume } from "./encrypted-volume.ts";
+import { readBackupMark, recordBackupMark } from "./backup-evidence.ts";
+
 const databaseName = "accounts.sqlite";
 
 function inside(path: string, directory: string) {
@@ -106,7 +114,9 @@ async function prepareCopy(source: string, stage: string) {
 	});
 	const copy = new DatabaseSync(staged);
 	try {
-		copy.exec("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON");
+		copy.exec(
+			"PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON",
+		);
 		const current = validateSnapshot(copy, reference);
 		copy.exec(
 			"PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; BEGIN IMMEDIATE",
@@ -126,10 +136,20 @@ async function prepareCopy(source: string, stage: string) {
 	return staged;
 }
 
+function workspaceScratch(directory: string) {
+	const work = join(directory, "recording-work");
+	mkdirSync(work, { recursive: true, mode: 0o700 });
+	if (!lstatSync(work).isDirectory() || lstatSync(work).mode & 0o077)
+		throw new Error("Use a private recording work directory.");
+	assertEncryptedVolume(work);
+	return mkdtempSync(join(work, ".firstcut-backup-"));
+}
+
 export async function backupWorkspace(
 	root: string,
 	sourceDir: string,
 	target: string,
+	keyFile = process.env.FIRSTCUT_BACKUP_KEY_FILE,
 ) {
 	const source = accountDirectory(root, realpathSync(sourceDir));
 	const output = outsideCheckout(target, root);
@@ -144,13 +164,25 @@ export async function backupWorkspace(
 		throw new Error(
 			"Choose a fresh backup name without existing SQLite sidecar files.",
 		);
-	const stage = mkdtempSync(join(dirname(output), ".firstcut-backup-"));
+	assertEncryptedVolume(source);
+	const key = readBackupKey(root, [source, dirname(output)], keyFile);
+	const stage = workspaceScratch(source);
 	try {
 		const copy = await prepareCopy(join(source, databaseName), stage);
-		// Same-filesystem hard linking publishes the complete file without replacing an existing name.
-		linkSync(copy, output);
-		syncPath(dirname(output));
+		const archive = mkdtempSync(join(dirname(output), ".firstcut-sealed-"));
+		try {
+			const sealed = join(archive, "archive");
+			const id = await sealSnapshot(copy, sealed, key);
+			await openSnapshot(sealed, join(stage, "verified.sqlite"), key);
+			syncPath(sealed);
+			linkSync(sealed, output);
+			syncPath(dirname(output));
+			recordBackupMark(source, stage, "backup", id);
+		} finally {
+			rmSync(archive, { recursive: true, force: true });
+		}
 	} finally {
+		key.fill(0);
 		rmSync(stage, { recursive: true, force: true });
 	}
 }
@@ -161,6 +193,7 @@ export async function restoreWorkspace(
 	target: string,
 	liveDir = process.env.FIRSTCUT_ACCOUNT_DIR ||
 		resolve(root, "..", ".firstcut-private"),
+	options: { legacy?: boolean; keyFile?: string } = {},
 ) {
 	const source = outsideCheckout(snapshot, root);
 	const output = outsideCheckout(target, root);
@@ -170,9 +203,23 @@ export async function restoreWorkspace(
 	)
 		throw new Error("Restore into a new directory outside the live workspace.");
 	checkDestination(output);
+	assertEncryptedVolume(dirname(output));
+	const key = options.legacy
+		? null
+		: readBackupKey(
+				root,
+				[
+					dirname(source),
+					...(lstatSync(liveDir, { throwIfNoEntry: false }) ? [liveDir] : []),
+				],
+				options.keyFile,
+			);
+	if (options.legacy) assertEncryptedVolume(source);
 	const stage = mkdtempSync(join(dirname(output), ".firstcut-restore-"));
 	try {
-		const copy = await prepareCopy(source, stage);
+		const plain = key ? join(stage, "authenticated.sqlite") : source;
+		const id = key ? await openSnapshot(source, plain, key) : null;
+		const copy = await prepareCopy(plain, stage);
 		// Reserve a fresh directory before publishing the validated database.
 		mkdirSync(output, { mode: 0o700 });
 		try {
@@ -187,7 +234,16 @@ export async function restoreWorkspace(
 		}
 		syncPath(output);
 		syncPath(dirname(output));
+		if (id && readBackupMark(liveDir, "backup")?.id === id) {
+			const evidenceStage = workspaceScratch(liveDir);
+			try {
+				recordBackupMark(liveDir, evidenceStage, "restore", id);
+			} finally {
+				rmSync(evidenceStage, { recursive: true, force: true });
+			}
+		}
 	} finally {
+		key?.fill(0);
 		rmSync(stage, { recursive: true, force: true });
 	}
 }

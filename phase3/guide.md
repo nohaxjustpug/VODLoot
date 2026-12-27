@@ -30,4 +30,4 @@ You can export your account data, delete a project or delete the live account in
 
 Choose a participant code, one message variant and one acquisition channel. Keep contact details and invitation codes apart from the research records. For external sessions, the founder supplies the approved beta address, support contact, named note custodian and retention/deletion terms before sending invitations. Explain those terms and the session purpose, ask permission to take coded notes and timing observations, and proceed only after agreement. A person may use the product and decline the study. Keep notes in the private study location, outside Git. Product feedback saved in a participant's workspace is available there to the participant.
 
-For rehearsal, use the [local private workspace](http://127.0.0.1:44174) on the founder's Mac. Label all rehearsal material as such and keep it out of the customer cohort.
+For rehearsal, use the [local private workspace](https://127.0.0.1:44174) on the founder's Mac. Label all rehearsal material as such and keep it out of the customer cohort.

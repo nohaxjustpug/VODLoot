@@ -1,3 +1,4 @@
+import { assertEncryptedVolume } from "../server/encrypted-volume.ts";
 import { fileURLToPath } from "node:url";
 import { accountDirectory, createAccounts } from "../server/accounts.ts";
 
@@ -8,7 +9,9 @@ if ((kind !== "invite" && kind !== "recover") || !email || extra.length) {
 } else {
 	try {
 		const root = fileURLToPath(new URL("..", import.meta.url));
-		const api = createAccounts(accountDirectory(root));
+		const directory=accountDirectory(root);
+		assertEncryptedVolume(directory);
+		const api = createAccounts(directory);
 		try {
 			const code = api.issueCode(kind, email);
 			console.log(code);

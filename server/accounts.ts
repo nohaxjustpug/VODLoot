@@ -1,3 +1,6 @@
+import { ownerAuth } from "./owner-auth.ts";
+import { assertEncryptedVolume } from "./encrypted-volume.ts";
+import { buildOwnerReport } from "./owner-report.ts";
 import {
 	isDeadWorker,
 	workerStarted,
@@ -108,15 +111,20 @@ function derive(password: string, salt: string): Promise<Buffer> {
 	);
 }
 
+function tokenDigest(req: IncomingMessage, token: string) {
+	const hash = createHash("sha256");
+	// Invalidate the previous local HTTP bearer tokens on the HTTPS workspace.
+	if (isTls(req)) hash.update("firstcut-secure-session-v1:");
+	return hash.update(token).digest("hex");
+}
+
 function sessionDigest(req: IncomingMessage) {
 	const token = req.headers.cookie
 		?.split(";")
 		.map((part) => part.trim())
 		.find((part) => part.startsWith(`${cookie}=`))
 		?.slice(cookie.length + 1);
-	return token && /^[a-f0-9]{64}$/.test(token)
-		? createHash("sha256").update(token).digest("hex")
-		: null;
+	return token && /^[a-f0-9]{64}$/.test(token) ? tokenDigest(req, token) : null;
 }
 
 function checkRecord(data: unknown, id: string) {
@@ -184,7 +192,9 @@ export function accountDirectory(
 			(entry) =>
 				!(entry.name === "recording-work" && entry.isDirectory()) &&
 				(!entry.isFile() ||
-					!/^accounts\.sqlite(?:-wal|-shm|-journal)?$/.test(entry.name)),
+					!/^(?:(?:accounts|owner|ops)\.sqlite(?:-wal|-shm|-journal)?|last-(?:backup|restore)\.json)$/.test(
+						entry.name,
+					)),
 		)
 	)
 		throw new Error(
@@ -238,9 +248,22 @@ export function createAccounts(
 		db.exec(transcriptionJobsSchema);
 		db.exec("PRAGMA user_version=3");
 	});
+	const owner = ownerAuth(db, directory, now);
+	let protectedStorage = false;
+	function requireProtectedStorage() {
+		if (!protectedStorage) {
+			assertEncryptedVolume(directory);
+			protectedStorage = true;
+		}
+	}
+	function hasOwner() {
+		const configured = Boolean(owner.ownerId());
+		if (configured) requireProtectedStorage();
+		return configured;
+	}
 	function userId(req: IncomingMessage): string | null {
 		const digest = sessionDigest(req);
-		if (!digest) return null;
+		if (!digest || (hasOwner() && !isTls(req))) return null;
 		const row = db
 			.prepare("SELECT user_id FROM sessions WHERE digest=? AND expires>?")
 			.get(digest, now());
@@ -264,7 +287,10 @@ export function createAccounts(
 	function view(id: string | null) {
 		if (!id) return { account: null, usage: null };
 		return {
-			account: db.prepare("SELECT id,email FROM users WHERE id=?").get(id),
+			account: {
+				...db.prepare("SELECT id,email FROM users WHERE id=?").get(id),
+				...(owner.isOwner(id) ? { owner: true } : {}),
+			},
 			usage: usage(id),
 		};
 	}
@@ -476,15 +502,28 @@ export function createAccounts(
 		});
 	}
 	// Issuance is operator-only. There is no HTTP route for minting codes.
-	function issueCode(kind: CodeKind, rawEmail: string) {
+	function issueCode(
+		kind: CodeKind,
+		rawEmail: string,
+		macVerifiedOwner = false,
+	) {
 		const email = normalizeEmail(rawEmail);
 		return transaction(() => {
-			const exists = !!db
+			const existing = db
 				.prepare("SELECT id FROM users WHERE email=?")
 				.get(email);
-			if (kind === "recover" && !exists)
+			if (
+				kind === "recover" &&
+				existing &&
+				owner.isOwner(String(existing.id))
+			) {
+				if (!macVerifiedOwner)
+					throw Error("Use the Mac-verified owner recovery command.");
+				owner.event("owner.recovery-issued");
+			}
+			if (kind === "recover" && !existing)
 				throw new AccountError(404, "Account unavailable for recovery.");
-			if (kind === "invite" && exists)
+			if (kind === "invite" && existing)
 				throw new AccountError(
 					409,
 					"An account already exists for this email.",
@@ -519,6 +558,10 @@ export function createAccounts(
 		if (inFlight >= 2)
 			throw new AccountError(429, "Sign-in is busy. Try again shortly.");
 		takeAttempt(email);
+		const target = db.prepare("SELECT id FROM users WHERE email=?").get(email);
+		const isOwnerAttempt = !!target && owner.isOwner(String(target.id));
+		if (isOwnerAttempt && action === "recover")
+			owner.event("owner.recovery-attempt");
 		const invalidCode = () =>
 			new AccountError(
 				403,
@@ -567,6 +610,8 @@ export function createAccounts(
 						.run(action, email, codeDigest, now()).changes
 				)
 					throw invalidCode();
+				if (hasOwner() && !isTls(req))
+					throw new AccountError(403, "Use the secure private workspace.");
 				if (action === "invite") {
 					const added = db
 						.prepare(
@@ -582,6 +627,10 @@ export function createAccounts(
 						.run(salt, hash.toString("hex"), id, email);
 					if (!updated.changes) throw invalidCode();
 					db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+					if (owner.isOwner(id)) {
+						owner.reset();
+						owner.event("owner.password-reset");
+					}
 				} else {
 					// A reset may have completed while the password derivation was pending.
 					if (
@@ -597,14 +646,20 @@ export function createAccounts(
 				db.prepare("DELETE FROM sessions WHERE expires<=?").run(now());
 				if (token)
 					db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-						createHash("sha256").update(token).digest("hex"),
+						tokenDigest(req, token),
 						id,
 						now() + sessionLifetime,
 					);
 				db.prepare("DELETE FROM attempts WHERE key=?").run(`email:${email}`);
 			});
+			if (action === "login" && owner.isOwner(id))
+				owner.event("owner.signed-in");
 			setSessionCookie(req, res, token);
 			return view(token ? id : null);
+		} catch (error) {
+			if (isOwnerAttempt && action === "login")
+				owner.event("owner.sign-in-failed");
+			throw error;
 		} finally {
 			inFlight--;
 		}
@@ -642,7 +697,7 @@ export function createAccounts(
 	async function deleteAccount(
 		req: IncomingMessage,
 		res: ServerResponse,
-		owner: string,
+		accountId: string,
 	) {
 		const { password, confirmation } = await body(req, 4096);
 		if (
@@ -658,7 +713,7 @@ export function createAccounts(
 		guardUser(req);
 		const user = db
 			.prepare("SELECT email,salt,password_hash FROM users WHERE id=?")
-			.get(owner);
+			.get(accountId);
 		if (!user) throw new AccountError(401, "Sign in again.");
 		if (inFlight >= 2)
 			throw new AccountError(
@@ -673,15 +728,20 @@ export function createAccounts(
 				!timingSafeEqual(hash, Buffer.from(String(user.password_hash), "hex"))
 			)
 				throw new AccountError(403, "The current password was incorrect.");
-			recoverTranscriptions(owner);
+			recoverTranscriptions(accountId);
 			transaction(() => {
 				guardUser(req);
+				if (owner.isOwner(accountId))
+					throw new AccountError(
+						403,
+						"Revoke the owner designation before deleting this account.",
+					);
 				if (
 					db
 						.prepare(
 							"SELECT 1 FROM transcription_jobs WHERE user_id=? AND status='running' LIMIT 1",
 						)
-						.get(owner)
+						.get(accountId)
 				)
 					throw new AccountError(
 						409,
@@ -691,7 +751,7 @@ export function createAccounts(
 					.prepare(
 						"DELETE FROM users WHERE id=? AND salt=? AND password_hash=?",
 					)
-					.run(owner, user.salt, user.password_hash);
+					.run(accountId, user.salt, user.password_hash);
 				if (!removed.changes)
 					throw new AccountError(
 						409,
@@ -709,6 +769,11 @@ export function createAccounts(
 		}
 	}
 	async function dispatch(req: IncomingMessage, res: ServerResponse) {
+		if (hasOwner()) {
+			if (!isTls(req))
+				throw new AccountError(403, "Use the secure private workspace.");
+			requireProtectedStorage();
+		}
 		if (!sameOrigin(req))
 			throw new AccountError(403, "Use this application's local address.");
 		const route = req.url?.split("?")[0];
@@ -729,12 +794,84 @@ export function createAccounts(
 			setSessionCookie(req, res, "");
 			return { account: null, usage: null };
 		}
+		if (
+			route === "/api/account/owner" ||
+			route === "/api/account/owner/verify"
+		) {
+			const guardOwner = () => {
+				const account = userId(req);
+				if (
+					!isTls(req) ||
+					!account ||
+					!owner.isOwner(account) ||
+					req.headers["x-firstcut-account"] !== account
+				)
+					throw new AccountError(404, "Unknown workspace operation.");
+				requireProtectedStorage();
+			};
+			guardOwner();
+			const digest = sessionDigest(req);
+			if (!digest) throw new AccountError(404, "Unknown workspace operation.");
+			if (route === "/api/account/owner/verify" && req.method === "POST") {
+				const answer = await body(req, 1024);
+				const status = transaction(() => {
+					guardOwner();
+					return owner.verify(digest, answer.challenge, answer.code);
+				});
+				if (status !== 200)
+					throw new AccountError(
+						status,
+						status === 429
+							? "Too many attempts. Wait five minutes before retrying."
+							: "The verification code was incorrect, expired, or already used.",
+					);
+				return { ok: true };
+			}
+			if (route === "/api/account/owner" && req.method === "GET") {
+				const state = transaction(() => {
+					guardOwner();
+					const expiresAt = owner.expires(digest);
+					if (expiresAt) {
+						// The verified event records each grant once, independent of dashboard polling.
+						return { expiresAt, securityEvents: owner.events() };
+					}
+					return { challenge: owner.challenge(digest) };
+				});
+				if (!state.expiresAt) {
+					res.statusCode = 428;
+					return {
+						error: "Verify access on the workspace Mac.",
+						challenge: state.challenge,
+					};
+				}
+				const report = await buildOwnerReport(directory, state.securityEvents);
+				guardOwner();
+				if (!owner.expires(digest))
+					throw new AccountError(403, "Verification expired. Verify again.");
+				return { report, expiresAt: state.expiresAt };
+			}
+			throw new AccountError(404, "Unknown workspace operation.");
+		}
 		const account = guardUser(req);
+		if (
+			route === "/api/account/delete" &&
+			req.method === "POST" &&
+			owner.isOwner(account)
+		)
+			throw new AccountError(
+				403,
+				"Revoke the owner designation on the workspace Mac before deleting this account.",
+			);
 		if (route === "/api/account/delete" && req.method === "POST")
 			return deleteAccount(req, res, account);
 		if (route === "/api/account/export" && req.method === "GET") {
 			return transaction(() => {
 				guardUser(req);
+				if (owner.isOwner(account) && !owner.expires(sessionDigest(req) ?? ""))
+					throw new AccountError(
+						428,
+						"Verify in the owner dashboard, then return here to export your workspace.",
+					);
 				return {
 					version: 1,
 					...view(account),
@@ -813,6 +950,41 @@ export function createAccounts(
 		}
 	}
 	return {
+		hasOwner,
+		designateOwner: (rawEmail: string) => {
+			requireProtectedStorage();
+			return transaction(() => {
+				const user = db
+					.prepare("SELECT id FROM users WHERE email=?")
+					.get(normalizeEmail(rawEmail));
+				if (!user)
+					throw Error("The selected workspace account does not exist.");
+				owner.designate(String(user.id));
+				db.prepare("DELETE FROM access_codes WHERE email=?").run(
+					normalizeEmail(rawEmail),
+				);
+			});
+		},
+		authorizeOwner: (challenge: string) => {
+			requireProtectedStorage();
+			return transaction(() => owner.authorize(challenge));
+		},
+		revokeOwner: () =>
+			transaction(() => {
+				db.prepare(
+					"DELETE FROM access_codes WHERE email=(SELECT email FROM users WHERE id=?)",
+				).run(owner.ownerId() ?? null);
+				owner.revoke();
+			}),
+		recoverOwner: (rawEmail: string) => {
+			requireProtectedStorage();
+			const user = db
+				.prepare("SELECT id FROM users WHERE email=?")
+				.get(normalizeEmail(rawEmail));
+			if (!user || !owner.isOwner(String(user.id)))
+				throw Error("Choose the designated owner.");
+			return issueCode("recover", rawEmail, true);
+		},
 		handle,
 		userId,
 		beginTranscription,

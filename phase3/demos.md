@@ -4,7 +4,7 @@ Founder review drafts. Show only the assigned message on first exposure. Each va
 
 ## A · Time saved
 
-[Open visitor preview](http://127.0.0.1:44174/?message=time-saved)
+[Open visitor preview](https://127.0.0.1:44174/?message=time-saved)
 
 **Start your cut list at a timestamp.**
 
@@ -20,7 +20,7 @@ This film demonstrates the steps. For a time-saved comparison, use the observed 
 
 ## B · Overlooked moments
 
-[Open visitor preview](http://127.0.0.1:44174/?message=overlooked-moments)
+[Open visitor preview](https://127.0.0.1:44174/?message=overlooked-moments)
 
 **What else was in that recording?**
 
@@ -36,7 +36,7 @@ The “overlooked” question is for the viewer to answer. Use only the original
 
 ## C · Learning from past performance
 
-[Open visitor preview](http://127.0.0.1:44174/?message=past-performance)
+[Open visitor preview](https://127.0.0.1:44174/?message=past-performance)
 
 **What would you try on the next cut?**
 

@@ -1,0 +1,37 @@
+# Protect and recover the private workspace
+
+The local private workspace uses a FileVault-protected APFS volume for the live SQLite database, its write-ahead log, and recording scratch. On the prepared Mac, the volume check uses the device that backs the actual directory. An unavailable or inconclusive system report blocks operations that require verified storage. User file permissions restrict other local users. A signed-in operator or software running as that operator can still read mounted files. The hosted deployment needs its own verified disk, temporary-storage and key-management configuration. [Apple's FileVault documentation](https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web)
+
+## Create an encrypted snapshot
+
+Use the same terminal setup as the [workspace operator instructions](README.md). Select the active workspace with `FIRSTCUT_ACCOUNT_DIR` when using a custom directory. Create separate private folders outside the checkout for the key and the backups. On this Mac, an example from the FIRSTCUT checkout is:
+
+```sh
+umask 077
+mkdir -p -m 700 ../firstcut-operator-keys ../private-backups
+export FIRSTCUT_BACKUP_KEY_FILE="$PWD/../firstcut-operator-keys/workspace-v1.key"
+npm run workspace -- keygen
+npm run workspace -- backup ../private-backups/checkpoint-01.fcb
+```
+
+Run `keygen` once per new key. It generates 32 random bytes in a new owner-only file. The environment variable contains the **path**. The terminal prints only the operation result. The command refuses to overwrite an existing key. Keep the key directory on encrypted storage and make a separately secured recovery copy. The backup requires that exact key. Use a different filename for each new snapshot.
+
+The backup creates a committed SQLite snapshot, removes copied sessions and access codes, interrupts copied active jobs, and validates the resulting database. It seals the snapshot using Node's AES-256-GCM implementation with a new random nonce and a 16-byte authentication tag. It reads the encrypted archive back and verifies authentication before publishing. Backups exclude the separate owner-authorization database, raw media and keys. [Node.js authenticated encryption](https://nodejs.org/docs/latest-v24.x/api/crypto.html)
+
+## Restore and confirm
+
+```sh
+npm run workspace -- restore ../private-backups/checkpoint-01.fcb ../restored-private
+```
+
+Use a new destination on a verified encrypted volume, and keep the live workspace selected while doing the drill. A restore authenticates the archive before SQLite opens the staged plaintext, checks schema and integrity, and publishes only into a new directory. An incorrect key or damaged archive stops the restore. Start a separate local private preview with the restored directory using the documented HTTPS setup, log in again, and inspect a project, Vault and usage. Reconcile intervening deletions and credential changes before any decision to put a restored workspace into service.
+
+The live workspace records a timestamp after backup. Restoring its latest verified snapshot also records the database restore time in the live workspace. The dashboard can show these timestamps without storing filenames or account details. A successful database restore still warrants the separate application checks above.
+
+For an older trusted **plaintext** SQLite snapshot on a FileVault-protected volume, use `npm run workspace -- restore-legacy OLD_FILE NEW_DIRECTORY`. Once verified, select that recovered directory as the source and make a new encrypted backup. Existing plaintext copies retain their original protection until the operator retires them.
+
+## Key rotation and cleanup
+
+Set `FIRSTCUT_BACKUP_KEY_FILE` to a fresh key path and run `keygen`. Make a new backup and verify restoration with its key. Keep previous keys secured for any older backups you intend to retain. Define a retention period and independent key custody before external beta. The operator schedules backups and manages old files and keys.
+
+Interrupted backup commands can leave `.firstcut-backup-*` inside the live `recording-work` directory, with private staging files on encrypted storage. Restore staging uses `.firstcut-restore-*` beside the destination on its verified volume. A `.firstcut-sealed-*` staging directory beside a backup target contains ciphertext. Confirm the corresponding command has ended before inspecting or removing a leftover directory. Normal completion and handled errors clean these directories automatically.
