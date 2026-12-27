@@ -4,3 +4,7 @@ export const recordingSizeGiB = 32;
 export const maxRecordingBytes = recordingSizeGiB * 1024 ** 3;
 export const recordingSizeLabel = `${recordingSizeGiB} GiB`;
 export const maxRecordingMinutes = 30;
+export const starterRecordingMinutes = 90;
+export const starterMonthlyMinutes = 600;
+export const trialMonthlyMinutes = 120;
+export const starterCents = 1499;

@@ -27,6 +27,7 @@ import {
 	maxRecordingBytes,
 	recordingSizeLabel,
 	maxRecordingMinutes,
+	starterRecordingMinutes,
 } from "./recording-limits.ts";
 import { SAMPLE, MAX_BYTES, analyze, parseTranscript } from "./engine.ts";
 import type { Moment } from "./engine.ts";
@@ -356,9 +357,15 @@ function vault() {
 	const rows = listSaved(vaultScope || undefined);
 	return `${heading("Vault", "Organize your saved cuts and export a project’s full queue.")}<div class="filters"><label class="field">Project<select aria-label="Project" id="scope"><option value="">All projects</option>${projectOptions(listProjects(), vaultScope)}</select></label><label class="field">Search saved moments<input id="search" placeholder="Title, tag or status" type="search" value="${h(query)}"></label></div><div class="sectionhead"><h2>Saved queue <span class="count">${rows.length}</span></h2><div class="actions">${vaultScope ? button("sequence", "Open cut editor", "", "", `data-pid="${h(vaultScope)}"`) : ""}${["CSV", "JSON"].map((fmt) => button("export", `Export ${fmt}`, "download", "", `data-format="${fmt.toLowerCase()}" ${rows.length ? "" : "disabled"}`)).join("")}</div></div><div id="rows">${vaultRows()}</div>`;
 }
+function recordingMinutes() {
+	return account && usage?.maxRecordingMinutes === starterRecordingMinutes
+		? starterRecordingMinutes
+		: maxRecordingMinutes;
+}
+
 function usageDetails() {
 	if (!usage) return "";
-	return `<dl><div><dt>Projects</dt><dd>${usage.projects} / ${usage.maxProjects}</dd></div><div><dt>Project storage</dt><dd>${(usage.bytes / 1048576).toFixed(2)} / ${(usage.maxBytes / 1048576).toFixed(1)} MiB</dd></div><div><dt>Transcription minutes this month (UTC)</dt><dd>${(usage.usedSeconds / 60).toFixed(1)} / ${(usage.maxSeconds / 60).toFixed(0)}</dd></div></dl>`;
+	return `<dl><div><dt>Projects</dt><dd>${usage.projects} / ${usage.maxProjects}</dd></div><div><dt>Project storage</dt><dd>${(usage.bytes / 1048576).toFixed(2)} / ${(usage.maxBytes / 1048576).toFixed(1)} MiB</dd></div><div><dt>Recording limit</dt><dd>${recordingMinutes()} minutes per recording</dd></div><div><dt>Transcription minutes this month (UTC)</dt><dd>${(usage.usedSeconds / 60).toFixed(1)} / ${(usage.maxSeconds / 60).toFixed(0)}</dd></div></dl>`;
 }
 async function showRecentImports(container: HTMLElement) {
 	try {
@@ -646,6 +653,13 @@ function paintQueue() {
 	}
 	for (const row of rows.values()) row.remove();
 }
+function recordingHint() {
+	const remaining = usage
+		? ` ${Math.floor(Math.max(0, usage.maxSeconds - usage.usedSeconds) / 60)} full minutes left this month (UTC).`
+		: "";
+	return `WAV, MP3, M4A, MP4 or MOV with a supported audio track. ${portableAudio ? "Only speech audio goes to the server. " : ""}Up to ${recordingMinutes()} minutes and ${recordingSizeLabel} per file.${remaining}`;
+}
+
 function recordingImporter() {
 	const accept = recordingFormats.map((ext) => `.${ext}`).join(",");
 	modal(
@@ -654,7 +668,7 @@ function recordingImporter() {
 	<form id="recording">
 		<fieldset class="recording-fields">
 			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
-			<small id="recording-limits">WAV, MP3, M4A, MP4 or MOV with a supported audio track. ${portableAudio ? "Only speech audio goes to the server. " : ""} Up to ${maxRecordingMinutes} minutes and ${recordingSizeLabel} per file.</small>
+			<small id="recording-limits">${recordingHint()}</small>
 			<label class="field">Project name<input required name="name" maxlength="100" placeholder="Uses the recording’s filename"></label>
 			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze this recording.</label>
 		</fieldset>
@@ -757,9 +771,12 @@ function trackRecordingProgress(
 
 async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	if (recordingRequest) return;
-	if (!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname))
+	if (
+		!["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+		!(account && portableAudio && location.protocol === "https:")
+	)
 		throw new Error(
-			"Open the local FIRSTCUT app on your Mac to transcribe a recording.",
+			"Open the local FIRSTCUT app or sign in to a secure transcription workspace.",
 		);
 	if (!data.has("rights"))
 		throw new Error("Confirm permission before transcription.");
@@ -786,10 +803,24 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	required<HTMLButtonElement>('[data-act="close"]', form).focus();
 	try {
 		let source = file;
+		if (owner) {
+			await verifySession();
+			controller.signal.throwIfAborted();
+			if (owner !== account?.id) return;
+			if (usage && usage.usedSeconds >= usage.maxSeconds)
+				throw new Error(
+					"No transcription minutes left this month. Check your plan in Settings or import a transcript.",
+				);
+		}
 		if (owner && portableAudio) {
 			progress.extract(0);
 			const { prepareSpeech } = await import("./prepare-speech.ts");
-			source = await prepareSpeech(file, controller.signal, progress.extract);
+			source = await prepareSpeech(
+				file,
+				controller.signal,
+				progress.extract,
+				recordingMinutes(),
+			);
 			controller.signal.throwIfAborted();
 		} else if (owner && (format === "mp4" || format === "mov")) {
 			progress.extract(0);
@@ -798,6 +829,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 				file,
 				controller.signal,
 				progress.extract,
+				recordingMinutes(),
 			);
 			if (controller.signal.aborted || !dialog.open || !form.isConnected)
 				return;
@@ -1401,6 +1433,8 @@ window.addEventListener("firstcut-project-conflict", () => {
 window.addEventListener("firstcut-usage", () => {
 	const view = document.getElementById("account-usage");
 	if (view) view.innerHTML = usageDetails();
+	const hint = document.getElementById("recording-limits");
+	if (hint) hint.textContent = recordingHint();
 });
 render();
 void startWorkspace()

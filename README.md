@@ -3,7 +3,7 @@ Be first to the clip. FIRSTCUT is a local workspace for finding, trimming and as
 
 ## Test subscriptions and hosting
 
-Use [the private workspace](https://127.0.0.1:44174/#settings) to try **Settings → Subscription → Review Starter**. The prepared private preview runs the local payment simulator. No card, subscription purchase or external account is needed. Run `npm ci` before restarting an older checkout. The account database upgrades automatically to version 5. [Billing walkthrough and Stripe test prerequisites](BILLING.md)
+Use [the private workspace](https://127.0.0.1:44174/#settings) to try **Settings → Subscription → Review Starter**. The prepared private preview runs the local payment simulator. Trial allows 30 minutes per recording and 120 minutes per UTC month. Starter allows 90 and 600 respectively for $14.99 USD per month plus applicable tax. No card, subscription purchase or external account is needed. Run `npm ci` before restarting an older checkout. The account database upgrades automatically to version 5. [Billing walkthrough and Stripe test prerequisites](BILLING.md)
 
 The [standalone private host](HOSTING.md) serves the production build on a separate loopback port, with browser-prepared speech audio and bounded CPU workers. See [benchmark and test results](STATUS.md), [hosting cost comparisons](HOST-COSTS.md) and [security and recovery checks](HOST-REVIEW.md).
 
@@ -78,7 +78,7 @@ Open [FIRSTCUT on this device](http://127.0.0.1:5173). Stop the server with Ctrl
 
 ## Automatic transcription on this Mac
 
-For a first test, use the included [original 20-second workshop video](examples/clock-workshop.mp4), which contains synthesized English speech and a solid-color picture. Choose **Import recording**, select an authorized file, confirm permission and choose **Transcribe and analyze**. FIRSTCUT generates a timestamped English transcript on the Mac and opens Radar. The import window shows the current step and elapsed time. Upload and speech-recognition percentages come from bytes received and updates from Whisper. Audio preparation and timestamp checking show activity until the next step begins. Cancel stops the local job. Review the words and boundaries against the recording before editing. Recordings can contain up to 30 minutes of audio and occupy up to **32 GiB** (about 34 GB). For example, a 30-minute recording averaging 50 Mb/s is about 11.25 GB. Keep enough free disk space on the Mac for a temporary copy of the file plus 128 MiB of working space. The importer accepts WAV, MP3, M4A, MP4 and MOV when the installed macOS decoder can read the audio track. For an unsupported codec, export a WAV or M4A from your editor.
+For a first test, use the included [original 20-second workshop video](examples/clock-workshop.mp4), which contains synthesized English speech and a solid-color picture. Choose **Import recording**, select an authorized file, confirm permission and choose **Transcribe and analyze**. FIRSTCUT generates a timestamped English transcript on the Mac and opens Radar. The import window shows the current step and elapsed time. Upload and speech-recognition percentages come from bytes received and updates from Whisper. Audio preparation and timestamp checking show activity until the next step begins. Cancel stops the local job. Review the words and boundaries against the recording before editing. Recordings can contain up to 30 minutes of audio on Trial or in the demo, and 90 minutes on Starter, and occupy up to **32 GiB** (about 34 GB). For example, a 30-minute recording averaging 50 Mb/s is about 11.25 GB. Keep enough free disk space on the Mac for a temporary copy of the file plus 512 MiB of working space. The importer accepts WAV, MP3, M4A, MP4 and MOV when the installed macOS decoder can read the audio track. For an unsupported codec, export a WAV or M4A from your editor.
 
 The prepared workspace already has the speech model. On a clean Mac checkout, install CMake and the Xcode command-line tools, then run:
 
@@ -135,6 +135,10 @@ npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
 npm run test:billing
+npm run test:stripe-lifecycle
+npm run test:starter
+# Optional complete 90-minute recognition run
+FIRSTCUT_TEST_LONG=1 npm run test:starter
 npm run test:host-browser
 FIRSTCUT_WORKERS=2 FIRSTCUT_THREADS=2 npm run test:host
 FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 npm run test:restore

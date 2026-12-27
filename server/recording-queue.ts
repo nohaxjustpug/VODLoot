@@ -120,6 +120,7 @@ export function recordingQueue(
 					handle.reserve(seconds);
 				},
 				threads,
+				handle.recordingMinutes(),
 			);
 			controller.signal.throwIfAborted();
 			queue.progress(token, "finalizing", null);
@@ -196,7 +197,8 @@ export function recordingQueue(
 		res: ServerResponse,
 		owner: string,
 	) {
-		const format = checkRequest(req);
+		const minutes = accounts.billing.recordingMinutes(owner);
+		const format = checkRequest(req, minutes);
 		const id = req.headers["x-firstcut-job"];
 		const title = req.headers["x-firstcut-project"];
 		if (typeof id !== "string" || !uuid.test(id) || typeof title !== "string")
@@ -222,10 +224,15 @@ export function recordingQueue(
 		try {
 			work = await mkdtemp(tempPrefix);
 			const source = join(work, `source.${format}`);
-			await receive(req, source, controller.signal, progress);
+			await receive(req, source, controller.signal, progress, minutes);
 			progress.stage = "decoding";
 			progress.percent = null;
-			const info = await inspectRecording(source, format, controller.signal);
+			const info = await inspectRecording(
+				source,
+				format,
+				controller.signal,
+				minutes,
+			);
 			const file = await open(source, "r");
 			try {
 				await file.sync();

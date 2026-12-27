@@ -125,10 +125,14 @@ try {
 			assert.ok(Number.isSafeInteger(state.revision));
 			if (starter) assert.ok(state.endsAt > Date.now());
 			const seconds = starter ? 36000 : 7200;
-			assert.equal((await session()).usage.maxSeconds, seconds);
+			const minutes = starter ? 90 : 30;
+			const { usage } = await session();
+			assert.equal(usage.maxSeconds, seconds);
+			assert.equal(usage.maxRecordingMinutes, minutes);
 			await page
 				.locator("#account-usage")
 				.filter({ hasText: `/ ${seconds / 60}` })
+				.filter({ hasText: `${minutes} minutes per recording` })
 				.waitFor();
 			return state;
 		}
@@ -138,7 +142,19 @@ try {
 	const other = await register("billing-bravo", 1280);
 	const { page, panel } = first;
 	const dialog = page.getByRole("dialog");
+	async function checkImport(minutes) {
+		await page.getByRole("link", { name: "Radar", exact: true }).click();
+		await button(page, "Import recording").click();
+		await dialog
+			.locator("#recording-limits")
+			.filter({ hasText: `Up to ${minutes} minutes` })
+			.waitFor();
+		await button(dialog, "Cancel").click();
+		await page.getByRole("link", { name: "Settings", exact: true }).click();
+		await panel.locator("button").first().waitFor();
+	}
 	await first.check("trial", false);
+	await checkImport(30);
 	await other.check("trial", false);
 	await accessibility(other.page, "Desktop trial");
 	await accessibility(page, "320 px trial");
@@ -146,7 +162,14 @@ try {
 	await page
 		.getByRole("dialog", { name: "Test checkout", exact: true })
 		.waitFor();
-	assert.match(await dialog.innerText(), /\$14\.99/);
+	assert.match(
+		await dialog.innerText(),
+		/\$14\.99 USD \/ month plus applicable tax/,
+	);
+	assert.match(
+		await dialog.innerText(),
+		/600 transcription minutes.*90 minutes per recording/,
+	);
 	assert.equal(await dialog.locator("input,iframe").count(), 0);
 	await accessibility(page, "320 px test checkout");
 	await button(dialog, "Back").click();
@@ -176,6 +199,7 @@ try {
 	await first.check("trial", false);
 	const revision = await submit("Confirm test payment", "checkout");
 	const active = await first.check("active", true);
+	await checkImport(90);
 	assert.ok(active.revision > revision);
 	assert.equal((await first.read(first.id, "checkout", revision)).status, 409);
 	assert.equal((await other.read(first.id)).status, 412);
@@ -206,6 +230,7 @@ try {
 		.first()
 		.waitFor();
 	const refunded = await first.check("refunded", false);
+	await checkImport(30);
 	assert.equal(
 		(await first.read(first.id, "refund", refundRevision)).status,
 		409,

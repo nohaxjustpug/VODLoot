@@ -32,7 +32,11 @@
     "host": "node scripts/host.ts",
     "test:host": "node tests/host-drill.mjs",
     "test:host-browser": "FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 node tests/accounts-browser.mjs",
-    "test:billing": "node tests/billing-browser.mjs"
+    "test:billing": "node tests/billing-browser.mjs",
+    "test:starter": "node tests/starter-live.mjs",
+    "test:stripe-lifecycle": "node tests/stripe-lifecycle.mjs",
+    "stripe:check": "node scripts/stripe-check.ts",
+    "verify:host": "node scripts/verify-host.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

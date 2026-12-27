@@ -19,7 +19,7 @@ import { buildProject } from "../src/project.ts";
 import type { RecordV1 } from "../src/store.ts";
 import { AccountError, type createAccounts } from "./accounts.ts";
 import { localOrigin } from "./local-origin.ts";
-import { pcmInfo, pcmLimit, portableAudio } from "./portable.ts";
+import { pcmBytes, pcmInfo, portableAudio } from "./portable.ts";
 import { makeRecognizedTranscript } from "./recognized-transcript.ts";
 
 export { makeRecognizedTranscript as makeTranscript } from "./recognized-transcript.ts";
@@ -33,9 +33,9 @@ import {
 // Media tools do not need payment credentials or operator key paths.
 const mediaEnv = { PATH: "/usr/bin:/bin", LC_ALL: "C" };
 const execute = promisify(execFile);
-const maxDuration = maxRecordingMinutes * 60;
+
 // Room for the bounded 16 kHz PCM output and temporary transcript.
-const workingSpace = 128 * 1024 ** 2;
+const workingSpace = 512 * 1024 ** 2;
 const formats = new Set(["wav", "mp3", "m4a", "mp4", "mov"]);
 type Stage = "uploading" | "decoding" | "transcribing" | "finalizing";
 export interface Progress {
@@ -121,7 +121,10 @@ export async function checkSpeechSetup(speechDir: string) {
 	}
 }
 
-export function checkRequest(req: IncomingMessage) {
+export function checkRequest(
+	req: IncomingMessage,
+	minutes = maxRecordingMinutes,
+) {
 	const origin = localOrigin(req);
 	if (!origin || req.headers.origin !== origin) {
 		throw new ImportError(
@@ -142,8 +145,8 @@ export function checkRequest(req: IncomingMessage) {
 				415,
 				"This workspace accepts browser-prepared speech audio only.",
 			);
-		if (Number(req.headers["content-length"]) > pcmLimit)
-			throw new ImportError(413, "Choose up to 30 minutes of speech.");
+		if (Number(req.headers["content-length"]) > pcmBytes(minutes))
+			throw new ImportError(413, `Choose up to ${minutes} minutes of speech.`);
 	}
 	if (Number(req.headers["content-length"]) > maxRecordingBytes)
 		throw new ImportError(
@@ -163,6 +166,7 @@ export async function receive(
 	path: string,
 	signal: AbortSignal,
 	progress: Progress,
+	minutes = maxRecordingMinutes,
 ) {
 	const file = await open(path, "wx", 0o600);
 	let size = 0;
@@ -181,8 +185,11 @@ export async function receive(
 		for await (const chunk of req.iterator({ destroyOnReturn: false })) {
 			signal.throwIfAborted();
 			size += chunk.length;
-			if (portableAudio() && size > pcmLimit)
-				throw new ImportError(413, "Choose up to 30 minutes of speech.");
+			if (portableAudio() && size > pcmBytes(minutes))
+				throw new ImportError(
+					413,
+					`Choose up to ${minutes} minutes of speech.`,
+				);
 			if (size > maxRecordingBytes)
 				throw new ImportError(
 					413,
@@ -213,7 +220,7 @@ export async function receive(
 const unsupported =
 	"No supported audio track could be read. Try a WAV or M4A export of this recording.";
 
-async function audioInfo(path: string, signal: AbortSignal) {
+async function audioInfo(path: string, signal: AbortSignal, minutes: number) {
 	let details: string;
 	try {
 		({ stdout: details } = await execute("/usr/bin/afinfo", ["-r", path], {
@@ -231,10 +238,10 @@ async function audioInfo(path: string, signal: AbortSignal) {
 	);
 	if (!Number.isFinite(duration) || duration <= 0)
 		throw new ImportError(422, unsupported);
-	if (duration > maxDuration)
+	if (duration > minutes * 60)
 		throw new ImportError(
 			413,
-			`Choose a recording up to ${maxRecordingMinutes} minutes long.`,
+			`Choose a recording up to ${minutes} minutes long.`,
 		);
 	return {
 		duration,
@@ -271,10 +278,11 @@ export async function inspectRecording(
 	input: string,
 	format: string,
 	signal: AbortSignal,
+	minutes = maxRecordingMinutes,
 ) {
 	if (portableAudio()) {
 		signal.throwIfAborted();
-		const info = format === "wav" ? await pcmInfo(input) : null;
+		const info = format === "wav" ? await pcmInfo(input, minutes) : null;
 		if (!info)
 			throw new ImportError(
 				415,
@@ -282,7 +290,7 @@ export async function inspectRecording(
 			);
 		return info;
 	}
-	const original = await audioInfo(input, signal);
+	const original = await audioInfo(input, signal, minutes);
 	if (
 		!Object.hasOwn(typeIds, format) ||
 		!typeIds[format].includes(original.type ?? "")
@@ -302,10 +310,11 @@ export async function convertAndRecognize(
 	progress: Progress,
 	reserve?: (seconds: number) => void,
 	threads?: number,
+	minutes = maxRecordingMinutes,
 ) {
 	const input = join(dir, `source.${format}`);
 	const wav = portableAudio() ? input : join(dir, "speech.wav");
-	const original = await inspectRecording(input, format, signal);
+	const original = await inspectRecording(input, format, signal, minutes);
 	if (!portableAudio())
 		try {
 			// A fixed file-size limit protects the disk even if the container understates its duration.
@@ -313,7 +322,9 @@ export async function convertAndRecognize(
 				"/bin/sh",
 				[
 					"-c",
-					'ulimit -f 114688 || exit 1; exec "$@"',
+					minutes > maxRecordingMinutes
+						? 'ulimit -f 344064 || exit 1; exec "$@"'
+						: 'ulimit -f 114688 || exit 1; exec "$@"',
 					"firstcut",
 					"/usr/bin/afconvert",
 					"-f",
@@ -330,7 +341,9 @@ export async function convertAndRecognize(
 		} catch {
 			throw new ImportError(422, unsupported);
 		}
-	const normalized = portableAudio() ? original : await audioInfo(wav, signal);
+	const normalized = portableAudio()
+		? original
+		: await audioInfo(wav, signal, minutes);
 	const duration = Math.min(original.duration, normalized.duration);
 	// A silent file can otherwise trigger invented speech in a recognizer.
 	const offset =
@@ -398,7 +411,7 @@ export async function convertAndRecognize(
 				{
 					signal,
 					env: mediaEnv,
-					timeout: 20 * 60 * 1000,
+					timeout: minutes * 40000,
 					killSignal: "SIGKILL",
 					stdio: ["ignore", "ignore", "pipe"],
 				},
@@ -462,6 +475,7 @@ export async function handleRecording(
 	res: ServerResponse,
 	root: string,
 	workspace?: {
+		minutes?: number;
 		ownerId: string;
 		tempPrefix: string;
 		begin: (
@@ -475,7 +489,8 @@ export async function handleRecording(
 		| undefined;
 	const controller = new AbortController();
 	const cancel = () => controller.abort();
-	const timer = setTimeout(cancel, 25 * 60 * 1000);
+	const minutes = workspace?.minutes ?? maxRecordingMinutes;
+	const timer = setTimeout(cancel, minutes * 50000);
 	res.once("close", cancel);
 	let owned = false;
 	let projectRecord: RecordV1 | undefined;
@@ -487,7 +502,7 @@ export async function handleRecording(
 		| { entry: { record: RecordV1; revision: number } }
 		| { error: string };
 	try {
-		const format = checkRequest(req);
+		const format = checkRequest(req, minutes);
 		const id = req.headers["x-firstcut-job"];
 		if (id !== undefined && (typeof id !== "string" || !uuid.test(id)))
 			throw new ImportError(400, "Invalid recording job.");
@@ -526,6 +541,7 @@ export async function handleRecording(
 			join(dir, `source.${format}`),
 			controller.signal,
 			progress,
+			minutes,
 		);
 		progress.stage = "decoding";
 		progress.percent = null;
@@ -536,6 +552,8 @@ export async function handleRecording(
 			controller.signal,
 			progress,
 			job?.reserve,
+			undefined,
+			minutes,
 		);
 		if (name) {
 			const project = buildProject(

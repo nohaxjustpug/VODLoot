@@ -307,6 +307,7 @@ export function createAccounts(
 		return {
 			...limits,
 			maxSeconds: billing.maxSeconds(id),
+			maxRecordingMinutes: billing.recordingMinutes(id),
 			projects: Number(row?.projects),
 			bytes: Number(row?.bytes),
 			usedSeconds,
@@ -435,6 +436,16 @@ export function createAccounts(
 				)
 				.get(owner, id, attempt);
 		}
+		function checkDuration(seconds: number) {
+			const limit = billing.recordingMinutes(owner);
+			if (!Number.isFinite(seconds) || seconds <= 0)
+				throw new AccountError(400, "Invalid recording duration.");
+			if (seconds > limit * 60)
+				throw new AccountError(
+					413,
+					`Recording limit is ${limit} minutes on your plan.`,
+				);
+		}
 		function reserve(seconds: number) {
 			const charge = Math.ceil(seconds);
 			if (!Number.isSafeInteger(charge) || charge <= 0)
@@ -444,6 +455,7 @@ export function createAccounts(
 				if (!row)
 					throw new AccountError(409, "Recording job is no longer active.");
 				if (row.seconds === charge) return;
+				checkDuration(charge);
 				if (row.seconds !== 0)
 					throw new AccountError(
 						409,
@@ -511,6 +523,7 @@ export function createAccounts(
 			transaction(() => {
 				if (!activeRow())
 					throw new AccountError(409, "This upload is no longer active.");
+				checkDuration(duration);
 				db.prepare(
 					"INSERT INTO recording_queue(user_id,id,token,title,format,duration,submitted) VALUES(?,?,?,?,?,?,?)",
 				).run(owner, id, attempt, title, format, duration, now());
@@ -520,6 +533,11 @@ export function createAccounts(
 		}
 		return {
 			reserve,
+			recordingMinutes: () =>
+				Math.max(
+					billing.recordingMinutes(owner),
+					Math.ceil(Number(activeRow()?.seconds ?? 0) / 60),
+				),
 			finish,
 			enqueue,
 			attempt,

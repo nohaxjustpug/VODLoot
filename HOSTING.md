@@ -27,10 +27,10 @@ export FIRSTCUT_BILLING=off
 npm run host
 ```
 
-The default local certificate is generated in `.firstcut-tls` beside the checkout. If that parent directory is outside verified storage, configure both FIRSTCUT_TLS_CERT and FIRSTCUT_TLS_KEY with a dedicated local pair. The unshared private key must belong to the operator and have mode 0600. The operator needs to verify and trust the local certificate separately. Keep a minimum of 2 GiB free at startup and monitor disk space. The host intentionally binds only to loopback. Check the root page and `/api/workspace-mode` for private accounts and portable audio. A signed-out queue request must return 401. Stop with Ctrl+C. Wait for graceful shutdown before restarting. Never point two releases with different worker limits or media formats at the same live workspace.
+The default local certificate is generated in `.firstcut-tls` beside the checkout. If that parent directory is outside verified storage, configure both FIRSTCUT_TLS_CERT and FIRSTCUT_TLS_KEY with a dedicated local pair. The unshared private key must belong to the operator and have mode 0600. The operator needs to verify and trust the local certificate separately. Keep a minimum of 4 GiB free at startup and monitor disk space. The host intentionally binds only to loopback. Check the root page and `/api/workspace-mode` for private accounts and portable audio. A signed-out queue request must return 401. Stop with Ctrl+C. Wait for graceful shutdown before restarting. Never point two releases with different worker limits or media formats at the same live workspace.
 
 1. Set a limit of one or two workers with one to four CPU threads each. Start with one worker on two virtual cores. Compare two workers on four cores and 8 GB of RAM. [Candidate costs and assumptions](HOST-COSTS.md)
-2. Keep the original video local. The browser decodes supported audio to a single 16 kHz mono PCM track. Per recording the current limit is 30 minutes and 57,600,044 bytes over the wire, including the header. Up to 16 admissions total and four per user bound concurrent input to about 879 MiB, excluding project storage, backup scratch, and abandoned files. The server rejects noncanonical uploads. Browser codec support varies. No video fallback is offered on this host.
+2. Keep the original video local. The browser decodes supported audio to a single 16 kHz mono PCM track. Trial accepts 30 minutes and 57,600,044 bytes per upload including the header. Starter accepts 90 minutes and 172,800,044 bytes. Up to 16 admissions total and four per user bound concurrent prepared input to about 2.58 GiB, excluding project storage, backup scratch, and abandoned files. The server rejects noncanonical uploads. Browser codec support varies. No video fallback is offered on this host.
 3. Use an isolated workspace, no real media, and synthetic sessions for the drills. The benchmark runs its own server on an ephemeral port and removes its own fixtures. The speech tools and the compiled build must be available. The browser suite requires Chrome. The encrypted backup drill requires the same private storage layout.
 
 ```sh
@@ -42,6 +42,19 @@ FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 npm run test:restore
 ```
 
 The short test submits 365 seconds across six accounts. The long test replaces the two longest clips with two 30-minute loops of the original synthetic interview. Report queue time, total time through project commit, response times, observed memory, failed requests, usage and cleanup separately. RSS includes the fixture generator and may count shared pages twice. Desktop loopback and generated speech cannot predict network upload time, noisy-source recognition quality or shared VM throttling.
+
+## Run the prepared checks
+
+After setup, set TMPDIR to a private 0700 directory owned by the unprivileged operator on verified encrypted storage. Install Chrome with the required codecs or set CHROME_PATH to the compatible executable. Do not put real accounts or credentials in this test environment.
+
+```sh
+# On the approved Linux host only
+FIRSTCUT_TEST_LONG=1 npm run verify:host
+# Short local check on a prepared Mac
+npm run verify:host -- --mac-rehearsal
+```
+
+The runner uses temporary HTTPS servers and discards their data. It checks private paths, cookie flags, origin and owner restrictions, replayed payment states, concurrent uploads with one and two workers, cancellation and restoration through a fresh login. Long mode adds two overlapping 30-minute inputs alongside shorter sources and a separate full 90-minute Starter job. Record the Git commit, machine size, region, actual fee, output, host CPU throttling, free disk and recovery time in the private deployment log. Repeat under load before choosing capacity. A local pass cannot satisfy the Linux or external release gate.
 
 ## Before a remote release
 

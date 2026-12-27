@@ -12,6 +12,7 @@ interface Usage {
 	maxBytes: number;
 	usedSeconds: number;
 	maxSeconds: number;
+	maxRecordingMinutes: number;
 }
 interface Session {
 	account: Account | null;

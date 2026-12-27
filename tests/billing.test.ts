@@ -61,7 +61,7 @@ test("local plan enforces actual queue reservations, expiry and calendar boundar
 	const change = (action: string, revision: number) =>
 		api.billing.change(user, { action, revision }, origin, allow);
 	const job = api.beginTranscription(user, randomUUID());
-	assert.throws(() => job.reserve(7201), /limit/);
+	assert.throws(() => job.reserve(1801), /limit/);
 	await assert.rejects(change("decline", 0), /declined/);
 	await assert.rejects(
 		api.billing.change(
@@ -74,8 +74,14 @@ test("local plan enforces actual queue reservations, expiry and calendar boundar
 	);
 	const result = await change("checkout", 0);
 	assert.equal(result.endsAt, Date.UTC(2026, 1, 28, 10));
-	assert.throws(() => job.reserve(36001), /limit/);
-	job.reserve(36000);
+	assert.throws(() => job.reserve(5401), /limit/);
+	for (let n = 0; n < 6; n++) {
+		const prior = api.beginTranscription(user, randomUUID());
+		prior.reserve(5400);
+		prior.finish("succeeded");
+	}
+	assert.throws(() => job.reserve(3601), /Monthly transcription limit/);
+	job.reserve(3600);
 	job.finish("succeeded");
 	const cancel = await change("cancel", 1);
 	assert.equal(cancel.plan, "starter");
@@ -84,9 +90,38 @@ test("local plan enforces actual queue reservations, expiry and calendar boundar
 	assert.equal(api.billing.view(user).plan, "trial");
 	assert.equal(api.billing.view(user).status, "expired");
 	const next = api.beginTranscription(user, randomUUID());
-	assert.throws(() => next.reserve(7201), /limit/);
-	next.reserve(7200);
+	assert.throws(() => next.reserve(1801), /limit/);
+	next.reserve(1800);
 	next.finish("succeeded");
+});
+test("refund rechecks waiting uploads, preserves a running reservation and blocks a second long job", async (t) => {
+	const { api, user } = fixture(t);
+	await api.billing.change(
+		user,
+		{ action: "checkout", revision: 0 },
+		origin,
+		allow,
+	);
+	const running = api.beginTranscription(user, randomUUID());
+	running.reserve(5400);
+	const pending = api.beginTranscription(user, randomUUID());
+	await api.billing.change(
+		user,
+		{ action: "refund", revision: 1 },
+		origin,
+		allow,
+	);
+	assert.equal(running.recordingMinutes(), 90);
+	running.reserve(5400);
+	assert.equal(pending.recordingMinutes(), 30);
+	assert.throws(
+		() => pending.enqueue("Workshop", "wav", 1800.001, () => assert.fail()),
+		/limit is 30/,
+	);
+	assert.throws(() => pending.reserve(1800.001), /limit is 30/);
+	running.finish("succeeded");
+	pending.reserve(1800);
+	pending.finish("succeeded");
 });
 test("v4 accounts migrate with no paid access or usage loss", (t) => {
 	const dir = mkdtempSync(join(tmpdir(), "firstcut-upgrade-"));

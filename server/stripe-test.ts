@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { starterCents as cents } from "../src/recording-limits.ts";
 
 export type StripeState = {
 	status:
@@ -15,7 +16,6 @@ export type StripeState = {
 	url?: string;
 };
 
-const cents = 1499;
 function requireMatch(ok: unknown): asserts ok {
 	if (!ok) throw new Error("The Stripe test record could not be verified.");
 }
@@ -48,6 +48,7 @@ function starter(price: Stripe.Price, configured: string) {
 		price.livemode === false &&
 		price.id === configured &&
 		price.currency === "usd" &&
+		price.tax_behavior === "exclusive" &&
 		price.unit_amount === cents &&
 		price.billing_scheme === "per_unit" &&
 		price.type === "recurring" &&
@@ -85,18 +86,25 @@ export function stripeProvider(
 		telemetry: false,
 		httpClient: Stripe.createFetchHttpClient(transport),
 	});
+	const verifyOffer = async () => {
+		const offer = await stripe.prices.retrieve(price);
+		requireMatch(offer.active && starter(offer, price));
+	};
 	return {
+		verifyOffer,
 		async checkout(owner: string, attempt: string, origin: string) {
 			requireMatch(
 				/^https:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(origin),
 			);
-			const offer = await stripe.prices.retrieve(price);
-			requireMatch(offer.active && starter(offer, price));
+			await verifyOffer();
 			const metadata = { owner, attempt };
 			const session = await stripe.checkout.sessions.create(
 				{
 					mode: "subscription",
 					allowed_payment_method_types: ["card"],
+					automatic_tax: { enabled: true },
+					// Use direct Stripe Tax for this sandbox session regardless of account defaults.
+					managed_payments: { enabled: false },
 					adaptive_pricing: { enabled: false },
 					client_reference_id: owner,
 					line_items: [{ price, quantity: 1 }],
@@ -183,10 +191,29 @@ export function stripeProvider(
 					id(invoice.parent?.subscription_details?.subscription) ===
 						subscription,
 			);
+			// A changed billing anchor can move the subscription dates without
+			// creating a new paid invoice. Only the purchased period grants access.
+			const line = invoice.lines?.data[0];
 			if (
+				!line ||
+				invoice.lines.has_more ||
+				invoice.lines.data.length !== 1 ||
+				!item.id ||
+				line.parent?.subscription_item_details?.subscription_item !== item.id ||
+				line.parent.subscription_item_details.proration !== false ||
+				id(line.pricing?.price_details?.price) !== price ||
+				line.period.start !== item.current_period_start ||
+				line.period.end !== item.current_period_end ||
+				line.period.start * 1000 > Date.now() ||
+				line.amount !== cents ||
 				invoice.status !== "paid" ||
 				invoice.currency !== "usd" ||
-				invoice.amount_paid !== cents ||
+				!invoice.automatic_tax?.enabled ||
+				invoice.automatic_tax.status !== "complete" ||
+				invoice.total_excluding_tax !== cents ||
+				!Number.isSafeInteger(invoice.total) ||
+				invoice.total < cents ||
+				invoice.amount_paid !== invoice.total ||
 				invoice.amount_remaining !== 0
 			)
 				return { ...state, status: "past_due" };
@@ -205,7 +232,7 @@ export function stripeProvider(
 				paid.livemode !== false ||
 				id(paid.invoice) !== invoice.id ||
 				paid.currency !== "usd" ||
-				paid.amount_paid !== cents ||
+				paid.amount_paid !== invoice.total ||
 				paid.status !== "paid" ||
 				paid.payment.type !== "payment_intent"
 			)
@@ -233,7 +260,8 @@ export function stripeProvider(
 				!charge.paid ||
 				charge.disputed ||
 				charge.currency !== "usd" ||
-				charge.amount_captured !== cents
+				charge.amount !== invoice.total ||
+				charge.amount_captured !== invoice.total
 			)
 				return { ...state, status: "past_due" };
 			return {

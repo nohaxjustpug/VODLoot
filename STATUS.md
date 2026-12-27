@@ -2,6 +2,30 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Starter and sandbox acceptance · 27 December 2026
+
+**Keep invitations and live billing on hold.** The founder requested local preparation until a Linux host is supplied. No deployment, live payment, new paid service, tax registration, outside invitation or unauthorized recording. Incremental spending was **$0**. Earlier checkpoints below are historical.
+
+- [Private Settings](https://127.0.0.1:44174/#settings) runs local simulation. The updated build was verified with the local certificate. Trial includes 30 minutes per recording and 120 per UTC month. Starter includes 90 and 600 respectively at $14.99 USD per month plus applicable tax. Existing months retain usage on upgrade and downgrade. The demo stays at 30. All limits are checked server-side.
+- [Sandbox acceptance](BILLING.md) covers the actual Stripe test Price, tax settings, hosted card rejection and retry, paid invoice, scheduled cancellation, resume, two refunds totaling the full test payment, and verified termination. The provider responses were replayed through FIRSTCUT’s adapter. No genuine renewal invoice resulted from moving the billing date. A test token for a failing renewal was rejected by Stripe. The application now checks the service dates on the invoice. Automatic tax returned zero for a NJ test with no registrations. The browser return reached a local certificate warning.
+- Open provider checks include securely supplying dedicated server-side test credentials, trusted return URL, signed event forwarding into the application, renewal failure and retry on an actual [test clock](https://docs.stripe.com/billing/testing), taxable calculation in a registered jurisdiction and recovery against the sandbox. The read-only check refused an unconfigured process as intended. Do not enable live mode.
+- [Host runner](HOSTING.md) passed on this FileVault Mac with the explicit Mac option. Default mode refused macOS as expected. No Linux test has run. External review, trusted HTTPS ingress, remote owner verification, restore to independent infrastructure, retention, operational limits, policies, customer validation and approval remain open.
+
+### Development verification
+
+Node 24.12.0 on Apple silicon. Lint, type checking, production build and all **99 unit tests** passed. Commands were `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. The compiler initially flagged price ID narrowing in the new read-only check. A scoped closure fixed it before these runs. Browser and integration suites passed for `test:e2e`, `test:accounts`, `test:owner`, `test:owner-live`, `test:recording`, `test:editor`, `test:restart`, `test:queue`, `test:billing`, `test:host-browser`, `test:stripe-lifecycle` and hosted-mode `test:restore` on loopback. The signed offline Stripe drill restored a fresh copy with paid access suspended, rejected stale sessions and reconciled through simulated provider reads.
+
+`FIRSTCUT_TEST_LONG=1 npm run test:starter` completed 5,400 seconds of repeated original workshop speech in 240.693 seconds through the private host, with expected timestamps, analysis, 5,400 seconds of usage, plan checks and empty scratch. This individual exercise overlapped other tests. It measures prepared audio through recognition, not a full browser conversion of a 90-minute video.
+
+`npm run verify:host -- --mac-rehearsal` passed. Two threads per worker. Each row covers one local six-account run with a total of 365 seconds of original synthetic speech. Each had zero failed requests or jobs. Timings start at loopback upload and include project commit.
+
+| Workers | All six complete | Longest wait | Queue read p95 | Peak sampled combined RSS |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 21.761 s | 14.857 s | 2.4 ms | 763.2 MiB |
+| 2 | 15.514 s | 7.234 s | 4.0 ms | 1,070.6 MiB |
+
+The same suite checked isolation, cookie flags, protected routes, incorrect origins, content restrictions, cancellation and scratch cleanup. Encrypted restore through a new login and project read took 1.292 seconds in the final short rehearsal. The old session was rejected. Post-snapshot edits were absent. This was a small same-machine test and gives no off-site recovery guarantee.
+
 ## Standalone processing and early Phase 4 · 27 December 2026
 
 **Local testing is ready on main. External invitations and real billing remain on hold.** [Open Settings](https://127.0.0.1:44174/#settings) after signing in and choose **Subscription → Review Starter**. The prepared beta launcher defaults to a local simulation. No payment details, live payments, provider account, public hosting or outside participants were used. Incremental cost was **$0**. The earlier checkpoints below describe older versions.

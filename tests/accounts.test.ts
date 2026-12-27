@@ -342,8 +342,13 @@ test("seconds are reserved per account and UTC month, including refunds across r
 		owner = await f.account();
 	const id = owner["x-firstcut-account"];
 	const first = f.api.beginTranscription(id, randomUUID());
-	first.reserve(7199.1);
-	first.reserve(7200);
+	for (let n = 0; n < 3; n++) {
+		const prior = f.api.beginTranscription(id, randomUUID());
+		prior.reserve(1800);
+		prior.finish("succeeded");
+	}
+	first.reserve(1799.1);
+	first.reserve(1800);
 	const second = f.api.beginTranscription(id, randomUUID());
 	assert.throws(
 		() => second.reserve(0.1),
@@ -1177,7 +1182,9 @@ test("migrating a v3 database retains the account, job history and committed min
 	job.finish("succeeded");
 	const db = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
-		db.exec("DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3");
+		db.exec(
+			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3",
+		);
 	} finally {
 		db.close();
 	}

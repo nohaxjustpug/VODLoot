@@ -48,13 +48,13 @@ export async function startHost(port = 0) {
 	assertEncryptedVolume(dir);
 	await checkSpeechSetup(join(root, ".tools", "speech"));
 	const disk = statfsSync(dir);
-	if (disk.bavail * disk.bsize < 2 * 1024 ** 3)
-		throw Error("Provide at least 2 GiB of free workspace disk space.");
+	if (disk.bavail * disk.bsize < 4 * 1024 ** 3)
+		throw Error("Provide at least 4 GiB of free workspace disk space.");
 	const files = assets(root);
 	const httpServer = createServer({
 		...localTls(),
 		minVersion: "TLSv1.2",
-		requestTimeout: 300000,
+		requestTimeout: 600000,
 		headersTimeout: 15000,
 	});
 	const handle = workspace(root, httpServer);

@@ -83,3 +83,13 @@ Implemented in the private Mac workspace. See STATUS.md for measured concurrency
 3. Begin Phase 4 early at founder request. Keep Phase 3 demand validation open. Build a private account-scoped test checkout and subscription lifecycle with server-enforced usage and provider test-mode safeguards. Keep real payments, outreach and deployment disabled. Run regression and browser tests and update the operator handoff.
 
 Implemented a loopback host with bounded PCM uploads, protected storage checks and configurable whisper.cpp processing. Rehearsed synthetic demand on this Mac and reviewed recovery and account isolation. Phase 4 has started early with a local subscription simulator and an offline-tested Stripe sandbox adapter. Phase 3 interviews, hosted Linux throughput, off-device recovery and provider acceptance remain open. [Host rehearsal](HOSTING.md) · [Billing](BILLING.md)
+
+## Sandbox, Linux readiness and subscription limits
+
+Keep a single $14.99 monthly Starter offer for beta with 600 minutes per UTC month and extend individual recordings to 90 minutes. Trial stays at 30 per file and 120 per month. Verify limits on the server and in both browser pipelines, including refund, expiry, cancellation and restart. Rehearse the full billing lifecycle with signed test fixtures, check for authorized Stripe and Linux access, and keep hosted verification separate from local results. Repeat security, backup and recovery checks before any invitation decision.
+
+The beta plan limits, local host runner, encrypted recovery rehearsal and initial sandbox exercise are implemented. [Results and outstanding checks](STATUS.md)
+
+1. Connect the isolated application to server-side sandbox configuration and a verified HTTPS return. Repeat signed webhook delivery, test-clock renewal failure, recovery, refund and cancellation with a fresh test account.
+2. When an approved machine is supplied, run the [Linux verification suite](HOSTING.md). Benchmark sustained demand, disk pressure and host throttling. Restore a verified backup onto a separate host.
+3. Verify external access controls and owner recovery, agree on retention and response procedures, finish billing and privacy review, and return for an invitation decision. Keep Phase 3 customer evidence separate from synthetic benchmarks.

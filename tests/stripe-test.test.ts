@@ -25,6 +25,7 @@ function setup() {
 		active: true,
 		currency: "usd",
 		unit_amount: 1499,
+		tax_behavior: "exclusive",
 		type: "recurring",
 		billing_scheme: "per_unit",
 		recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
@@ -40,17 +41,43 @@ function setup() {
 		status: "complete",
 		livemode: false,
 	};
+	const period = { start: Math.floor(Date.now() / 1000) - 1, end: periodEnd };
 	const invoice = {
+		lines: {
+			has_more: false,
+			data: [
+				{
+					period,
+					amount: 1499,
+					parent: {
+						subscription_item_details: {
+							subscription_item: "si_test",
+							proration: false,
+						},
+					},
+					pricing: { price_details: { price: price.id } },
+				},
+			],
+		},
 		id: "in_fixture",
 		livemode: false,
 		customer,
+		automatic_tax: { enabled: true, status: "complete" },
+		total_excluding_tax: 1499,
+		total: 1499,
 		parent: { subscription_details: { subscription } },
 		status: "paid",
 		currency: "usd",
 		amount_paid: 1499,
 		amount_remaining: 0,
 	};
-	const item = { price, quantity: 1, current_period_end: periodEnd };
+	const item = {
+		id: "si_test",
+		current_period_start: period.start,
+		price,
+		quantity: 1,
+		current_period_end: periodEnd,
+	};
 	const sub = {
 		id: subscription,
 		livemode: false,
@@ -148,6 +175,8 @@ test("Stripe sandbox checkout binds an idempotent attempt to the signed-in accou
 	assert.equal(calls.length, 2);
 	const { params, key } = calls[1];
 	assert.equal(key, `firstcut-checkout-${attempt}`);
+	assert.equal(params.get("managed_payments[enabled]"), "false");
+	assert.equal(params.get("automatic_tax[enabled]"), "true");
 	assert.equal(params.get("mode"), "subscription");
 	assert.equal(
 		params.get("line_items[0][price]"),
@@ -271,4 +300,49 @@ test("Stripe authenticates raw webhook bytes and rejects stale, tampered and liv
 	assert.throws(() => provider.event(...webhook(true)));
 	assert.throws(() => provider.event(...webhook(false, 600)));
 	assert.throws(() => provider.event(...webhook(false, -600)));
+});
+
+test("sandbox readiness uses only a read, rejects an inactive or live price", async () => {
+	const { provider, calls, price } = setup();
+	await provider.verifyOffer();
+	price.active = false;
+	await assert.rejects(provider.verifyOffer());
+	price.active = true;
+	price.livemode = true;
+	await assert.rejects(provider.verifyOffer());
+	assert.equal(calls.length, 3);
+	assert.ok(
+		calls.every(
+			(c) => c.method === "GET" && c.path === "/v1/prices/price_fixture",
+		),
+	);
+});
+
+test("tax is additional to the exact base price and every payment must match the invoice total", async () => {
+	const { read, invoice, charge, paid, price } = setup();
+	invoice.total = 1600;
+	invoice.amount_paid = 1600;
+	assert.equal((await read()).status, "past_due");
+	paid.amount_paid = 1600;
+	assert.equal((await read()).status, "past_due");
+	charge.amount = charge.amount_captured = 1600;
+	assert.equal((await read()).status, "active");
+	invoice.automatic_tax.status = "failed";
+	assert.equal((await read()).status, "past_due");
+	invoice.automatic_tax.status = "complete";
+	invoice.total_excluding_tax = 1500;
+	assert.equal((await read()).status, "past_due");
+	invoice.total_excluding_tax = 1499;
+	price.tax_behavior = "inclusive";
+	assert.equal((await read()).status, "past_due");
+});
+
+test("moving a billing date cannot extend the term on a previous invoice", async () => {
+	const { item, invoice, read } = setup();
+	item.current_period_end += 120;
+	assert.equal((await read()).status, "past_due");
+	invoice.lines.data[0].period.end = item.current_period_end;
+	assert.equal((await read()).status, "active");
+	invoice.lines.data[0].parent.subscription_item_details.proration = true;
+	assert.equal((await read()).status, "past_due");
 });

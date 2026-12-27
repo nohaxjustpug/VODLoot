@@ -4,6 +4,7 @@ import {
 	EncodedAudioPacketSource,
 	EncodedPacketSink,
 	Input,
+	type InputAudioTrack,
 	MP4,
 	Mp4OutputFormat,
 	Output,
@@ -14,7 +15,46 @@ import { maxRecordingBytes, maxRecordingMinutes } from "./recording-limits.ts";
 // Only compressed sound goes into the output buffer. A high-bitrate or
 // malformed track can exceed a sensible browser budget even in a short clip.
 const audioByteLimit = 128 * 1024 ** 2;
-const durationLimit = maxRecordingMinutes * 60;
+export class RecordingLimitError extends Error {
+	constructor(minutes: number) {
+		super(
+			`This recording exceeds your ${minutes}-minute limit. Trim it or split it into shorter files and try again.`,
+		);
+	}
+}
+
+// Use actual packet timing, not a container's approximate duration. An AAC
+// encoder may pad the final packet past the last frame of an on-limit video.
+export async function audioTiming(
+	input: Input,
+	track: InputAudioTrack,
+	minutes: number,
+) {
+	const limit = minutes * 60;
+	const end = await track.computeDuration();
+	if (!Number.isFinite(end) || end <= 0) throw new Error();
+	const video = await input.getPrimaryVideoTrack();
+	const videoEnd = await video?.getDurationFromMetadata();
+	if (end > limit) {
+		if (
+			!videoEnd ||
+			videoEnd > limit ||
+			end - videoEnd > 0.1 ||
+			(await track.getCodec()) !== "aac"
+		)
+			throw new RecordingLimitError(minutes);
+		const last = await new EncodedPacketSink(track).getPacket(Infinity, {
+			metadataOnly: true,
+		});
+		if (
+			!last ||
+			last.timestamp >= videoEnd ||
+			last.timestamp + last.duration < videoEnd
+		)
+			throw new RecordingLimitError(minutes);
+	}
+	return { end, videoEnd };
+}
 
 /**
  * Copy the primary AAC track locally, without decoding video or re-encoding
@@ -24,6 +64,7 @@ export async function extractAudio(
 	file: File,
 	signal: AbortSignal,
 	onProgress: (percent: number) => void,
+	minutes: number = maxRecordingMinutes,
 ): Promise<File | null> {
 	signal.throwIfAborted();
 	if (
@@ -48,12 +89,11 @@ export async function extractAudio(
 		const track = await input.getPrimaryAudioTrack();
 		if (!track || (await track.getCodec()) !== "aac") return null;
 		const decoderConfig = await track.getDecoderConfig();
-		const end = await track.getDurationFromMetadata();
-		if (!decoderConfig || !end || end <= 0 || end > durationLimit + 1)
-			return null;
-
-		const video = await input.getPrimaryVideoTrack();
-		const videoEnd = await video?.getDurationFromMetadata();
+		if (!decoderConfig) return null;
+		const { end, videoEnd } = await audioTiming(input, track, minutes);
+		const durationLimit = minutes * 60;
+		// A 90-minute AAC track at 48 kHz already exceeds 250,000 packets.
+		const packetLimit = Math.ceil((250_000 * minutes) / maxRecordingMinutes);
 		const source = new EncodedAudioPacketSource("aac");
 		output.addAudioTrack(source);
 		await output.start();
@@ -70,7 +110,7 @@ export async function extractAudio(
 			const packetEnd = packet.timestamp + packet.duration;
 			if (
 				bytes > audioByteLimit ||
-				count > 250_000 ||
+				count > packetLimit ||
 				packet.duration <= 0 ||
 				!Number.isFinite(packetEnd) ||
 				packetEnd > end + sample ||
@@ -81,13 +121,14 @@ export async function extractAudio(
 
 			// Keep negative timestamps (AAC encoder priming). If the final
 			// packet straddles the picture end, trim just its padding, so
-			// a 30-minute export doesn't become 30 minutes plus a fraction.
+			// an on-limit export stays within the allowance.
 			const trim =
 				videoEnd &&
 				packet.timestamp < videoEnd &&
 				videoEnd < packetEnd &&
 				Math.abs(packetEnd - end) < sample;
-			if ((trim ? videoEnd : packetEnd) > durationLimit) return null;
+			if ((trim ? videoEnd : packetEnd) > durationLimit)
+				throw new RecordingLimitError(minutes);
 			await source.add(
 				trim ? packet.clone({ duration: videoEnd - packet.timestamp }) : packet,
 				{ decoderConfig },
@@ -113,8 +154,9 @@ export async function extractAudio(
 		onProgress(100);
 		signal.throwIfAborted();
 		return audio;
-	} catch {
+	} catch (error) {
 		signal.throwIfAborted();
+		if (error instanceof RecordingLimitError) throw error;
 		return null;
 	} finally {
 		signal.removeEventListener("abort", dispose);

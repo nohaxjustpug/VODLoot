@@ -141,6 +141,7 @@ try {
 		await readFile(cert, "utf8"),
 	]);
 	Object.assign(process.env, {
+		FIRSTCUT_BILLING: "off",
 		FIRSTCUT_PRIVATE_ACCOUNTS: "1",
 		FIRSTCUT_ACCOUNT_DIR: directory,
 		FIRSTCUT_TLS_CERT: cert,
@@ -149,8 +150,33 @@ try {
 	const fixtures = await recordings(root);
 	server = await startHost();
 	const base = `https://127.0.0.1:${server.httpServer.address().port}`;
-	assert.equal((await fetch(`${base}/`)).status, 200);
-	assert.equal((await fetch(`${base}/server/accounts.ts`)).status, 404);
+	assert.equal(server.httpServer.address().address, "127.0.0.1");
+	const home = await fetch(base);
+	assert.equal(home.status, 200);
+	assert.match(
+		home.headers.get("content-security-policy"),
+		/frame-ancestors 'none'/,
+	);
+	assert.equal(home.headers.get("x-content-type-options"), "nosniff");
+	assert.equal(home.headers.get("referrer-policy"), "no-referrer");
+	await home.text();
+	for (const path of [
+		"/server/accounts.ts",
+		"/.env",
+		"/accounts.sqlite",
+		"/recording-work/",
+		"/localhost.key",
+	])
+		assert.equal((await fetch(base + path)).status, 404);
+	assert.equal(
+		(await fetch(`${base}/api/account/owner`, { headers: { Origin: base } }))
+			.status,
+		404,
+	);
+	assert.equal(
+		(await fetch(`${base}/api/billing/webhook`, { method: "POST" })).status,
+		404,
+	);
 	assert.equal((await fetch(`${base}/api/transcribe/queue`)).status, 401);
 	assert.equal(
 		(await (await fetch(`${base}/api/workspace-mode`)).json()).portableAudio,
@@ -172,7 +198,11 @@ try {
 		});
 		assert.equal(response.status, 200);
 		const owner = (await response.json()).account.id;
-		const cookie = response.headers.getSetCookie()[0].split(";")[0];
+		const session = response.headers.getSetCookie()[0];
+		for (const flag of ["Secure", "HttpOnly", "SameSite=Strict", "Path=/api/"])
+			assert.ok(session.split("; ").includes(flag), flag);
+		assert.equal(response.headers.get("cache-control"), "no-store");
+		const cookie = session.split(";")[0];
 		const job = randomUUID();
 		async function request(path, options = {}, status = 200) {
 			try {
@@ -193,6 +223,19 @@ try {
 				failedRequests++;
 				throw error;
 			}
+		}
+		if (index === 0) {
+			await request("/api/account/owner", {}, 404);
+			await request(
+				"/api/transcribe/queue",
+				{ headers: { Origin: "https://different.invalid" } },
+				403,
+			);
+			await request(
+				"/api/transcribe/queue",
+				{ headers: { "X-Firstcut-Account": randomUUID() } },
+				412,
+			);
 		}
 		async function read(name, path) {
 			const before = performance.now();
@@ -316,6 +359,7 @@ try {
 	};
 	console.log("Synthetic HTTPS load on loopback", JSON.stringify(report));
 	assert.equal(report.failedJobs, 0);
+	assert.equal(failedRequests, 0);
 	assert.equal(peakRunning, workerCount);
 	assert.ok(peakWaiting > 0);
 	for (const user of users) await user.verify();

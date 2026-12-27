@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
+import {
+	maxRecordingMinutes,
+	starterMonthlyMinutes,
+	starterRecordingMinutes,
+	trialMonthlyMinutes,
+} from "../src/recording-limits.ts";
 import { type StripeState, stripeProvider } from "./stripe-test.ts";
 
 export const billingSchema = `
@@ -102,8 +108,15 @@ export function billingStore(
 			revision: state?.revision ?? 0,
 		};
 	}
+	function recordingMinutes(id: string) {
+		return view(id).plan === "starter"
+			? starterRecordingMinutes
+			: maxRecordingMinutes;
+	}
 	function maxSeconds(id: string) {
-		return view(id).plan === "starter" ? 600 * 60 : 120 * 60;
+		return view(id).plan === "starter"
+			? starterMonthlyMinutes * 60
+			: trialMonthlyMinutes * 60;
 	}
 	function store(
 		owner: string,
@@ -311,5 +324,12 @@ export function billingStore(
 			return 200;
 		});
 	}
-	return { enabled: mode !== "off", view, change, maxSeconds, webhook };
+	return {
+		enabled: mode !== "off",
+		view,
+		change,
+		maxSeconds,
+		recordingMinutes,
+		webhook,
+	};
 }

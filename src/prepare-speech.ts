@@ -10,12 +10,14 @@ import {
 	WAVE,
 	WavOutputFormat,
 } from "mediabunny";
+import { audioTiming, RecordingLimitError } from "./extract-audio.ts";
 import { maxRecordingMinutes } from "./recording-limits.ts";
 
 export async function prepareSpeech(
 	file: File,
 	signal: AbortSignal,
 	onProgress: (p: number) => void,
+	minutes: number = maxRecordingMinutes,
 ) {
 	signal.throwIfAborted();
 	const input = new Input({
@@ -24,7 +26,7 @@ export async function prepareSpeech(
 	});
 	const target = new BufferTarget();
 	const output = new Output({ format: new WavOutputFormat(), target });
-	const limit = maxRecordingMinutes * 60;
+	const limit = minutes * 60;
 	let conversion: Conversion | undefined;
 	const stop = () => {
 		void conversion?.cancel().catch(() => {});
@@ -34,9 +36,8 @@ export async function prepareSpeech(
 	try {
 		const track = await input.getPrimaryAudioTrack();
 		if (!track) throw new Error();
-		const duration = await track.computeDuration();
-		if (!Number.isFinite(duration) || duration <= 0) throw new Error();
-		if (duration > limit + 0.1) throw new RangeError();
+		await audioTiming(input, track, minutes);
+		signal.throwIfAborted();
 		conversion = await Conversion.init({
 			input,
 			output,
@@ -69,10 +70,9 @@ export async function prepareSpeech(
 		return new File([target.buffer], "speech.wav", { type: "audio/wav" });
 	} catch (err) {
 		signal.throwIfAborted();
+		if (err instanceof RecordingLimitError) throw err;
 		throw new Error(
-			err instanceof RangeError
-				? "Choose up to 30 minutes of audio."
-				: "This browser could not prepare the audio. Try Chrome or a WAV export. No recording was sent.",
+			"This browser could not prepare the audio. Try Chrome or a WAV export. No recording was sent.",
 		);
 	} finally {
 		signal.removeEventListener("abort", stop);

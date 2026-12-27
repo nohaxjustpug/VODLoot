@@ -4,9 +4,18 @@ import {
 	subscription,
 	verifySession,
 } from "./account-client.ts";
+import {
+	maxRecordingMinutes,
+	starterCents,
+	starterMonthlyMinutes,
+	starterRecordingMinutes,
+	trialMonthlyMinutes,
+} from "./recording-limits.ts";
 
-const price = "$14.99 USD / month";
-const allowance = "600 transcription minutes per UTC calendar month";
+const amount = `$${(starterCents / 100).toFixed(2)}`;
+const price = `${amount} USD / month plus applicable tax`;
+const starterTerms = `${starterMonthlyMinutes} transcription minutes per UTC calendar month. Up to ${starterRecordingMinutes} minutes per recording.`;
+const trialTerms = `${trialMonthlyMinutes} transcription minutes per UTC calendar month and up to ${maxRecordingMinutes} minutes per recording.`;
 const labels = {
 	trial: "Trial",
 	active: "Active",
@@ -53,7 +62,7 @@ function summary(plan: Subscription) {
 		case "canceled":
 			return "Starter access ended. You can still use your trial allowance.";
 		default:
-			return "Your trial includes 120 transcription minutes per UTC calendar month.";
+			return `Your trial includes ${trialTerms}`;
 	}
 }
 
@@ -88,7 +97,7 @@ function panel(plan: Subscription) {
 	return `<div class="billing-meta"><span>Test mode · ${local ? "Local simulation" : "Stripe sandbox"}</span><span>${labels[plan.status]}</span></div>
 	<p>${summary(plan)}</p>
 	<div class="billing-plan"><div><h3>Starter</h3><span>${price}</span></div>
-	<p>${allowance}. Up to 30 minutes per recording.</p></div>
+	<p>${starterTerms}</p></div>
 	<div class="actions">${actions.join("")}</div>`;
 }
 
@@ -106,7 +115,7 @@ function confirmation(action: BillingAction, plan: Subscription) {
 			"Cancel subscription",
 			plan.status === "past_due"
 				? "Stop renewal of this test subscription."
-				: `Keep Starter until ${period(plan)}. After that your limit returns to 120 minutes per calendar month.`,
+				: `Keep Starter until ${period(plan)}. After that your trial includes ${trialTerms}`,
 			"Confirm cancellation",
 		],
 		resume: [
@@ -118,7 +127,7 @@ function confirmation(action: BillingAction, plan: Subscription) {
 		],
 		refund: [
 			"Test refund",
-			"Simulate a full $14.99 refund and end Starter access now. Your limit returns to 120 minutes without resetting your usage.",
+			`Simulate a full ${amount} refund and end Starter access now. Your trial includes ${trialTerms} Minutes already used this month still count.`,
 			"Confirm refund",
 		],
 	};
@@ -133,7 +142,7 @@ function confirmation(action: BillingAction, plan: Subscription) {
 	${
 		action === "checkout"
 			? `<dl><div><dt>Starter</dt><dd>${price}</dd></div></dl>
-	<p>${allowance}. Both plans allow up to 30 minutes per recording. Minutes already used this month still count.</p>`
+	<p>${starterTerms} Minutes already used this month still count.</p>`
 			: ""
 	}
 	<div class="actions">${button(action, confirm, action === "refund" || action === "cancel" ? "danger" : "primary")}${local && action === "checkout" ? button("decline", "Simulate decline") : ""}<button type="button" class="btn" data-act="close">Back</button></div></div>`,

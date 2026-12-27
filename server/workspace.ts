@@ -126,6 +126,7 @@ export function workspace(
 			api && ownerId && tempPrefix
 				? {
 						ownerId,
+						minutes: api.billing.recordingMinutes(ownerId),
 						tempPrefix,
 						begin: (jobId: string, storeProject: boolean) =>
 							api.beginTranscription(ownerId, jobId, storeProject),

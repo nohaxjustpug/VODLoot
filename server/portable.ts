@@ -3,18 +3,19 @@ import { maxRecordingMinutes } from "../src/recording-limits.ts";
 
 export const portableAudio = () =>
 	process.platform === "linux" || process.env.FIRSTCUT_PORTABLE_AUDIO === "1";
-export const pcmLimit = 44 + maxRecordingMinutes * 60 * 32000;
+export const pcmBytes = (minutes: number) => 44 + minutes * 60 * 32000;
+export const pcmLimit = pcmBytes(maxRecordingMinutes);
 
 // Admit only the single, canonical PCM chunk produced by the browser. No metadata,
 // extra tracks or trailing bytes reach the private recognizer on this path.
-export async function pcmInfo(path: string) {
+export async function pcmInfo(path: string, minutes = maxRecordingMinutes) {
 	const file = await open(path, "r");
 	try {
 		const { size } = await file.stat();
 		const header = Buffer.alloc(44);
 		if (
 			size <= 44 ||
-			size > pcmLimit ||
+			size > pcmBytes(minutes) ||
 			size % 2 ||
 			(await file.read(header, 0, 44, 0)).bytesRead !== 44 ||
 			header.toString("latin1", 0, 4) !== "RIFF" ||
