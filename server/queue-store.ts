@@ -1,7 +1,18 @@
 import type { DatabaseSync } from "node:sqlite";
 import { isDeadWorker, workerStarted } from "./transcription-jobs.ts";
 
-export const workerCount = 2;
+export function capacity(name: string, fallback: number, ceiling: number) {
+	const value = process.env[name];
+	if (value === undefined) return fallback;
+	if (!/^[1-9]$/.test(value) || Number(value) > ceiling)
+		throw new Error(`Set ${name} to a whole number between 1 and ${ceiling}.`);
+	return Number(value);
+}
+export const workerCount = capacity(
+	"FIRSTCUT_WORKERS",
+	process.platform === "linux" ? 1 : 2,
+	2,
+);
 export const queueSchema = `
 	CREATE TABLE recording_queue (
 		user_id TEXT NOT NULL, id TEXT NOT NULL, token TEXT NOT NULL UNIQUE,
@@ -94,7 +105,7 @@ export function queueStore(
 				"UPDATE transcription_jobs SET status='failed',updated_at=? WHERE user_id=? AND id=?",
 			).run(now(), row.user_id, row.id);
 			db.prepare(
-				"UPDATE recording_queue SET stage='done',error='Processing was repeatedly interrupted. Import the recording again.' WHERE token=?",
+				"UPDATE recording_queue SET stage='done',percent=NULL,error='Processing was repeatedly interrupted. Import the recording again.' WHERE token=?",
 			).run(token);
 			return;
 		}

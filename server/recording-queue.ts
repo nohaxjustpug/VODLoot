@@ -7,7 +7,7 @@ import { analyze } from "../src/engine.ts";
 import { buildProject } from "../src/project.ts";
 import { AccountError, type createAccounts } from "./accounts.ts";
 import { localOrigin } from "./local-origin.ts";
-import { workerCount } from "./queue-store.ts";
+import { capacity, workerCount } from "./queue-store.ts";
 import {
 	checkRequest,
 	checkSpeechSetup,
@@ -23,9 +23,13 @@ type Accounts = ReturnType<typeof createAccounts>;
 type Claim = NonNullable<ReturnType<Accounts["claimRecording"]>>;
 const uuid =
 	/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const threads = Math.max(
-	1,
-	Math.min(4, Math.floor((availableParallelism() - 1) / workerCount)),
+const threads = capacity(
+	"FIRSTCUT_THREADS",
+	Math.max(
+		1,
+		Math.min(4, Math.floor((availableParallelism() - 1) / workerCount)),
+	),
+	4,
 );
 
 function message(error: unknown) {

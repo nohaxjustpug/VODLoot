@@ -1,6 +1,12 @@
 # FIRSTCUT
 Be first to the clip. FIRSTCUT is a local workspace for finding, trimming and assembling clips in authorized recordings or timestamped transcripts. Radar builds a reviewable cut list. Vault holds the moments you want to edit.
 
+## Test subscriptions and hosting
+
+Use [the private workspace](https://127.0.0.1:44174/#settings) to try **Settings → Subscription → Review Starter**. The prepared private preview runs the local payment simulator. No card, subscription purchase or external account is needed. Run `npm ci` before restarting an older checkout. The account database upgrades automatically to version 5. [Billing walkthrough and Stripe test prerequisites](BILLING.md)
+
+The [standalone private host](HOSTING.md) serves the production build on a separate loopback port, with browser-prepared speech audio and bounded CPU workers. See [benchmark and test results](STATUS.md), [hosting cost comparisons](HOST-COSTS.md) and [security and recovery checks](HOST-REVIEW.md).
+
 ## Open this prepared Mac workspace
 
 Open [the local product](http://127.0.0.1:44173). To restart it, double-click `start-local.command` or run `./start-local.command` from this directory. The launcher uses the project-local Node runtime if present. Stop the preview with Ctrl+C.
@@ -21,7 +27,7 @@ In **Settings**, each account can see its usage and delete projects. The local t
 
 ### Process a recording in the background
 
-After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 4 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
+After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 5 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
 
 1. In **Radar → Import recording**, select your authorized video, confirm permission and choose **Transcribe and analyze**. For supported MP4 and MOV recordings the browser copies the AAC track locally. If extraction fails or the compressed track exceeds 128 MiB, you can explicitly allow the full video transfer to this Mac or cancel and supply an audio export instead.
 2. **Wait for the import to appear in Radar’s recording queue before closing the tab.** Keep the Mac awake and FIRSTCUT running. You can switch projects, use Vault or close the browser. Radar shows your place and an approximate time to start once progress or past completions give enough evidence. You can cancel a waiting or running import. Optional **Notify me** alerts require browser permission and an open background tab.
@@ -128,6 +134,10 @@ npm run test:restore
 npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
+npm run test:billing
+npm run test:host-browser
+FIRSTCUT_WORKERS=2 FIRSTCUT_THREADS=2 npm run test:host
+FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 npm run test:restore
 npm run test:restart
 npm run test:queue
 # Optional 30-minute recording made from repeated original workshop speech
@@ -150,4 +160,4 @@ Open [the production preview](http://127.0.0.1:44173). Development and preview u
 - `src/ui.ts` renders the local workspace and its import, context, review and export controls. Sample and imported projects both use simulated editorial analysis. Imported transcript evidence, saved edits and downloaded files are real.
 - `RESEARCH.md`, `PLAN.md`, `DECISIONS.md` and `STATUS.md` cover the evidence, acceptance criteria, architecture and readiness gate.
 
-Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.
+Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, live payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.

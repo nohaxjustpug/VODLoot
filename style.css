@@ -1281,3 +1281,54 @@ h3,
 		padding-left: 0;
 	}
 }
+
+.billing-meta,
+.billing-plan > div {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+}
+.billing-meta {
+	margin-top: 14px;
+	font: 500 13px / 1.4 var(--mono);
+	color: var(--muted);
+}
+.billing-meta span:last-child {
+	color: var(--lime);
+}
+.billing-plan {
+	border-top: 1px solid var(--edge);
+	margin-top: 16px;
+	padding-top: 16px;
+}
+.billing-plan h3 {
+	font-size: 19px;
+}
+.billing-plan span {
+	font: 500 14px / 1.5 var(--mono);
+}
+.billing-plan p {
+	margin: 5px 0 17px;
+}
+.billing-confirm {
+	display: grid;
+	gap: 14px;
+}
+.billing-confirm > p:first-child {
+	font: 500 13px / 1.5 var(--mono);
+	color: var(--lime);
+}
+.billing-confirm dl {
+	border-block: 1px solid var(--edge);
+}
+#billing-content [role="alert"] {
+	color: var(--error);
+}
+@media (max-width: 470px) {
+	.billing-confirm .btn,
+	#billing-content .btn {
+		flex: 1 0 100%;
+	}
+}

@@ -66,6 +66,9 @@ test("online backup includes committed WAL data and restores only the saved poin
 		db.exec(
 			"INSERT INTO recording_queue(user_id,id,token,title,format,duration,submitted) VALUES('one','job','attempt','Private recording','wav',11,456)",
 		);
+		db.exec(
+			"INSERT INTO subscriptions(user_id,mode,status,ends_at,revision,attempt,checkout) VALUES('one','stripe-test','active',9000000000000,2,'example','cs_test_demo')",
+		);
 		assert.ok(statSync(`${f.dbFile}-wal`).size > 0);
 		await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
 		assert.equal(statSync(f.snapshot).mode & 0o777, 0o600);
@@ -107,6 +110,18 @@ test("online backup includes committed WAL data and restores only the saved poin
 			assert.equal(
 				restored.prepare("SELECT title FROM recording_queue").get(),
 				undefined,
+			);
+			assert.equal(
+				restored.prepare("SELECT status FROM subscriptions").get()?.status,
+				"pending",
+			);
+			assert.equal(
+				restored.prepare("SELECT ends_at FROM subscriptions").get()?.ends_at,
+				null,
+			);
+			assert.equal(
+				db.prepare("SELECT status FROM subscriptions").get()?.status,
+				"active",
 			);
 			assert.equal(
 				restored.prepare("SELECT digest FROM sessions").get(),
@@ -229,7 +244,7 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	const db = new DatabaseSync(f.dbFile);
 	try {
 		db.exec(
-			"DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
+			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
 		);
 		db.exec(
 			"INSERT INTO users VALUES('legacy','legacy@example.invalid','s','h')",

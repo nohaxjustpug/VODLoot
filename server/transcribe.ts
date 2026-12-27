@@ -19,6 +19,7 @@ import { buildProject } from "../src/project.ts";
 import type { RecordV1 } from "../src/store.ts";
 import { AccountError, type createAccounts } from "./accounts.ts";
 import { localOrigin } from "./local-origin.ts";
+import { pcmInfo, pcmLimit, portableAudio } from "./portable.ts";
 import { makeRecognizedTranscript } from "./recognized-transcript.ts";
 
 export { makeRecognizedTranscript as makeTranscript } from "./recognized-transcript.ts";
@@ -29,6 +30,8 @@ import {
 	recordingSizeLabel,
 } from "../src/recording-limits.ts";
 
+// Media tools do not need payment credentials or operator key paths.
+const mediaEnv = { PATH: "/usr/bin:/bin", LC_ALL: "C" };
 const execute = promisify(execFile);
 const maxDuration = maxRecordingMinutes * 60;
 // Room for the bounded 16 kHz PCM output and temporary transcript.
@@ -101,8 +104,12 @@ export function handleProgress(
 export async function checkSpeechSetup(speechDir: string) {
 	try {
 		await Promise.all([
-			access("/usr/bin/afconvert", constants.X_OK),
-			access("/usr/bin/afinfo", constants.X_OK),
+			...(portableAudio()
+				? []
+				: [
+						access("/usr/bin/afconvert", constants.X_OK),
+						access("/usr/bin/afinfo", constants.X_OK),
+					]),
 			access(join(speechDir, "whisper-cli"), constants.X_OK),
 			access(join(speechDir, "model.bin"), constants.R_OK),
 		]);
@@ -129,6 +136,15 @@ export function checkRequest(req: IncomingMessage) {
 	const format = req.headers["x-firstcut-format"];
 	if (typeof format !== "string" || !formats.has(format))
 		throw new ImportError(415, "Choose a WAV, MP3, M4A, MP4 or MOV recording.");
+	if (portableAudio()) {
+		if (format !== "wav")
+			throw new ImportError(
+				415,
+				"This workspace accepts browser-prepared speech audio only.",
+			);
+		if (Number(req.headers["content-length"]) > pcmLimit)
+			throw new ImportError(413, "Choose up to 30 minutes of speech.");
+	}
 	if (Number(req.headers["content-length"]) > maxRecordingBytes)
 		throw new ImportError(
 			413,
@@ -165,6 +181,8 @@ export async function receive(
 		for await (const chunk of req.iterator({ destroyOnReturn: false })) {
 			signal.throwIfAborted();
 			size += chunk.length;
+			if (portableAudio() && size > pcmLimit)
+				throw new ImportError(413, "Choose up to 30 minutes of speech.");
 			if (size > maxRecordingBytes)
 				throw new ImportError(
 					413,
@@ -200,6 +218,7 @@ async function audioInfo(path: string, signal: AbortSignal) {
 	try {
 		({ stdout: details } = await execute("/usr/bin/afinfo", ["-r", path], {
 			signal,
+			env: mediaEnv,
 			timeout: 30000,
 			killSignal: "SIGKILL",
 			maxBuffer: 65536,
@@ -253,6 +272,16 @@ export async function inspectRecording(
 	format: string,
 	signal: AbortSignal,
 ) {
+	if (portableAudio()) {
+		signal.throwIfAborted();
+		const info = format === "wav" ? await pcmInfo(input) : null;
+		if (!info)
+			throw new ImportError(
+				415,
+				"Choose a recording your browser can convert to 16 kHz mono WAV audio.",
+			);
+		return info;
+	}
 	const original = await audioInfo(input, signal);
 	if (
 		!Object.hasOwn(typeIds, format) ||
@@ -275,40 +304,43 @@ export async function convertAndRecognize(
 	threads?: number,
 ) {
 	const input = join(dir, `source.${format}`);
-	const wav = join(dir, "speech.wav");
+	const wav = portableAudio() ? input : join(dir, "speech.wav");
 	const original = await inspectRecording(input, format, signal);
-	try {
-		// A fixed file-size limit protects the disk even if the container understates its duration.
-		await execute(
-			"/bin/sh",
-			[
-				"-c",
-				'ulimit -f 114688 || exit 1; exec "$@"',
-				"firstcut",
-				"/usr/bin/afconvert",
-				"-f",
-				"WAVE",
-				"-d",
-				"LEI16@16000",
-				"-c",
-				"1",
-				input,
-				wav,
-			],
-			{ signal, timeout: 120000, killSignal: "SIGKILL" },
-		);
-	} catch {
-		throw new ImportError(422, unsupported);
-	}
-	const normalized = await audioInfo(wav, signal);
+	if (!portableAudio())
+		try {
+			// A fixed file-size limit protects the disk even if the container understates its duration.
+			await execute(
+				"/bin/sh",
+				[
+					"-c",
+					'ulimit -f 114688 || exit 1; exec "$@"',
+					"firstcut",
+					"/usr/bin/afconvert",
+					"-f",
+					"WAVE",
+					"-d",
+					"LEI16@16000",
+					"-c",
+					"1",
+					input,
+					wav,
+				],
+				{ signal, env: mediaEnv, timeout: 120000, killSignal: "SIGKILL" },
+			);
+		} catch {
+			throw new ImportError(422, unsupported);
+		}
+	const normalized = portableAudio() ? original : await audioInfo(wav, signal);
 	const duration = Math.min(original.duration, normalized.duration);
 	// A silent file can otherwise trigger invented speech in a recognizer.
-	const offset = Number(
-		/audio data file offset:\s*(\d+)/.exec(normalized.details)?.[1],
-	);
-	const audioBytes = Number(
-		/audio bytes:\s*(\d+)/.exec(normalized.details)?.[1],
-	);
+	const offset =
+		"offset" in normalized
+			? normalized.offset
+			: Number(/audio data file offset:\s*(\d+)/.exec(normalized.details)?.[1]);
+	const audioBytes =
+		"audioBytes" in normalized
+			? normalized.audioBytes
+			: Number(/audio bytes:\s*(\d+)/.exec(normalized.details)?.[1]);
 	if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(audioBytes))
 		throw new ImportError(422, unsupported);
 	const file = await open(wav, "r");
@@ -365,6 +397,7 @@ export async function convertAndRecognize(
 				],
 				{
 					signal,
+					env: mediaEnv,
 					timeout: 20 * 60 * 1000,
 					killSignal: "SIGKILL",
 					stdio: ["ignore", "ignore", "pipe"],

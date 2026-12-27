@@ -22,6 +22,8 @@ interface Entry {
 	revision: number;
 }
 
+export let billingEnabled = false;
+export let portableAudio = false;
 export let privateAccounts = false;
 export let account: Account | null = null;
 export let usage: Usage | null = null;
@@ -114,10 +116,16 @@ async function json<T>(
 }
 
 export async function startWorkspace() {
-	const mode = await json<{ privateAccounts: boolean }>("/api/workspace-mode");
+	const mode = await json<{
+		privateAccounts: boolean;
+		portableAudio?: boolean;
+		billing?: boolean;
+	}>("/api/workspace-mode");
 	if (typeof mode.privateAccounts !== "boolean")
 		throw new Error("The workspace mode is unavailable.");
 	privateAccounts = mode.privateAccounts;
+	billingEnabled = privateAccounts && mode.billing === true;
+	portableAudio = mode.portableAudio === true;
 	if (!privateAccounts) return;
 	const session = await json<Session>("/api/account/session");
 	account = session.account;
@@ -312,4 +320,53 @@ export function recentRecordingJobs() {
 			updated: number;
 		}[];
 	}>("/api/account/recording-jobs", "GET", undefined, true);
+}
+
+export type BillingAction =
+	| "checkout"
+	| "decline"
+	| "cancel"
+	| "resume"
+	| "refund"
+	| "refresh";
+export interface Subscription {
+	mode: "local" | "stripe-test";
+	plan: "trial" | "starter";
+	status:
+		| "trial"
+		| "active"
+		| "canceling"
+		| "expired"
+		| "refunded"
+		| "pending"
+		| "past_due"
+		| "canceled";
+	endsAt: number | null;
+	revision: number;
+	url?: string;
+}
+export async function subscription(change?: {
+	action: BillingAction;
+	revision: number;
+}) {
+	const owner = account?.id;
+	if (!billingEnabled || !owner) throw new Error("Billing is unavailable.");
+	const result = await json<Subscription>(
+		"/api/account/billing",
+		change ? "POST" : "GET",
+		change,
+		true,
+		AbortSignal.timeout(30000),
+	);
+	if (
+		resetting ||
+		owner !== account?.id ||
+		!["local", "stripe-test"].includes(result?.mode) ||
+		!["trial", "starter"].includes(result.plan) ||
+		!Number.isSafeInteger(result.revision) ||
+		(result.endsAt !== null &&
+			!Number.isFinite(new Date(result.endsAt).getTime()))
+	)
+		throw new Error("Refresh to check your subscription.");
+	return result;
 }

@@ -32,6 +32,7 @@ function studyRows(): Row[] {
 			actual = realpathSync(file);
 		if (
 			!st.isFile() ||
+			st.nlink !== 1 ||
 			st.uid !== process.getuid?.() ||
 			(st.mode & 0o077) !== 0 ||
 			st.size > 2 * 1024 * 1024 ||
@@ -76,8 +77,9 @@ export function buildOwnerReport(
 		let ready = true;
 		try {
 			for (const file of [
-				"/usr/bin/afinfo",
-				"/usr/bin/afconvert",
+				...(process.platform === "linux"
+					? []
+					: ["/usr/bin/afinfo", "/usr/bin/afconvert"]),
 				join(process.cwd(), ".tools/speech/whisper-cli"),
 			])
 				accessSync(file, constants.X_OK);

@@ -1,0 +1,284 @@
+import Stripe from "stripe";
+
+export type StripeState = {
+	status:
+		| "active"
+		| "canceling"
+		| "expired"
+		| "past_due"
+		| "canceled"
+		| "pending"
+		| "refunded";
+	endsAt: number | null;
+	customer: string | null;
+	subscription: string | null;
+	url?: string;
+};
+
+const cents = 1499;
+function requireMatch(ok: unknown): asserts ok {
+	if (!ok) throw new Error("The Stripe test record could not be verified.");
+}
+
+function id(value: unknown): string | null {
+	if (typeof value === "string") return value;
+	if (
+		value &&
+		typeof value === "object" &&
+		"id" in value &&
+		typeof value.id === "string"
+	)
+		return value.id;
+	return null;
+}
+
+function checkoutUrl(value: string | null) {
+	requireMatch(value);
+	const url = new URL(value);
+	requireMatch(
+		url.origin === "https://checkout.stripe.com" &&
+			!url.username &&
+			!url.password,
+	);
+	return url.href;
+}
+
+function starter(price: Stripe.Price, configured: string) {
+	return (
+		price.livemode === false &&
+		price.id === configured &&
+		price.currency === "usd" &&
+		price.unit_amount === cents &&
+		price.billing_scheme === "per_unit" &&
+		price.type === "recurring" &&
+		price.recurring?.interval === "month" &&
+		price.recurring.interval_count === 1 &&
+		price.recurring.usage_type === "licensed" &&
+		!price.transform_quantity
+	);
+}
+
+// The SDK's injectable fetch transport lets tests exercise request encoding
+// and response parsing entirely in memory.
+export function stripeProvider(
+	env: NodeJS.ProcessEnv = process.env,
+	transport?: typeof fetch,
+) {
+	const key = env.FIRSTCUT_STRIPE_SECRET_KEY;
+	const price = env.FIRSTCUT_STRIPE_PRICE_ID;
+	const secret = env.FIRSTCUT_STRIPE_WEBHOOK_SECRET;
+	if (
+		!key ||
+		!/^sk_test_[a-zA-Z0-9]+$/.test(key) ||
+		!price ||
+		!/^price_[a-zA-Z0-9]+$/.test(price) ||
+		!secret ||
+		!/^whsec_[a-zA-Z0-9]+$/.test(secret)
+	) {
+		throw new Error(
+			"Configure the Stripe sandbox key, recurring price and webhook secret.",
+		);
+	}
+	const stripe = new Stripe(key, {
+		timeout: 8000,
+		maxNetworkRetries: 1,
+		telemetry: false,
+		httpClient: Stripe.createFetchHttpClient(transport),
+	});
+	return {
+		async checkout(owner: string, attempt: string, origin: string) {
+			requireMatch(
+				/^https:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(origin),
+			);
+			const offer = await stripe.prices.retrieve(price);
+			requireMatch(offer.active && starter(offer, price));
+			const metadata = { owner, attempt };
+			const session = await stripe.checkout.sessions.create(
+				{
+					mode: "subscription",
+					allowed_payment_method_types: ["card"],
+					adaptive_pricing: { enabled: false },
+					client_reference_id: owner,
+					line_items: [{ price, quantity: 1 }],
+					metadata,
+					subscription_data: { metadata },
+					success_url: `${origin}/#settings`,
+					cancel_url: `${origin}/#settings`,
+				},
+				{ idempotencyKey: `firstcut-checkout-${attempt}` },
+			);
+			requireMatch(
+				session.livemode === false &&
+					session.id.startsWith("cs_test_") &&
+					session.mode === "subscription" &&
+					session.client_reference_id === owner &&
+					session.metadata?.owner === owner &&
+					session.metadata.attempt === attempt,
+			);
+			return { id: session.id, url: checkoutUrl(session.url) };
+		},
+		async read(
+			sessionId: string,
+			owner: string,
+			attempt: string,
+		): Promise<StripeState> {
+			requireMatch(/^cs_test_[A-Za-z0-9]+$/.test(sessionId));
+			const session = await stripe.checkout.sessions.retrieve(sessionId);
+			requireMatch(
+				session.id === sessionId &&
+					session.livemode === false &&
+					session.mode === "subscription" &&
+					session.client_reference_id === owner &&
+					session.metadata?.owner === owner &&
+					session.metadata.attempt === attempt,
+			);
+			const customer = id(session.customer);
+			const subscription = id(session.subscription);
+			const state = { customer, subscription, endsAt: null };
+			if (session.status === "expired") return { ...state, status: "expired" };
+			if (session.status === "open")
+				return { ...state, status: "pending", url: checkoutUrl(session.url) };
+			requireMatch(session.status === "complete" && customer && subscription);
+			const sub = await stripe.subscriptions.retrieve(subscription, {
+				expand: ["latest_invoice"],
+			});
+			requireMatch(
+				sub.id === subscription &&
+					sub.livemode === false &&
+					id(sub.customer) === customer &&
+					sub.metadata.owner === owner &&
+					sub.metadata.attempt === attempt,
+			);
+			if (sub.status === "canceled") return { ...state, status: "canceled" };
+			if (sub.status === "incomplete_expired")
+				return { ...state, status: "canceled" };
+			if (sub.status !== "active")
+				return {
+					...state,
+					status: sub.status === "incomplete" ? "pending" : "past_due",
+				};
+			const item = sub.items.data[0];
+			if (
+				sub.items.has_more ||
+				sub.items.data.length !== 1 ||
+				item.quantity !== 1 ||
+				!starter(item.price, price) ||
+				sub.pause_collection
+			)
+				return { ...state, status: "past_due" };
+			const endsAt =
+				1000 *
+				Math.min(
+					item.current_period_end,
+					sub.cancel_at ?? item.current_period_end,
+				);
+			if (!Number.isSafeInteger(endsAt) || endsAt <= Date.now())
+				return { ...state, status: "past_due" };
+			const invoice = sub.latest_invoice;
+			requireMatch(
+				invoice &&
+					typeof invoice !== "string" &&
+					invoice.livemode === false &&
+					id(invoice.customer) === customer &&
+					id(invoice.parent?.subscription_details?.subscription) ===
+						subscription,
+			);
+			if (
+				invoice.status !== "paid" ||
+				invoice.currency !== "usd" ||
+				invoice.amount_paid !== cents ||
+				invoice.amount_remaining !== 0
+			)
+				return { ...state, status: "past_due" };
+
+			// A paid invoice can stay paid after a refund. Verify the current
+			// invoice's actual card payment and charge, including on renewals.
+			const payments = await stripe.invoicePayments.list({
+				invoice: invoice.id,
+				status: "paid",
+				limit: 2,
+			});
+			const paid = payments.data[0];
+			if (
+				payments.has_more ||
+				payments.data.length !== 1 ||
+				paid.livemode !== false ||
+				id(paid.invoice) !== invoice.id ||
+				paid.currency !== "usd" ||
+				paid.amount_paid !== cents ||
+				paid.status !== "paid" ||
+				paid.payment.type !== "payment_intent"
+			)
+				return { ...state, status: "past_due" };
+			const intentId = id(paid.payment.payment_intent);
+			requireMatch(intentId);
+			const intent = await stripe.paymentIntents.retrieve(intentId, {
+				expand: ["latest_charge"],
+			});
+			const charge = intent.latest_charge;
+			requireMatch(
+				intent.id === intentId &&
+					intent.livemode === false &&
+					id(intent.customer) === customer &&
+					charge &&
+					typeof charge !== "string" &&
+					charge.livemode === false &&
+					id(charge.customer) === customer &&
+					id(charge.payment_intent) === intentId,
+			);
+			if (charge.refunded || charge.amount_refunded >= charge.amount)
+				return { ...state, status: "refunded" };
+			if (
+				intent.status !== "succeeded" ||
+				!charge.paid ||
+				charge.disputed ||
+				charge.currency !== "usd" ||
+				charge.amount_captured !== cents
+			)
+				return { ...state, status: "past_due" };
+			return {
+				...state,
+				status:
+					sub.cancel_at_period_end || sub.cancel_at ? "canceling" : "active",
+				endsAt,
+			};
+		},
+		async setCancellation(
+			subscription: string,
+			cancel: boolean,
+			key: string,
+		): Promise<void> {
+			requireMatch(/^sub_[a-zA-Z0-9]+$/.test(subscription));
+			const sub = await stripe.subscriptions.update(
+				subscription,
+				{ cancel_at_period_end: cancel },
+				{ idempotencyKey: `firstcut-cancel-${key}` },
+			);
+			requireMatch(
+				sub.livemode === false &&
+					sub.id === subscription &&
+					sub.cancel_at_period_end === cancel,
+			);
+		},
+		event(raw: Buffer, signature: string) {
+			const event = stripe.webhooks.constructEvent(raw, signature, secret, 300);
+			// The SDK enforces maximum age. Also reject implausibly future-dated deliveries.
+			const times = signature
+				.split(",")
+				.filter((field) => field.startsWith("t="));
+			requireMatch(
+				times.length === 1 &&
+					Number(times[0].slice(2)) <= Math.floor(Date.now() / 1000) + 300,
+			);
+			requireMatch(event.livemode === false && event.id.startsWith("evt_"));
+			const object = event.data.object;
+			// Events only locate a record. The caller re-reads authoritative
+			// subscription state before committing an entitlement.
+			return {
+				id: event.id,
+				customer: "customer" in object ? id(object.customer) : null,
+				session: object.object === "checkout.session" ? object.id : null,
+			};
+		},
+	};
+}

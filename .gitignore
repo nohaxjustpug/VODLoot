@@ -3,3 +3,9 @@ dist/
 .env
 .DS_Store
 .tools/
+
+.env.*
+!.env.example
+*.key
+*.pem
+*.sqlite*

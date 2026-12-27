@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { accountDirectory, createAccounts } from "../server/accounts.ts";
+import { assertEncryptedVolume } from "../server/encrypted-volume.ts";
 
 try {
 	const [command, value, ...extra] = process.argv.slice(2);
@@ -33,7 +34,9 @@ try {
 			"Mac user verification was unsuccessful. No owner operation was performed.",
 		);
 	const root = fileURLToPath(new URL("..", import.meta.url));
-	const api = createAccounts(accountDirectory(root));
+	const directory = accountDirectory(root);
+	assertEncryptedVolume(directory);
+	const api = createAccounts(directory);
 	try {
 		if (command === "designate") {
 			api.designateOwner(value);

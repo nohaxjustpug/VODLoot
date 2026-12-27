@@ -1,4 +1,3 @@
-import { testTls } from "./test-tls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -6,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { startHost } from "../server/host.ts";
+import { testTls } from "./test-tls.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "firstcut-restore-drill-"));
 const source = join(root, "source");
@@ -33,7 +34,10 @@ let browser;
 const servers = [];
 async function start(directory) {
 	process.env.FIRSTCUT_ACCOUNT_DIR = directory;
-	const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+	const server =
+		process.env.FIRSTCUT_TEST_HOST === "1"
+			? await startHost()
+			: await preview({ preview: { host: "127.0.0.1", port: 0 } });
 	servers.push(server);
 	return `https://127.0.0.1:${server.httpServer.address().port}`;
 }
@@ -159,6 +163,7 @@ try {
 			.notes,
 		after,
 	);
+	const started = performance.now();
 	operator("workspace-backup", "restore", snapshot, restored);
 	const recovered = await start(restored);
 
@@ -171,6 +176,11 @@ try {
 	assert.deepEqual(await state(page), { account: null });
 	await authenticate(page, owner);
 	assert.deepEqual(await state(page), expected);
+	console.log(
+		"PASS restore through fresh login and project read",
+		Math.round(performance.now() - started),
+		"ms",
+	);
 	await button(page, "Open cut editor").click();
 	const editor = page.getByRole("dialog", { name: "Cut editor" });
 	await editor.locator("li").getByText(cutTitle, { exact: false }).waitFor();

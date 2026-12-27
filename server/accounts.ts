@@ -5,11 +5,18 @@ import {
 	scrypt,
 	timingSafeEqual,
 } from "node:crypto";
-import { chmodSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
+import {
+	chmodSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	realpathSync,
+} from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { validateCutDraft } from "../src/cut-draft.ts";
+import { BillingError, billingSchema, billingStore } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { isTls, localOrigin } from "./local-origin.ts";
 import { ownerAuth } from "./owner-auth.ts";
@@ -24,7 +31,6 @@ import {
 const limits = {
 	maxProjects: 20,
 	maxBytes: 32 * 1024 ** 2,
-	maxSeconds: 120 * 60,
 };
 const maxProjectBytes = 8 * 1024 ** 2;
 const sessionLifetime = 12 * 3600 * 1000;
@@ -188,11 +194,15 @@ export function accountDirectory(
 		throw new Error(
 			"Choose a dedicated private data directory outside the app.",
 		);
+	if (lstatSync(actual).uid !== process.getuid?.())
+		throw new Error("Use a workspace directory owned by this operator.");
+
 	if (
 		readdirSync(actual, { withFileTypes: true }).some(
 			(entry) =>
 				!(entry.name === "recording-work" && entry.isDirectory()) &&
 				(!entry.isFile() ||
+					lstatSync(join(actual, entry.name)).nlink !== 1 ||
 					!/^(?:(?:accounts|owner|ops)\.sqlite(?:-wal|-shm|-journal)?|last-(?:backup|restore)\.json)$/.test(
 						entry.name,
 					)),
@@ -201,6 +211,7 @@ export function accountDirectory(
 		throw new Error(
 			"Use a dedicated account data directory containing only FIRSTCUT workspace files.",
 		);
+	chmodSync(actual, 0o700);
 	return actual;
 }
 
@@ -215,7 +226,7 @@ export function createAccounts(
 	const db = new DatabaseSync(file);
 	chmodSync(file, 0o600);
 	db.exec(
-		"PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;",
+		"PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;",
 	);
 	function transaction<T>(fn: () => T): T {
 		db.exec("BEGIN IMMEDIATE");
@@ -230,10 +241,16 @@ export function createAccounts(
 	}
 	transaction(() => {
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version === 4) return;
+		if (version === 5) return;
+		if (version === 4) {
+			db.exec(billingSchema);
+			db.exec("PRAGMA user_version=5");
+			return;
+		}
 		if (version === 3) {
 			db.exec(queueSchema);
-			db.exec("PRAGMA user_version=4");
+			db.exec(billingSchema);
+			db.exec("PRAGMA user_version=5");
 			return;
 		}
 		if (version !== 0 && version !== 1 && version !== 2)
@@ -253,9 +270,11 @@ export function createAccounts(
 		`);
 		db.exec(transcriptionJobsSchema);
 		db.exec(queueSchema);
-		db.exec("PRAGMA user_version=4");
+		db.exec(billingSchema);
+		db.exec("PRAGMA user_version=5");
 	});
 	const owner = ownerAuth(db, directory, now);
+	const billing = billingStore(db, transaction, now);
 	const queue = queueStore(db, transaction, now);
 	let protectedStorage = false;
 	function requireProtectedStorage() {
@@ -287,6 +306,7 @@ export function createAccounts(
 		const usedSeconds = monthSeconds(id, month());
 		return {
 			...limits,
+			maxSeconds: billing.maxSeconds(id),
 			projects: Number(row?.projects),
 			bytes: Number(row?.bytes),
 			usedSeconds,
@@ -435,10 +455,11 @@ export function createAccounts(
 						"Speech workers are busy. Reload the workspace to queue this import.",
 					);
 				const period = month();
-				if (monthSeconds(owner, period) + charge > limits.maxSeconds)
+				const maxSeconds = billing.maxSeconds(owner);
+				if (monthSeconds(owner, period) + charge > maxSeconds)
 					throw new AccountError(
 						429,
-						"Monthly transcription limit reached (120 minutes per account, UTC calendar month).",
+						`Monthly transcription limit reached (${maxSeconds / 60} minutes per account, UTC calendar month).`,
 					);
 				db.prepare(
 					"UPDATE transcription_jobs SET seconds=?,month=?,updated_at=? WHERE user_id=? AND id=?",
@@ -554,7 +575,7 @@ export function createAccounts(
 		}
 	}
 	function takeAttempt(email: string) {
-		transaction(() => {
+		return transaction(() => {
 			db.prepare("DELETE FROM attempts WHERE expires<=?").run(now());
 			for (const [key, max] of [
 				["all", 40],
@@ -572,7 +593,15 @@ export function createAccounts(
 					"INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1",
 				).run(key, now() + attemptWindow);
 			}
+			return db.prepare("SELECT expires FROM attempts WHERE key='all'").get()
+				?.expires;
 		});
+	}
+	function releaseSuccessfulAttempt(expires: unknown) {
+		if (typeof expires === "number")
+			db.prepare(
+				"UPDATE attempts SET count=count-1 WHERE key='all' AND expires=? AND count>0",
+			).run(expires);
 	}
 	// Issuance is operator-only. There is no HTTP route for minting codes.
 	function issueCode(
@@ -630,7 +659,7 @@ export function createAccounts(
 			throw new AccountError(400, "Use a password of 12–128 characters.");
 		if (inFlight >= 2)
 			throw new AccountError(429, "Sign-in is busy. Try again shortly.");
-		takeAttempt(email);
+		const attemptExpiry = takeAttempt(email);
 		const target = db.prepare("SELECT id FROM users WHERE email=?").get(email);
 		const isOwnerAttempt = !!target && owner.isOwner(String(target.id));
 		if (isOwnerAttempt && action === "recover")
@@ -723,6 +752,7 @@ export function createAccounts(
 						id,
 						now() + sessionLifetime,
 					);
+				releaseSuccessfulAttempt(attemptExpiry);
 				db.prepare("DELETE FROM attempts WHERE key=?").run(`email:${email}`);
 			});
 			if (action === "login" && owner.isOwner(id))
@@ -793,7 +823,7 @@ export function createAccounts(
 				429,
 				"Account verification is busy. Try again shortly.",
 			);
-		takeAttempt(String(user.email));
+		const attemptExpiry = takeAttempt(String(user.email));
 		inFlight++;
 		try {
 			const hash = await derive(password, String(user.salt));
@@ -820,6 +850,17 @@ export function createAccounts(
 						409,
 						"Wait for your recording to finish or cancel it before deleting this account.",
 					);
+				if (
+					db
+						.prepare(
+							"SELECT 1 FROM subscriptions WHERE user_id=? AND mode='stripe-test' AND status NOT IN ('canceled','expired')",
+						)
+						.get(accountId)
+				)
+					throw new AccountError(
+						409,
+						"Wait for the Stripe test checkout to expire or end the test subscription in Stripe. Refresh its status before deleting this account.",
+					);
 				const removed = db
 					.prepare(
 						"DELETE FROM users WHERE id=? AND salt=? AND password_hash=?",
@@ -831,6 +872,7 @@ export function createAccounts(
 						"Your account credentials changed. Sign in again.",
 					);
 				db.prepare("DELETE FROM access_codes WHERE email=?").run(user.email);
+				releaseSuccessfulAttempt(attemptExpiry);
 				db.prepare("DELETE FROM attempts WHERE key=?").run(
 					`email:${user.email}`,
 				);
@@ -926,6 +968,18 @@ export function createAccounts(
 			throw new AccountError(404, "Unknown workspace operation.");
 		}
 		const account = guardUser(req);
+		if (route === "/api/account/billing" && billing.enabled && isTls(req)) {
+			if (req.method === "GET") return billing.view(account);
+			if (req.method === "POST") {
+				const input = await body(req, 512);
+				const origin = localOrigin(req);
+				if (!origin) throw new AccountError(403, "Invalid origin.");
+				return billing.change(account, input, origin, () => {
+					if (guardUser(req) !== account)
+						throw new AccountError(412, "Account changed.");
+				});
+			}
+		}
 		if (
 			route === "/api/account/delete" &&
 			req.method === "POST" &&
@@ -948,6 +1002,7 @@ export function createAccounts(
 				return {
 					version: 1,
 					...view(account),
+					...(billing.enabled ? { billing: billing.view(account) } : {}),
 					projects: projectRecords(account),
 					monthlyUsage: db
 						.prepare(
@@ -1026,18 +1081,18 @@ export function createAccounts(
 			const result = await dispatch(req, res);
 			res.end(JSON.stringify(result));
 		} catch (error) {
-			res.statusCode = error instanceof AccountError ? error.status : 500;
+			const expected =
+				error instanceof AccountError || error instanceof BillingError;
+			res.statusCode = expected ? error.status : 500;
 			res.end(
 				JSON.stringify({
-					error:
-						error instanceof AccountError
-							? error.message
-							: "Private workspace request failed.",
+					error: expected ? error.message : "Private workspace request failed.",
 				}),
 			);
 		}
 	}
 	return {
+		billing,
 		hasOwner,
 		designateOwner: (rawEmail: string) => {
 			requireProtectedStorage();

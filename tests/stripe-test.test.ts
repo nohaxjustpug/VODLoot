@@ -1,0 +1,274 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+import Stripe from "stripe";
+import { stripeProvider } from "../server/stripe-test.ts";
+
+const env = {
+	FIRSTCUT_STRIPE_SECRET_KEY: `sk_test_${randomBytes(12).toString("hex")}`,
+	FIRSTCUT_STRIPE_PRICE_ID: "price_fixture",
+	FIRSTCUT_STRIPE_WEBHOOK_SECRET: `whsec_${randomBytes(12).toString("hex")}`,
+};
+const owner = "user-test",
+	attempt = "attempt-test",
+	customer = "cus_fixture",
+	subscription = "sub_fixture";
+const sessionId = "cs_test_fixture";
+const url = "https://checkout.stripe.com/c/pay/cs_test_fixture";
+const origin = "https://127.0.0.1:44174";
+const periodEnd = Math.floor(Date.now() / 1000) + 86400;
+
+function setup() {
+	const price = {
+		id: env.FIRSTCUT_STRIPE_PRICE_ID,
+		livemode: false,
+		active: true,
+		currency: "usd",
+		unit_amount: 1499,
+		type: "recurring",
+		billing_scheme: "per_unit",
+		recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
+	};
+	const checkout = {
+		id: sessionId,
+		url,
+		mode: "subscription",
+		client_reference_id: owner,
+		metadata: { owner, attempt },
+		customer,
+		subscription,
+		status: "complete",
+		livemode: false,
+	};
+	const invoice = {
+		id: "in_fixture",
+		livemode: false,
+		customer,
+		parent: { subscription_details: { subscription } },
+		status: "paid",
+		currency: "usd",
+		amount_paid: 1499,
+		amount_remaining: 0,
+	};
+	const item = { price, quantity: 1, current_period_end: periodEnd };
+	const sub = {
+		id: subscription,
+		livemode: false,
+		customer,
+		metadata: { owner, attempt },
+		items: { has_more: false, data: [item] },
+		latest_invoice: invoice,
+		status: "active",
+		cancel_at_period_end: false,
+	};
+	const paid = {
+		invoice: invoice.id,
+		livemode: false,
+		currency: "usd",
+		amount_paid: 1499,
+		status: "paid",
+		payment: { type: "payment_intent", payment_intent: "pi_fixture" },
+	};
+	const charge = {
+		id: "ch_fixture",
+		payment_intent: "pi_fixture",
+		customer,
+		livemode: false,
+		currency: "usd",
+		paid: true,
+		amount: 1499,
+		amount_captured: 1499,
+		refunded: false,
+		disputed: false,
+		amount_refunded: 0,
+	};
+	const intent = {
+		id: "pi_fixture",
+		customer,
+		status: "succeeded",
+		latest_charge: charge,
+		livemode: false,
+	};
+	const fixtures: Record<string, unknown> = {
+		"/v1/prices/price_fixture": price,
+		"/v1/checkout/sessions": checkout,
+		"/v1/checkout/sessions/cs_test_fixture": checkout,
+		"/v1/subscriptions/sub_fixture": sub,
+		"/v1/invoice_payments": { object: "list", has_more: false, data: [paid] },
+		"/v1/payment_intents/pi_fixture": intent,
+	};
+	const calls: Array<{
+		path: string;
+		method: string | undefined;
+		params: URLSearchParams;
+		key: string | null;
+	}> = [];
+	const provider = stripeProvider(env, async (input, init) => {
+		const target = new URL(String(input));
+		const path = target.pathname;
+		const params = init?.body
+			? new URLSearchParams(String(init.body))
+			: target.searchParams;
+		calls.push({
+			path,
+			method: init?.method,
+			params,
+			key: new Headers(init?.headers).get("idempotency-key"),
+		});
+		if (
+			target.origin !== "https://api.stripe.com" ||
+			!Object.hasOwn(fixtures, path)
+		)
+			throw Error("Unexpected fixture path");
+		if (init?.method === "POST" && path === "/v1/subscriptions/sub_fixture")
+			sub.cancel_at_period_end = params.get("cancel_at_period_end") === "true";
+		return Response.json(fixtures[path]);
+	});
+	return {
+		provider,
+		calls,
+		checkout,
+		sub,
+		price,
+		invoice,
+		item,
+		charge,
+		paid,
+		intent,
+		read: () => provider.read(sessionId, owner, attempt),
+	};
+}
+
+test("Stripe sandbox checkout binds an idempotent attempt to the signed-in account and fixed monthly price", async () => {
+	const { provider, calls } = setup();
+	assert.deepEqual(await provider.checkout(owner, attempt, origin), {
+		id: sessionId,
+		url,
+	});
+	assert.equal(calls.length, 2);
+	const { params, key } = calls[1];
+	assert.equal(key, `firstcut-checkout-${attempt}`);
+	assert.equal(params.get("mode"), "subscription");
+	assert.equal(
+		params.get("line_items[0][price]"),
+		env.FIRSTCUT_STRIPE_PRICE_ID,
+	);
+	assert.equal(params.get("line_items[0][quantity]"), "1");
+	assert.equal(params.get("client_reference_id"), owner);
+	assert.equal(params.get("subscription_data[metadata][attempt]"), attempt);
+	assert.equal(params.get("success_url"), `${origin}/#settings`);
+	assert.equal(params.get("cancel_url"), `${origin}/#settings`);
+});
+
+test("Stripe rejects live keys, external return addresses, invalid prices and untrusted redirects", async () => {
+	assert.throws(() =>
+		stripeProvider({ ...env, FIRSTCUT_STRIPE_SECRET_KEY: "sk_live_invalid" }),
+	);
+	assert.throws(() =>
+		stripeProvider({ ...env, FIRSTCUT_STRIPE_WEBHOOK_SECRET: "" }),
+	);
+	const { provider, calls, checkout, price } = setup();
+	await assert.rejects(
+		provider.checkout(owner, attempt, "https://example.invalid"),
+	);
+	assert.equal(calls.length, 0);
+	price.livemode = true;
+	await assert.rejects(provider.checkout(owner, attempt, origin));
+	price.livemode = false;
+	price.unit_amount = 1500;
+	await assert.rejects(provider.checkout(owner, attempt, origin));
+	assert.ok(calls.every((c) => c.method === "GET"));
+	price.unit_amount = 1499;
+	checkout.url = "https://example.invalid/";
+	await assert.rejects(provider.checkout(owner, attempt, origin));
+});
+
+test("Stripe verifies owner, attempt, customer, subscription, current payment and cancellation", async () => {
+	const { provider, calls, checkout, sub, read } = setup();
+	await assert.rejects(provider.read(sessionId, "other", attempt));
+	await assert.rejects(provider.read(sessionId, owner, "other"));
+	checkout.status = "open";
+	assert.equal((await read()).url, url);
+	checkout.status = "expired";
+	assert.equal((await read()).status, "expired");
+	checkout.status = "complete";
+	sub.customer = "other";
+	await assert.rejects(read());
+	sub.customer = customer;
+	sub.metadata.attempt = "other";
+	await assert.rejects(read());
+	sub.metadata.attempt = attempt;
+	assert.deepEqual(await read(), {
+		customer,
+		subscription,
+		status: "active",
+		endsAt: periodEnd * 1000,
+	});
+	assert.equal(
+		calls.find((c) => c.path === "/v1/invoice_payments")?.params.get("invoice"),
+		"in_fixture",
+	);
+	await provider.setCancellation(subscription, true, "unique1");
+	assert.equal(calls.at(-1)?.key, "firstcut-cancel-unique1");
+	assert.equal((await read()).status, "canceling");
+	await provider.setCancellation(subscription, false, "unique2");
+	assert.equal((await read()).status, "active");
+});
+
+test("Stripe withholds access on failed renewal, mismatched price, dispute and full refund", async () => {
+	const { sub, invoice, charge, read, price, item } = setup();
+	sub.status = "past_due";
+	assert.equal((await read()).status, "past_due");
+	sub.status = "active";
+	item.current_period_end = 1;
+	assert.equal((await read()).status, "past_due");
+	item.current_period_end = periodEnd;
+	invoice.status = "open";
+	assert.equal((await read()).status, "past_due");
+	invoice.status = "paid";
+	price.recurring.interval = "year";
+	assert.equal((await read()).status, "past_due");
+	price.recurring.interval = "month";
+	charge.disputed = true;
+	assert.equal((await read()).status, "past_due");
+	charge.disputed = false;
+	charge.amount_refunded = 400;
+	assert.equal((await read()).status, "active");
+	charge.amount_refunded = 1499;
+	assert.equal((await read()).status, "refunded");
+	charge.refunded = true;
+	assert.equal((await read()).status, "refunded");
+	sub.status = "canceled";
+	assert.equal((await read()).status, "canceled");
+});
+
+test("Stripe authenticates raw webhook bytes and rejects stale, tampered and live event fixtures", () => {
+	const { provider } = setup();
+	function webhook(livemode = false, age = 0) {
+		const payload = JSON.stringify({
+			id: "evt_fixture",
+			object: "event",
+			type: "checkout.session.completed",
+			livemode,
+			data: { object: { object: "checkout.session", id: sessionId, customer } },
+		});
+		const signature = Stripe.webhooks.generateTestHeaderString({
+			payload,
+			secret: env.FIRSTCUT_STRIPE_WEBHOOK_SECRET,
+			timestamp: Math.floor(Date.now() / 1000) - age,
+		});
+		return [Buffer.from(payload), signature] as const;
+	}
+	const [body, signature] = webhook();
+	assert.deepEqual(provider.event(body, signature), {
+		id: "evt_fixture",
+		session: sessionId,
+		customer,
+	});
+	assert.throws(() =>
+		provider.event(Buffer.concat([body, Buffer.from(" ")]), signature),
+	);
+	assert.throws(() => provider.event(...webhook(true)));
+	assert.throws(() => provider.event(...webhook(false, 600)));
+	assert.throws(() => provider.event(...webhook(false, -600)));
+});

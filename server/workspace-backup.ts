@@ -78,6 +78,8 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 	if (sourceVersion < 1 || sourceVersion > version(reference))
 		throw new Error("Unsupported FIRSTCUT database version.");
 	const expected = schema(reference).filter((row) => {
+		if (row.tbl_name === "subscriptions" || row.tbl_name === "billing_events")
+			return sourceVersion >= 5;
 		if (row.tbl_name === "access_codes") return sourceVersion >= 2;
 		if (row.tbl_name === "recording_queue") return sourceVersion >= 4;
 		if (row.tbl_name === "transcription_jobs") return sourceVersion >= 3;
@@ -123,6 +125,10 @@ async function prepareCopy(source: string, stage: string) {
 		);
 		copy.exec("DELETE FROM sessions");
 		if (current >= 2) copy.exec("DELETE FROM access_codes");
+		if (current >= 5)
+			copy.exec(
+				"UPDATE subscriptions SET status='pending',ends_at=NULL,revision=revision+1 WHERE mode='stripe-test' AND status NOT IN ('expired','canceled')",
+			);
 		if (current >= 4) copy.exec("DELETE FROM recording_queue");
 		if (current >= 3) interruptRestoredTranscriptions(copy);
 		copy.exec("COMMIT");

@@ -2,6 +2,37 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Standalone processing and early Phase 4 · 27 December 2026
+
+**Local testing is ready on main. External invitations and real billing remain on hold.** [Open Settings](https://127.0.0.1:44174/#settings) after signing in and choose **Subscription → Review Starter**. The prepared beta launcher defaults to a local simulation. No payment details, live payments, provider account, public hosting or outside participants were used. Incremental cost was **$0**. The earlier checkpoints below describe older versions.
+
+### What changed
+
+- Standalone Node HTTPS rehearsal service with a dedicated account directory and loopback-only production assets. Browser audio conversion, bounded PCM admission, CPU worker controls, encrypted storage verification and six-session tests use the actual speech recognizer. Candidate ranking remains the deterministic mock. See [setup and benchmark commands](HOSTING.md).
+- Independent agent review and regression checks found overly permissive scratch access, linked database paths, an unsafe directory permission change and stale progress on final retry. Fixed these, checked operator storage before opening the database, limited the media tools' environment and removed successful authentications from the global failed-attempt budget. See [host review and incident checks](HOST-REVIEW.md).
+- Schema 5 adds separate simulated and Stripe sandbox plan records, account-bound authorization, event deduplication and paid-access checks. Local test checkout, decline, quota changes, cancellation, resuming and simulated full refunds work in Settings. The server preserves usage across plan changes. Initial proposed Starter pricing is $14.99 per month for 600 minutes per UTC month. Trial remains 120. Both keep the 30-minute file limit. [Test procedure and limitations](BILLING.md)
+- The official Stripe library ran against offline fixtures. Tests cover signature verification on unmodified bytes, stale, altered and live events, incorrect prices, untrusted redirects, binding to the account, duplicate deliveries, failure and retry, renewal failure, disputes, cancellation and full refund. A real Stripe sandbox session, deployed delivery and real refund processing remain unverified. Simulated activity does not count toward Phase 3 customer demand.
+
+### Measured synthetic demand
+
+One standalone HTTPS run per configuration on this Apple silicon Mac, Node 24.12.0. Six disposable accounts submitted concurrent prepared audio, checked queue status and read session and project data. Each worker used two CPU threads. Timing begins when the test starts its loopback uploads and ends at the last committed project. Browser preparation and wide-area network time are excluded.
+
+| Source durations | Workers | Total elapsed | Longest wait to start | 95th percentile queue read | Peak sampled RSS, including test process |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 120, 90, 60, 45, 30, 20 seconds | 1 | 21.09 s | 14.34 s | 2.5 ms | 769 MiB |
+| Same six inputs | 2 | 14.51 s | 6.78 s | 3.9 ms | 1,226 MiB |
+| Two 30-minute loops plus 60, 45, 30, 20 seconds | 2 | 132.92 s | 6.03 s | 3.5 ms | 1,997 MiB |
+
+All three runs had zero failed requests or jobs and verified isolated projects, correct usage and empty scratch. The longest run covered 3,755 seconds of generated interview audio and 660 queue reads. The short uploads reached the queue first. A short recording arriving after two long ones may wait much longer. These measurements do not establish a Linux VM's capacity or customer demand.
+
+### Verification
+
+- Lint, strict type checking, **93 automated tests with no failures or skips**, production build and npm runtime advisory audit passed. The audit reported zero known vulnerabilities. The original seven demo browser flows, both owner suites, account and standalone host flows with speech, queue, forced restart, WAV and MP4 recording imports and clip and sequence editor suites passed. The billing browser suite used disposable accounts, 320 px and desktop views, keyboard input and automated accessibility checks. It observed no external browser requests. The confirmation actions stack on narrow screens with no horizontal overflow.
+- Both the Mac and standalone service restored disposable encrypted snapshots. The standalone drill measured 1.50 s from restore invocation through fresh sign-in and a verified project read for a tiny fixture. Vault notes, cuts and a 20-second usage charge survived, stale sessions were rejected and accounts stayed isolated. Tests checked suspension of Stripe entitlements in the copy while preserving the source. Lint flagged an early void return during integration, which was corrected before the clean run.
+- Before upgrading the live local database, the existing key sealed and verified a new encrypted backup outside the checkout. The private HTTPS preview advertised billing, rejected a missing origin with 403 and a same-origin signed-out account read with 401. SQLite quick check passed at schema 5 and the foreign key check returned no violations. The demo reported private accounts disabled.
+
+**Next decision.** Rehearse on an approved Linux host, including independent off-machine recovery, retention, monitoring, owner verification, external security and rights review. This Mac had no Linux runtime, so host-specific checks remain open. Compare [provider estimates](HOST-COSTS.md) with actual host results before selecting a paid plan. Configure a separate authorized Stripe sandbox and verify test checkout, renewals and refunds before any launch discussion. No invites or revenue trials until founder approval.
+
 ## Background recording imports · 27 December 2026
 
 **Ready for local testing in the [private workspace](https://127.0.0.1:44174). Hold external invitations.** The signed-in recording workflow extracts AAC locally when supported, requests approval before a full-video fallback, and saves the analyzed project after transcription. Once queued, work continues with the tab closed while FIRSTCUT and the Mac run. Two workers share up to 16 pending or active imports with four per account. Radar shows progress, position, estimated wait when measurable, and cancellation. The owner report shows utilization, wait and processing times, and speed. Recognition is real local Whisper. Ranking is the deterministic mock. Optional browser alerts need an open tab and permission. Delivery through the operating system was not verified.

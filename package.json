@@ -16,7 +16,7 @@
     "test:e2e": "node tests/browser.mjs",
     "setup:transcription": "sh scripts/setup-transcription.sh",
     "test:recording": "node tests/recording.mjs",
-    "beta": "FIRSTCUT_PRIVATE_ACCOUNTS=1 vite preview --host 127.0.0.1 --port 44174 --strictPort",
+    "beta": "FIRSTCUT_BILLING=${FIRSTCUT_BILLING:-local} FIRSTCUT_PRIVATE_ACCOUNTS=1 vite preview --host 127.0.0.1 --port 44174 --strictPort",
     "test:accounts": "node tests/accounts-browser.mjs",
     "test:editor": "node tests/cut-editor.browser.mjs",
     "owner": "node scripts/owner.ts",
@@ -28,7 +28,11 @@
     "study:report": "node scripts/cohort-report.mjs",
     "test:restore": "node tests/restore-browser.mjs",
     "test:restart": "node tests/recording-restart.mjs",
-    "test:queue": "node tests/queue-live.mjs"
+    "test:queue": "node tests/queue-live.mjs",
+    "host": "node scripts/host.ts",
+    "test:host": "node tests/host-drill.mjs",
+    "test:host-browser": "FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 node tests/accounts-browser.mjs",
+    "test:billing": "node tests/billing-browser.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
@@ -39,6 +43,7 @@
     "vite": "7.3.8"
   },
   "dependencies": {
-    "mediabunny": "1.66.8"
+    "mediabunny": "1.66.8",
+    "stripe": "23.4.0"
   }
 }

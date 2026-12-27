@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
-import { testTls } from "./test-tls.mjs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { startHost } from "../server/host.ts";
+import { testTls } from "./test-tls.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "firstcut-account-test-"));
 const directory = join(root, "accounts");
@@ -26,7 +27,10 @@ try {
 	const { cert, key, pin: certificatePin } = testTls(root);
 	process.env.FIRSTCUT_TLS_CERT = cert;
 	process.env.FIRSTCUT_TLS_KEY = key;
-	server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+	server =
+		process.env.FIRSTCUT_TEST_HOST === "1"
+			? await startHost()
+			: await preview({ preview: { host: "127.0.0.1", port: 0 } });
 	const base = `${tls ? "https" : "http"}://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({
 		...(process.env.CHROME_PATH

@@ -75,3 +75,11 @@ Delivered and verified on the prepared Mac. The founder can now use setup-owner.
 Move private video imports to browser audio extraction with an explicit local fallback. Acknowledge after durable queue admission, process two recordings concurrently, publish analyzed projects with usage in one transaction, recover across restarts and expose cancellable progress and an opt-in completion notice. Verify parallel accounts, wait estimates, owner metrics, original-video editing and crash recovery with original fixtures. Keep subscription tiers hypothetical until approved.
 
 Implemented in the private Mac workspace. See STATUS.md for measured concurrency, recovery and duration tests. Added a queue walkthrough to the Phase 3 rehearsal. Next, rehearse a representative permitted workload on a Linux equivalent, verify storage, recovery and service limits, and complete independent privacy/security review before asking the founder to open the beta. Keep checkout in Phase 4.
+
+## Hosting rehearsal and early billing implementation
+
+1. Prepare a low-cost, single-host processing path and reproducible performance benchmark. Verify dependencies and current provider costs without provisioning anything. Exercise synthetic concurrent customer workloads and capture latency, failures and usage.
+2. Review private access, capacity limits, cleanup, restart and encrypted recovery. Address findings, run independent checks and document hosted-only verification still needed.
+3. Begin Phase 4 early at founder request. Keep Phase 3 demand validation open. Build a private account-scoped test checkout and subscription lifecycle with server-enforced usage and provider test-mode safeguards. Keep real payments, outreach and deployment disabled. Run regression and browser tests and update the operator handoff.
+
+Implemented a loopback host with bounded PCM uploads, protected storage checks and configurable whisper.cpp processing. Rehearsed synthetic demand on this Mac and reviewed recovery and account isolation. Phase 4 has started early with a local subscription simulator and an offline-tested Stripe sandbox adapter. Phase 3 interviews, hosted Linux throughput, off-device recovery and provider acceptance remain open. [Host rehearsal](HOSTING.md) · [Billing](BILLING.md)

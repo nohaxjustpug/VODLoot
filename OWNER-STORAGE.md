@@ -35,3 +35,7 @@ For an older trusted **plaintext** SQLite snapshot on a FileVault-protected volu
 Set `FIRSTCUT_BACKUP_KEY_FILE` to a fresh key path and run `keygen`. Make a new backup and verify restoration with its key. Keep previous keys secured for any older backups you intend to retain. Define a retention period and independent key custody before external beta. The operator schedules backups and manages old files and keys.
 
 Interrupted backup commands can leave `.firstcut-backup-*` inside the live `recording-work` directory, with private staging files on encrypted storage. Restore staging uses `.firstcut-restore-*` beside the destination on its verified volume. A `.firstcut-sealed-*` staging directory beside a backup target contains ciphertext. Confirm the corresponding command has ended before inspecting or removing a leftover directory. Normal completion and handled errors clean these directories automatically.
+
+## Host and billing changes
+
+The private Mac preview still uses FileVault. The separate [host rehearsal](HOSTING.md) supports a directly mounted Linux LUKS filesystem with a dedicated private temporary directory. Do not reuse the Mac workspace for host rehearsals. Schema 5 snapshots preserve local subscription tests and suspend active or unresolved Stripe sandbox subscriptions in the copy. After restore compare current provider records and intervening changes before enabling access. Follow the [stale-stage and recovery checklist](HOST-REVIEW.md) before handling interrupted operations.

@@ -1,3 +1,4 @@
+import { mountBillingPanel } from "./billing-panel.ts";
 import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
 import {
@@ -8,8 +9,10 @@ import {
 } from "./cut-editor.ts";
 import {
 	account,
+	billingEnabled,
 	usage,
 	privateAccounts,
+	portableAudio,
 	startWorkspace,
 	authenticate,
 	logout,
@@ -57,6 +60,7 @@ const notice = required<HTMLElement>("#notice");
 const sampleName = "The midnight repair club";
 let ready = false;
 let bootError = "";
+let closeBillingPanel: (() => void) | undefined;
 let closeOwnerPanel: (() => void) | undefined;
 type AuthAction = "login" | "register" | "recover";
 function authRoute(): AuthAction | null {
@@ -394,7 +398,7 @@ async function showRecentImports(container: HTMLElement) {
 function settings() {
 	const projects = listProjects();
 	const details = privateAccounts
-		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section><section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
+		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
 		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, mock analysis, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local deterministic mock ranks the moments.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
@@ -451,6 +455,8 @@ function accountGate(authAction: AuthAction = "login") {
 	return `<main class="account-gate" id="main" tabindex="-1"><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a><section>${content}</section></main>`;
 }
 function render() {
+	closeBillingPanel?.();
+	closeBillingPanel = undefined;
 	closeOwnerPanel?.();
 	closeOwnerPanel = undefined;
 	if (!ready) {
@@ -482,6 +488,12 @@ function render() {
 		});
 	}
 	if (page === "settings" && privateAccounts) {
+		if (billingEnabled)
+			closeBillingPanel = mountBillingPanel(
+				required("#billing-content"),
+				dialog,
+				modal,
+			);
 		void showRecentImports(required("#recording-jobs"));
 		void verifySession().catch(() => {
 			const detail = document.getElementById("account-usage");
@@ -574,7 +586,7 @@ function paintQueue() {
 	update(
 		required(".queue-hint", section),
 		count
-			? "Keep editing or close this tab. Leave this Mac and FIRSTCUT running." +
+			? "Keep editing or close this tab. Leave FIRSTCUT running on the host." +
 					(notify ? " Browser alerts work while the tab stays open." : "")
 			: "",
 	);
@@ -638,11 +650,11 @@ function recordingImporter() {
 	const accept = recordingFormats.map((ext) => `.${ext}`).join(",");
 	modal(
 		"Import recording",
-		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. FIRSTCUT will transcribe English speech on this Mac, even after you close the tab." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
+		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. FIRSTCUT will transcribe English speech in the background." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
 	<form id="recording">
 		<fieldset class="recording-fields">
 			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
-			<small id="recording-limits">WAV, MP3, M4A, MP4 or MOV with a supported audio track. Up to ${maxRecordingMinutes} minutes and ${recordingSizeLabel} per file.</small>
+			<small id="recording-limits">WAV, MP3, M4A, MP4 or MOV with a supported audio track. ${portableAudio ? "Only speech audio goes to the server. " : ""} Up to ${maxRecordingMinutes} minutes and ${recordingSizeLabel} per file.</small>
 			<label class="field">Project name<input required name="name" maxlength="100" placeholder="Uses the recording’s filename"></label>
 			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze this recording.</label>
 		</fieldset>
@@ -738,7 +750,7 @@ function trackRecordingProgress(
 		},
 		upload(audioOnly: boolean) {
 			sending = true;
-			show(audioOnly ? "Sending audio to this Mac" : "Reading recording", null);
+			show(audioOnly ? "Sending audio" : "Reading recording", null);
 		},
 	};
 }
@@ -774,7 +786,12 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 	required<HTMLButtonElement>('[data-act="close"]', form).focus();
 	try {
 		let source = file;
-		if (owner && (format === "mp4" || format === "mov")) {
+		if (owner && portableAudio) {
+			progress.extract(0);
+			const { prepareSpeech } = await import("./prepare-speech.ts");
+			source = await prepareSpeech(file, controller.signal, progress.extract);
+			controller.signal.throwIfAborted();
+		} else if (owner && (format === "mp4" || format === "mov")) {
 			progress.extract(0);
 			const { extractAudio } = await import("./extract-audio.ts");
 			const audio = await extractAudio(
@@ -806,7 +823,8 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 				"Content-Type": "application/octet-stream",
 				"X-Firstcut-Rights": "confirmed",
 				"X-Firstcut-Job": job,
-				"X-Firstcut-Format": source === file ? format : "m4a",
+				"X-Firstcut-Format":
+					source === file ? format : portableAudio ? "wav" : "m4a",
 			},
 			body: source,
 			signal: controller.signal,

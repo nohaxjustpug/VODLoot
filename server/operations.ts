@@ -64,7 +64,7 @@ export function workspaceStatus(root: string, directory: string) {
 	try {
 		db.exec("PRAGMA query_only=ON; BEGIN");
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version !== 4)
+		if (version !== 5)
 			throw new Error(
 				"Start the current private workspace to apply its database migrations.",
 			);
