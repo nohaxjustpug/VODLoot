@@ -8,3 +8,7 @@ export const starterRecordingMinutes = 90;
 export const starterMonthlyMinutes = 600;
 export const trialMonthlyMinutes = 120;
 export const starterCents = 1499;
+export const proRecordingMinutes = 90;
+export const proMonthlyMinutes = 1200;
+export const proCents = 2999;
+export type PaidTier = "starter" | "pro";

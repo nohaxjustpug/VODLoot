@@ -351,10 +351,12 @@ try {
 			"projects",
 			"usage",
 			"monthlyUsage",
+			"publications",
 			"recordingJobs",
 		].sort(),
 	);
 	assert.equal(archive.version, 1);
+	assert.deepEqual(archive.publications, []);
 	assert.deepEqual(archive.usage, ownerState.usage);
 	assert.equal(
 		archive.monthlyUsage.reduce((total, row) => total + row.seconds, 0),

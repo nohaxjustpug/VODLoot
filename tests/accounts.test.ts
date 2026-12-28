@@ -530,7 +530,7 @@ test("version one workspaces keep accounts and projects after migration", async 
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		legacy.exec(
-			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
+			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
 		);
 	} finally {
 		legacy.close();
@@ -695,7 +695,7 @@ test("migrating version two preserves settled usage and expiring invitations", a
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		legacy.exec(
-			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; PRAGMA user_version=2",
+			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; PRAGMA user_version=2",
 		);
 		legacy.prepare("INSERT INTO usage VALUES (?,?,?)").run(id, "2026-01", 87);
 	} finally {
@@ -799,6 +799,7 @@ test("export delivers the complete owner workspace and omits other users and cre
 		"account",
 		"monthlyUsage",
 		"projects",
+		"publications",
 		"recordingJobs",
 		"usage",
 		"version",
@@ -1183,7 +1184,7 @@ test("migrating a v3 database retains the account, job history and committed min
 	const db = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		db.exec(
-			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3",
+			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3",
 		);
 	} finally {
 		db.close();
@@ -1196,4 +1197,153 @@ test("migrating a v3 database retains the account, job history and committed min
 		10,
 	);
 	assert.deepEqual(f.api.queue.list(uid), []);
+});
+
+test("tester links are single-use, email-bound and revocable without changing standard invitations", async (t) => {
+	const f = setup(t);
+	const issue = () => f.api.issueCode("tester", credentials.email);
+	const register = (code: string, email = credentials.email) =>
+		f.request("POST", "register", {
+			email,
+			password: credentials.password,
+			code,
+		});
+	const expired = issue();
+	f.advance(24 * 3600 * 1000 + 1);
+	assert.equal((await register(expired)).status, 403);
+	const replaced = issue();
+	const next = issue();
+	assert.equal((await register(replaced)).status, 403);
+	assert.equal((await register(next, "different@example.test")).status, 403);
+	assert.equal(f.api.endTest(credentials.email), true);
+	assert.equal((await register(next)).status, 403);
+	const token = issue();
+	const res = await register(token);
+	assert.equal(res.status, 200);
+	assert.equal(res.body.usage.tester, true);
+	assert.equal(res.body.usage.plan, "pro");
+	assert.equal(res.body.usage.maxSeconds, 72000);
+	assert.equal((await register(token)).status, 403);
+	const id = res.body.account.id;
+	f.reopen();
+	assert.equal(f.api.billing.view(id).plan, "pro");
+	assert.equal(f.api.endTest(credentials.email), true);
+	assert.equal(f.api.billing.view(id).plan, "trial");
+	assert.equal(f.api.billing.view(id).endsAt, null);
+	const email = "ordinary@example.test";
+	f.api.issueCode("tester", email);
+	const ordinary = f.api.issueCode("invite", email);
+	const trial = await f.request("POST", "register", {
+		...credentials,
+		email,
+		code: ordinary,
+		tester: true,
+		tier: "pro",
+	});
+	assert.equal(trial.body.usage.plan, "trial");
+});
+
+test("Intel requires Pro, validates the owner's saved clip, protects revisions, export and removal", async (t) => {
+	const f = setup(t);
+	const guest = await f.account("trial@example.test");
+	const signup = async (email: string) => {
+		const res = await f.request("POST", "register", {
+			...credentials,
+			email,
+			code: f.api.issueCode("tester", email),
+		});
+		return {
+			cookie: res.cookie,
+			"x-firstcut-account": String(res.body.account.id),
+		};
+	};
+	const a = await signup("a@example.test"),
+		b = await signup("b@example.test");
+	const project = record();
+	const item = {
+		...project,
+		project: {
+			...project.project,
+			status: "succeeded",
+			moments: [{ id: "clip" }],
+		},
+		annotations: { clip: { status: "planned", tags: [], notes: "" } },
+	};
+	const path = `projects/${item.project.id}`;
+	const first = {
+		projectId: item.project.id,
+		momentId: "clip",
+		platform: "TikTok",
+		published: "2026-01-21",
+		url: "https://example.invalid/post",
+		views: 300,
+		likes: 2,
+		comments: 1,
+		shares: 0,
+		retention: null,
+		revision: 0,
+	};
+	assert.equal((await f.request("GET", "intel", undefined, guest)).status, 403);
+	assert.equal((await f.request("PUT", "intel", first, guest)).status, 403);
+	assert.equal((await f.request("PUT", "intel", first, a)).status, 404);
+	assert.equal(
+		(await f.request("PUT", path, { record: item, revision: 0 }, a)).status,
+		200,
+	);
+	assert.equal((await f.request("PUT", "intel", first, b)).status, 404);
+	for (const invalid of [
+		{ url: "javascript:alert(1)" },
+		{ url: "https://user:pass@example.org/" },
+		{ views: -1 },
+		{ shares: 1.5 },
+		{ published: "2025-02-30" },
+		{ published: "2040-01-01" },
+		{ retention: 101 },
+		{ platform: "unknown" },
+		{ user_id: "a" },
+	]) {
+		assert.equal(
+			(await f.request("PUT", "intel", { ...first, ...invalid }, a)).status,
+			400,
+		);
+	}
+	const saved = await f.request("PUT", "intel", first, a);
+	assert.deepEqual(saved.body, [{ ...first, revision: 1 }]);
+	assert.equal((await f.request("PUT", "intel", first, a)).status, 409);
+	assert.deepEqual((await f.request("GET", "intel", undefined, b)).body, []);
+	assert.deepEqual(
+		(await f.request("GET", "export", undefined, a)).body.publications,
+		saved.body,
+	);
+	assert.equal(
+		(await f.request("DELETE", "intel", saved.body[0], b)).status,
+		404,
+	);
+	f.reopen();
+	assert.deepEqual(
+		(await f.request("GET", "intel", undefined, a)).body,
+		saved.body,
+	);
+	assert.equal(
+		(
+			await f.request(
+				"PUT",
+				path,
+				{ record: { ...item, annotations: {} }, revision: 1 },
+				a,
+			)
+		).status,
+		200,
+	);
+	assert.deepEqual((await f.request("GET", "intel", undefined, a)).body, []);
+	assert.equal(
+		(await f.request("PUT", path, { record: item, revision: 2 }, a)).status,
+		200,
+	);
+	assert.equal((await f.request("PUT", "intel", first, a)).status, 200);
+	assert.equal(
+		(await f.request("DELETE", path, { revision: 3 }, a)).status,
+		200,
+	);
+	assert.deepEqual((await f.request("GET", "intel", undefined, a)).body, []);
 });

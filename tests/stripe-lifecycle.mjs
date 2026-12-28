@@ -19,12 +19,15 @@ import { testTls } from "./test-tls.mjs";
 
 const localFetch = globalThis.fetch;
 const secret = `whsec_${randomBytes(16).toString("hex")}`;
+const pro = process.argv[2] === "pro";
+const tier = pro ? "pro" : "starter";
+const cents = pro ? 2999 : 1499;
 const price = {
-	id: "price_fixture",
+	id: pro ? "price_proFixture" : "price_fixture",
 	livemode: false,
 	active: true,
 	currency: "usd",
-	unit_amount: 1499,
+	unit_amount: cents,
 	tax_behavior: "exclusive",
 	type: "recurring",
 	billing_scheme: "per_unit",
@@ -53,7 +56,7 @@ const invoice = {
 		data: [
 			{
 				period,
-				amount: 1499,
+				amount: cents,
 				parent: {
 					subscription_item_details: {
 						subscription_item: "si_test",
@@ -69,13 +72,13 @@ const invoice = {
 	customer,
 	livemode: false,
 	automatic_tax: { enabled: true, status: "complete" },
-	total_excluding_tax: 1499,
-	total: 1499,
+	total_excluding_tax: cents,
+	total: cents,
 	parent: { subscription_details: { subscription } },
 	status: "open",
 	currency: "usd",
 	amount_paid: 0,
-	amount_remaining: 1499,
+	amount_remaining: cents,
 };
 const item = {
 	id: "si_test",
@@ -102,8 +105,8 @@ const charge = {
 	livemode: false,
 	currency: "usd",
 	paid: true,
-	amount: 1499,
-	amount_captured: 1499,
+	amount: cents,
+	amount_captured: cents,
 	refunded: false,
 	disputed: false,
 	amount_refunded: 0,
@@ -159,7 +162,7 @@ async function simulateStripe(input, init) {
 						invoice: invoice.id,
 						livemode: false,
 						currency: "usd",
-						amount_paid: 1499,
+						amount_paid: cents,
 						status: "paid",
 						payment: {
 							type: "payment_intent",
@@ -198,7 +201,8 @@ try {
 		FIRSTCUT_TLS_KEY: key,
 		FIRSTCUT_BILLING: "stripe-test",
 		FIRSTCUT_STRIPE_SECRET_KEY: `rk_test_${randomBytes(16).toString("hex")}`,
-		FIRSTCUT_STRIPE_PRICE_ID: price.id,
+		FIRSTCUT_STRIPE_PRICE_ID: "price_fixture",
+		FIRSTCUT_STRIPE_PRO_PRICE_ID: "price_proFixture",
 		FIRSTCUT_STRIPE_WEBHOOK_SECRET: secret,
 	});
 	globalThis.fetch = simulateStripe;
@@ -243,7 +247,11 @@ try {
 				await request(
 					billing,
 					{ ...headers, "X-Firstcut-Account": owner },
-					JSON.stringify({ action, revision }),
+					JSON.stringify({
+						action,
+						revision,
+						...(pro && action === "checkout" ? { tier } : {}),
+					}),
 					status,
 				)
 			).json();
@@ -252,9 +260,9 @@ try {
 			const state = await (await request(billing, headers)).json();
 			assert.equal(state.mode, "stripe-test");
 			assert.equal(state.status, status);
-			const starter = ["active", "canceling"].includes(status);
-			assert.equal(state.plan, starter ? "starter" : "trial");
-			if (starter) assert.equal(state.endsAt, item.current_period_end * 1000);
+			const paidPlan = ["active", "canceling"].includes(status);
+			assert.equal(state.plan, paidPlan ? tier : "trial");
+			if (paidPlan) assert.equal(state.endsAt, item.current_period_end * 1000);
 			assert.doesNotMatch(
 				JSON.stringify(state),
 				/cs_test_|cus_fixture|sub_fixture|whsec_|[sr]k_test_/,
@@ -262,8 +270,8 @@ try {
 			const { usage } = await (
 				await request("/api/account/session", headers)
 			).json();
-			assert.equal(usage.maxSeconds, starter ? 36000 : 7200);
-			assert.equal(usage.maxRecordingMinutes, starter ? 90 : 30);
+			assert.equal(usage.maxSeconds, paidPlan ? (pro ? 72000 : 36000) : 7200);
+			assert.equal(usage.maxRecordingMinutes, paidPlan ? 90 : 30);
 			return state.revision;
 		}
 		async function signInAfterRestore() {
@@ -340,7 +348,7 @@ try {
 	sub.status = "active";
 	Object.assign(invoice, {
 		status: "paid",
-		amount_paid: 1499,
+		amount_paid: cents,
 		amount_remaining: 0,
 	});
 	await event("checkout.session.completed", checkout)();
@@ -373,7 +381,7 @@ try {
 		id: "in_renewal",
 		status: "open",
 		amount_paid: 0,
-		amount_remaining: 1499,
+		amount_remaining: cents,
 	});
 	const delayed = event("invoice.payment_failed", invoice);
 	await event("invoice.payment_failed", invoice)();
@@ -381,7 +389,7 @@ try {
 	sub.status = "active";
 	Object.assign(invoice, {
 		status: "paid",
-		amount_paid: 1499,
+		amount_paid: cents,
 		amount_remaining: 0,
 	});
 	Object.assign(charge, { id: "ch_renewal", payment_intent: "pi_renewal" });
@@ -429,7 +437,7 @@ try {
 	charge.amount_refunded = 400;
 	await event("charge.refunded", charge)();
 	await first.check("active");
-	charge.amount_refunded = 1499;
+	charge.amount_refunded = cents;
 	charge.refunded = true;
 	await event("charge.refunded", charge)();
 	await first.check("refunded");
@@ -440,7 +448,7 @@ try {
 	await first.check("canceled");
 	assert.equal(await other.check("trial"), untouched);
 	console.log(
-		"PASS offline Stripe HTTPS rehearsal with simulated checkout, signed delivery, retry, replay, cancel/resume, failed renewal, encrypted restore, reconciliation, refund, downgrade and account isolation. No Stripe connection.",
+		`PASS offline Stripe ${tier} HTTPS rehearsal with simulated checkout, signed delivery, retry, replay, cancel/resume, failed renewal, encrypted restore, reconciliation, refund, downgrade and account isolation. No Stripe connection.`,
 	);
 } finally {
 	globalThis.fetch = localFetch;

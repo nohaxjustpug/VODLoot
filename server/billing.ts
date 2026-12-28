@@ -3,6 +3,9 @@ import type { IncomingMessage } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import {
 	maxRecordingMinutes,
+	type PaidTier,
+	proMonthlyMinutes,
+	proRecordingMinutes,
 	starterMonthlyMinutes,
 	starterRecordingMinutes,
 	trialMonthlyMinutes,
@@ -24,6 +27,7 @@ export const billingSchema = `
 `;
 type Mode = "local" | "stripe-test";
 type Row = {
+	tier: PaidTier;
 	user_id: string;
 	status: StripeState["status"];
 	ends_at: number | null;
@@ -37,7 +41,12 @@ export type Provider = Pick<
 	ReturnType<typeof stripeProvider>,
 	"checkout" | "event" | "read" | "setCancellation"
 > &
-	Partial<Pick<ReturnType<typeof stripeProvider>, "chargeCustomer">>;
+	Partial<
+		Pick<
+			ReturnType<typeof stripeProvider>,
+			"chargeCustomer" | "proAvailable" | "expireCheckout"
+		>
+	>;
 export class BillingError extends Error {
 	status: number;
 	constructor(status: number, message: string) {
@@ -79,6 +88,7 @@ export function billingStore(
 	now: () => number,
 	mode: string = process.env.FIRSTCUT_BILLING ?? "off",
 	provider?: Provider,
+	isOwner: (id: string) => boolean = () => false,
 ) {
 	if (mode !== "off" && mode !== "local" && mode !== "stripe-test")
 		throw Error("FIRSTCUT_BILLING must be off, local or stripe-test.");
@@ -90,7 +100,28 @@ export function billingStore(
 	function row(id: string) {
 		return lookup.get(id, mode) as Row | undefined;
 	}
+	const tester = db.prepare("SELECT 1 FROM tester_grants WHERE user_id=?");
 	function view(id: string) {
+		if (isOwner(id))
+			return {
+				mode: mode as Mode,
+				plan: "pro" as const,
+				ownerAccess: true as const,
+				tester: false as const,
+				status: "active" as const,
+				endsAt: null,
+				revision: 0,
+			};
+		if (tester.get(id))
+			return {
+				mode: mode as Mode,
+				plan: "pro" as const,
+				tester: true as const,
+				status: "active" as const,
+				endsAt: null,
+				revision: 0,
+			};
+
 		const state = row(id);
 		const endsAt = state?.ends_at ?? null;
 		const subscribed =
@@ -98,7 +129,9 @@ export function billingStore(
 		const valid = subscribed && endsAt !== null && endsAt > now();
 		return {
 			mode: mode as Mode,
-			plan: valid ? "starter" : "trial",
+			plan: valid ? state.tier : ("trial" as const),
+			...(state?.tier === "pro" ? { tier: state.tier } : {}),
+			...(stripe?.proAvailable === false ? { proAvailable: false } : {}),
 			status:
 				subscribed && !valid
 					? stripe
@@ -110,14 +143,22 @@ export function billingStore(
 		};
 	}
 	function recordingMinutes(id: string) {
-		return view(id).plan === "starter"
-			? starterRecordingMinutes
-			: maxRecordingMinutes;
+		const plan = view(id).plan;
+		return plan === "pro"
+			? proRecordingMinutes
+			: plan === "starter"
+				? starterRecordingMinutes
+				: maxRecordingMinutes;
 	}
 	function maxSeconds(id: string) {
-		return view(id).plan === "starter"
-			? starterMonthlyMinutes * 60
-			: trialMonthlyMinutes * 60;
+		const plan = view(id).plan;
+		return (
+			(plan === "pro"
+				? proMonthlyMinutes
+				: plan === "starter"
+					? starterMonthlyMinutes
+					: trialMonthlyMinutes) * 60
+		);
 	}
 	function store(
 		owner: string,
@@ -125,10 +166,10 @@ export function billingStore(
 		record: Omit<Row, "user_id" | "revision">,
 	) {
 		if (row(owner)?.revision !== previous?.revision) conflict();
-		db.prepare(`INSERT INTO subscriptions(user_id,mode,status,ends_at,revision,attempt,checkout,customer,subscription)
-   VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,mode) DO UPDATE SET
+		db.prepare(`INSERT INTO subscriptions(user_id,mode,status,ends_at,revision,attempt,checkout,customer,subscription,tier)
+   VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,mode) DO UPDATE SET
    status=excluded.status,ends_at=excluded.ends_at,revision=excluded.revision,attempt=excluded.attempt,
-   checkout=excluded.checkout,customer=excluded.customer,subscription=excluded.subscription`).run(
+   checkout=excluded.checkout,customer=excluded.customer,subscription=excluded.subscription,tier=excluded.tier`).run(
 			owner,
 			mode,
 			record.status,
@@ -138,11 +179,18 @@ export function billingStore(
 			record.checkout,
 			record.customer,
 			record.subscription,
+			record.tier,
 		);
 		return view(owner);
 	}
-	function start(owner: string, old: Row | undefined) {
+	function start(owner: string, old: Row | undefined, tier: PaidTier) {
+		if (tier === "pro" && stripe?.proAvailable === false)
+			throw new BillingError(
+				503,
+				"Pro checkout is unavailable. Choose Starter or try again later.",
+			);
 		return store(owner, old, {
+			tier,
 			attempt: randomUUID(),
 			status: stripe ? "pending" : "active",
 			ends_at: stripe ? null : nextMonth(now()),
@@ -156,6 +204,7 @@ export function billingStore(
 	function matches(current: Row | undefined, old: Row, state: StripeState) {
 		return (
 			current?.attempt === old.attempt &&
+			current.tier === old.tier &&
 			current.checkout === old.checkout &&
 			current.status === state.status &&
 			current.ends_at === state.endsAt &&
@@ -186,14 +235,31 @@ export function billingStore(
 	) {
 		if (mode === "off") throw new BillingError(404, "Billing disabled.");
 		const { action, revision } = input;
+		const tier = input.tier === undefined ? "starter" : input.tier;
 		if (
 			typeof action !== "string" ||
 			!Number.isSafeInteger(revision) ||
-			Object.keys(input).length !== 2
+			(tier !== "starter" && tier !== "pro") ||
+			(input.tier !== undefined &&
+				action !== "checkout" &&
+				action !== "decline") ||
+			Object.keys(input).length !== (input.tier === undefined ? 2 : 3)
 		)
 			throw invalid();
 		guard();
+		if (isOwner(owner))
+			throw new BillingError(
+				403,
+				"The workspace owner already has free Pro access.",
+			);
+		if (tester.get(owner))
+			throw new BillingError(
+				403,
+				"Tester access includes Pro without a payment or subscription.",
+			);
 		let old = row(owner);
+		if (action === "checkout" && old?.status === "pending" && old.tier !== tier)
+			conflict();
 		if ((old?.revision ?? 0) !== revision) conflict();
 		const status = view(owner).status;
 		if (!stripe) {
@@ -205,7 +271,7 @@ export function billingStore(
 							402,
 							"Test payment declined. Your plan has not changed.",
 						);
-					if (action === "checkout") return start(owner, old);
+					if (action === "checkout") return start(owner, old, tier);
 				}
 				if (!old) throw invalid();
 				if (action === "cancel" && status === "active")
@@ -229,7 +295,7 @@ export function billingStore(
 				action === "checkout" &&
 				(!old || old.status === "canceled" || old.status === "expired")
 			) {
-				transaction(() => start(owner, old));
+				transaction(() => start(owner, old, tier));
 				old = row(owner);
 			}
 			if (!old && action === "refresh") return view(owner);
@@ -240,12 +306,51 @@ export function billingStore(
 				current.status === "pending" &&
 				(action === "checkout" || action === "refresh")
 			) {
-				const session = await stripe.checkout(owner, current.attempt, origin);
+				const session = await stripe.checkout(
+					owner,
+					current.attempt,
+					origin,
+					current.tier,
+				);
 				const result = transaction(() =>
 					store(owner, current, { ...current, checkout: session.id }),
 				);
 				guard();
 				return action === "checkout" ? { ...result, url: session.url } : result;
+			}
+			if (action === "expire") {
+				if (current.status !== "pending" || !stripe.expireCheckout)
+					throw invalid();
+				const sessionId = current.checkout;
+				// A previous request may have timed out before the session ID
+				// reached us. Refresh first to recover the idempotent attempt.
+				if (!sessionId)
+					throw new BillingError(
+						409,
+						"Refresh status to find your Stripe checkout before closing it.",
+					);
+				// Verify account, attempt and session before expiring an open link.
+				// An incomplete payment can also be pending but has no Checkout URL.
+				const read = () =>
+					stripe.read(sessionId, owner, current.attempt, current.tier);
+				let state = await read();
+				if (state.status === "pending" && state.url && !state.subscription) {
+					guard();
+					if (row(owner)?.revision !== current.revision) conflict();
+					try {
+						await stripe.expireCheckout(sessionId, current.attempt);
+					} catch {
+						// A payment or automatic expiration might have won the race.
+					}
+					state = await read();
+				}
+				guard();
+				if (state.status === "pending")
+					throw new BillingError(
+						409,
+						"Stripe has not confirmed closure. Refresh status before choosing another plan.",
+					);
+				return transaction(() => sync(current, state));
 			}
 			if (!current.checkout) throw invalid();
 			if (action === "cancel" || action === "resume") {
@@ -270,6 +375,7 @@ export function billingStore(
 				current.checkout,
 				owner,
 				current.attempt,
+				current.tier,
 			);
 			guard();
 			const result = transaction(() => sync(current, snapshot));
@@ -320,6 +426,7 @@ export function billingStore(
 			current.checkout,
 			current.user_id,
 			current.attempt,
+			current.tier,
 		);
 		return transaction(() => {
 			if (seen()) return 200;

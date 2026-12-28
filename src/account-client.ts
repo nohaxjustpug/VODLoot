@@ -1,3 +1,4 @@
+import type { Publication } from "./intel-model.ts";
 import type { RecordV1 } from "./store.ts";
 
 interface Account {
@@ -6,6 +7,8 @@ interface Account {
 	owner?: boolean;
 }
 interface Usage {
+	plan: "trial" | "starter" | "pro";
+	tester: boolean;
 	projects: number;
 	maxProjects: number;
 	bytes: number;
@@ -164,7 +167,11 @@ export async function verifySession() {
 	const expected = account?.id;
 	const next = await json<Session>("/api/account/session");
 	if (resetting || expected !== account?.id) return;
-	if (next.account?.id !== expected || next.account?.owner !== account?.owner)
+	if (
+		next.account?.id !== expected ||
+		next.account?.owner !== account?.owner ||
+		next.usage?.tester !== usage?.tester
+	)
 		return resetWorkspace();
 	usage = next.usage;
 	window.dispatchEvent(new Event("firstcut-usage"));
@@ -325,6 +332,7 @@ export function recentRecordingJobs() {
 
 export type BillingAction =
 	| "checkout"
+	| "expire"
 	| "decline"
 	| "cancel"
 	| "resume"
@@ -332,7 +340,10 @@ export type BillingAction =
 	| "refresh";
 export interface Subscription {
 	mode: "local" | "stripe-test";
-	plan: "trial" | "starter";
+	plan: "trial" | "starter" | "pro";
+	tier?: "starter" | "pro";
+	tester?: boolean;
+	proAvailable?: boolean;
 	status:
 		| "trial"
 		| "active"
@@ -348,6 +359,7 @@ export interface Subscription {
 }
 export async function subscription(change?: {
 	action: BillingAction;
+	tier?: "starter" | "pro";
 	revision: number;
 }) {
 	const owner = account?.id;
@@ -363,7 +375,7 @@ export async function subscription(change?: {
 		resetting ||
 		owner !== account?.id ||
 		!["local", "stripe-test"].includes(result?.mode) ||
-		!["trial", "starter"].includes(result.plan) ||
+		!["trial", "starter", "pro"].includes(result.plan) ||
 		!Number.isSafeInteger(result.revision) ||
 		(result.endsAt !== null &&
 			!Number.isFinite(new Date(result.endsAt).getTime()))
@@ -371,3 +383,21 @@ export async function subscription(change?: {
 		throw new Error("Refresh to check your subscription.");
 	return result;
 }
+
+async function publications(method: string, item?: Publication) {
+	const id = account?.id;
+	const result = await json<Publication[]>(
+		"/api/account/intel",
+		method,
+		item,
+		true,
+		AbortSignal.timeout(15000),
+	);
+	if (!id || id !== account?.id || resetting || !Array.isArray(result))
+		throw Error("Reopen Intel to check your workspace.");
+	return result;
+}
+export const listPublications = () => publications("GET");
+export const savePublication = (item: Publication) => publications("PUT", item);
+export const removePublication = (item: Publication) =>
+	publications("DELETE", item);

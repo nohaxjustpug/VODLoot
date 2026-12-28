@@ -54,11 +54,14 @@ function run(name, args, extra = {}) {
 run("Private storage and queue limits", [
 	"--test",
 	"tests/host-safety.test.ts",
+	"tests/private-origin.test.ts",
 	"tests/workspace-backup.test.ts",
 	"tests/stripe-test.test.ts",
 	"tests/billing.test.ts",
 ]);
 run("Offline payment and restore checks", ["tests/stripe-lifecycle.mjs"]);
+run("Pro payment and restore checks", ["tests/stripe-lifecycle.mjs", "pro"]);
+run("Tester signup and Intel Lite", ["tests/intel-browser.mjs"]);
 for (const workers of ["1", "2"])
 	run("Six simultaneous uploads", ["tests/host-drill.mjs"], {
 		FIRSTCUT_WORKERS: workers,

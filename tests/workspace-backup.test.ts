@@ -69,6 +69,10 @@ test("online backup includes committed WAL data and restores only the saved poin
 		db.exec(
 			"INSERT INTO subscriptions(user_id,mode,status,ends_at,revision,attempt,checkout) VALUES('one','stripe-test','active',9000000000000,2,'example','cs_test_demo')",
 		);
+		db.exec(`INSERT INTO tester_codes VALUES('invite','sample@example.invalid','test-digest');
+  INSERT INTO tester_grants VALUES('one');
+  INSERT INTO projects VALUES('one','project',1,'{}',2);
+  INSERT INTO publications VALUES('one','project','clip','TikTok','{"views":30}',2);`);
 		assert.ok(statSync(`${f.dbFile}-wal`).size > 0);
 		await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
 		assert.equal(statSync(f.snapshot).mode & 0o777, 0o600);
@@ -98,6 +102,18 @@ test("online backup includes committed WAL data and restores only the saved poin
 					.all()
 					.map((r) => r.id),
 				["one"],
+			);
+			assert.equal(
+				restored.prepare("SELECT * FROM tester_codes").get(),
+				undefined,
+			);
+			assert.equal(
+				restored.prepare("SELECT user_id FROM tester_grants").get()?.user_id,
+				"one",
+			);
+			assert.equal(
+				restored.prepare("SELECT payload FROM publications").get()?.payload,
+				'{"views":30}',
 			);
 			assert.equal(
 				restored.prepare("SELECT seconds FROM usage").get()?.seconds,
@@ -244,7 +260,7 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	const db = new DatabaseSync(f.dbFile);
 	try {
 		db.exec(
-			"DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
+			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
 		);
 		db.exec(
 			"INSERT INTO users VALUES('legacy','legacy@example.invalid','s','h')",
@@ -317,4 +333,37 @@ test("backup refuses missing, colocated, linked or readable keys", async (t) => 
 		/0600/,
 	);
 	assert.equal(existsSync(f.snapshot), false);
+});
+
+test("version 5 Starter archives restore through the Pro migration without upgrading users", async (t) => {
+	const f = fixture(t);
+	const db = new DatabaseSync(f.dbFile);
+	const { billingSchema } = await import("../server/billing.ts");
+	db.exec(
+		"DROP TABLE tester_codes; DROP TABLE tester_grants; DROP TABLE publications; DROP TABLE billing_events; DROP TABLE subscriptions;",
+	);
+	db.exec(billingSchema);
+	db.exec(`INSERT INTO users VALUES ('legacy','legacy@example.invalid','s','h');
+	INSERT INTO subscriptions(user_id,mode,status,ends_at,revision,attempt) VALUES ('legacy','local','active',4102444800000,1,'old');
+	PRAGMA user_version=5;`);
+	db.close();
+	await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
+	await restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+		keyFile: f.keyFile,
+	});
+	const api = createAccounts(f.restored);
+	api.close();
+	const copy = new DatabaseSync(join(f.restored, "accounts.sqlite"), {
+		readOnly: true,
+	});
+	try {
+		assert.equal(
+			copy.prepare("SELECT tier FROM subscriptions").get()?.tier,
+			"starter",
+		);
+		assert.equal(copy.prepare("SELECT * FROM tester_grants").get(), undefined);
+		assert.equal(copy.prepare("PRAGMA user_version").get()?.user_version, 6);
+	} finally {
+		copy.close();
+	}
 });

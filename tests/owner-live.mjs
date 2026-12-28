@@ -115,6 +115,12 @@ try {
 	const account = await sign(founder, ownerEmail, false);
 	assert.equal(account.id, initial.id);
 	assert.equal(account.owner, true);
+	await founder.getByRole("link", { name: "Settings", exact: true }).click();
+	await founder.getByText("Pro · Free owner access").waitFor();
+	assert.equal(await founder.locator("[data-billing]").count(), 0);
+	await founder.getByRole("link", { name: "Open Intel Lite" }).click();
+	await founder.getByText("No published posts yet").waitFor();
+	await founder.getByRole("link", { name: "Radar", exact: true }).click();
 	const cookie = (await founder.context().cookies()).find(
 		(c) => c.name === "firstcut_session",
 	);

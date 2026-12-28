@@ -45,7 +45,8 @@
     "stripe:invite": "FIRSTCUT_ACCOUNT_DIR=../.firstcut-stripe-sandbox node scripts/account-access.ts invite",
     "stripe:checkout": "node scripts/stripe-sandbox.ts checkout",
     "stripe:clock": "node scripts/stripe-sandbox.ts clock",
-    "test:plans": "node tests/plans-browser.mjs"
+    "test:plans": "node tests/plans-browser.mjs",
+    "test:intel": "node tests/intel-browser.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

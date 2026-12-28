@@ -5,7 +5,7 @@ import { extname, join, sep } from "node:path";
 import { accountDirectory } from "./accounts.ts";
 import type { Provider } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
-import { localOrigin } from "./local-origin.ts";
+import { localOrigin, privateOrigin } from "./local-origin.ts";
 import { checkSpeechSetup } from "./transcribe.ts";
 import { localTls, workspace } from "./workspace.ts";
 
@@ -48,6 +48,7 @@ export async function startHost(
 	provider?: Provider,
 	audio: "native" | "portable" = "portable",
 ) {
+	privateOrigin();
 	process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 	if (audio === "portable") process.env.FIRSTCUT_PORTABLE_AUDIO = "1";
 	const root = realpathSync(process.cwd());

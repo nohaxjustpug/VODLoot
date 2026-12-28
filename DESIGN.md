@@ -45,3 +45,9 @@ The times below are approximate playback positions. The middle column paraphrase
 | 0:34 | Hang opening quotation marks outside the text edge. | For a prominent quoted excerpt, align the first letter with subsequent lines. Keep the underlying transcript and exported quote exact. |
 
 For a design review, open the changed screen with real interface states and the original sample. Compare desktop and narrow mobile views, use the keyboard, and inspect the longest plausible content. Record the detail that affected the decision and what you observed. Apply tips about animation, gradients and shadows only where those treatments serve the screen.
+
+## Pro and Intel Lite
+
+Use the [Pro comparison](evidence/pro-plans.png) and [mobile plan list](evidence/mobile-plans.png) for the top tier. Reserve the ultraviolet edge, three short slashes and the crown containing the actual VODLoot bolt for Pro. Keep the plan name in text. Visitors see Pro first. During checkout preserve the selected tier and show pending or current status in words. Keep Trial and Starter prices and actions legible. Avoid popularity claims without evidence.
+
+The [tester form](evidence/tester-signup.png) states the free access terms at signup. Intel Lite uses compact totals, comparable bars and a two-post table. The [Intel screenshot](evidence/intel-sample.png) uses synthetic numbers entered during testing. The product should always open with an empty list for a new account.
