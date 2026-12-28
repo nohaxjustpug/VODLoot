@@ -1,9 +1,10 @@
+import { platforms, systems, platformIcon } from "./platforms.ts";
 const programs = {
 	testers: {
 		title: "Test VODLoot",
 		heading: "Bring your next <em>rough cut.</em>",
 		intro:
-			"We’re preparing our first round for Windows 11 x64. Invited testers get Pro for free, including Intel Lite. No card or subscription required.",
+			"We’re preparing invitations for Windows 11 x64 and Apple silicon Macs. Invited testers get Pro for free, including Intel Lite. No card or subscription required.",
 		steps: [
 			[
 				"Request an invite",
@@ -80,9 +81,9 @@ export function programPage(name: Program, email?: string) {
 	<h1>${p.heading}</h1><p class="intro">${p.intro}</p>${
 		name === "testers"
 			? `<details class="compat">
-	<summary>Check Windows requirements</summary>
-	<p>In <strong>Settings → System → About</strong>, look for an x64 processor. Your local Windows profile needs an encrypted NTFS drive and at least 4 GiB free after installation. This round excludes Windows on Arm and Mac.</p>
-	<p>The installer is unsigned. If Windows or your browser shows a warning, stop and keep your security settings on. <a href="/download.html#setup">Read the setup guide</a>.</p>
+	<summary>Check computer requirements</summary>
+	${systems.map((name) => `<p><strong>${platforms[name].system}</strong> · ${platforms[name].requirements} ${platforms[name].safety} <a href="/download.html#${name}">${platforms[name].label} setup guide</a></p>`).join("")}
+	<p>Keep at least 4 GiB free after installation, plus room for recordings and exports.</p>
 	</details>`
 			: ""
 	}</section>
@@ -95,7 +96,16 @@ export function programPage(name: Program, email?: string) {
 	<label for="focus">${p.label}</label>
 	<select id="focus" name="focus" required>
 	<option value="">Choose one</option>${p.options.map((v) => `<option>${v}</option>`).join("")}</select>
-	${name === "testers" ? '<label class="consent"><input type="checkbox" name="windows" value="11-x64-encrypted" required><span>I have a Windows 11 x64 PC with Device Encryption or BitLocker on.</span></label>' : ""}
+	${
+		name === "testers"
+			? `<fieldset class="platform-choice"><legend>Which computer will you use?</legend>
+	<div class="platform-switch">
+	${systems.map((name) => `<label><input type="radio" id="${name}" name="platform" value="${name}" required><span>${platformIcon(name)}${platforms[name].label}</span></label>`).join("")}
+	</div>
+	${systems.map((name) => `<label class="consent" hidden><input type="checkbox" name="${name}" value="${platforms[name].qualification}" required><span>${platforms[name].confirm}</span></label>`).join("")}
+	</fieldset>`
+			: ""
+	}
 	<label class="consent"><input type="checkbox" name="consent" value="${p.consent}" required><span>${p.consent}</span></label>
 	<p class="fine">${name === "testers" ? "Use the email you’ll sign up with. " : ""}Reply to opt out at any time. <a href="/privacy.html#interest">How we use your details</a></p>
 	<button class="primary" type="submit" disabled>${p.action} <span aria-hidden="true" class="arrow">→</span></button>

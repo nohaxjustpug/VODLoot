@@ -130,8 +130,10 @@ try {
 			if (["/testers.html", "/affiliates.html"].includes(path)) {
 				await page.locator("#email").fill("sample@example.org");
 				await page.locator("select").selectOption({ index: 1 });
-				if (path === "/testers.html")
+				if (path === "/testers.html") {
+					await page.locator("#windows").check();
 					await page.locator("[name=windows]").check();
+				}
 				await page.locator("[name=consent]").check();
 				await page.locator("button[type=submit]").click();
 				assert.match(
@@ -141,12 +143,14 @@ try {
 			}
 			if (path === "/download.html") {
 				assert.equal(
-					await page.locator(".download-copy .primary").getAttribute("href"),
-					"/testers.html",
+					await page
+						.locator("#windows .download-copy .primary")
+						.getAttribute("href"),
+					"/testers.html#windows",
 				);
 				assert.ok(
 					await page
-						.locator(".download-preview img")
+						.locator("#windows .download-preview img")
 						.evaluate((image) => image.complete && image.naturalWidth > 0),
 				);
 				assert.equal(
@@ -155,6 +159,45 @@ try {
 				);
 				assert.match(await page.locator("h1").innerText(), /Windows/);
 				assert.match(await page.locator("#setup").innerText(), /unsigned/);
+				const windows = page.getByRole("tab", { name: "Windows" });
+				const mac = page.getByRole("tab", { name: "Mac" });
+				assert.equal(await windows.getAttribute("aria-selected"), "true");
+				await windows.focus();
+				await page.keyboard.press("ArrowRight");
+				assert.equal(await mac.getAttribute("aria-selected"), "true");
+				assert.equal(
+					await mac.evaluate((el) => document.activeElement === el),
+					true,
+				);
+				assert.equal(await page.locator("#windows").isVisible(), false);
+				assert.equal(new URL(page.url()).hash, "#mac");
+				assert.equal(
+					await page.locator("#mac .primary").getAttribute("href"),
+					"/testers.html#mac",
+				);
+				assert.ok(
+					await page
+						.locator("#mac img")
+						.evaluate((image) => image.complete && image.naturalWidth > 0),
+				);
+				assert.match(
+					await page.locator("#mac-setup").innerText(),
+					/Gatekeeper/,
+				);
+				await inspect("download-mac", width);
+				await page.keyboard.press("Tab");
+				assert.ok(
+					await page
+						.locator("#mac .primary")
+						.evaluate((element) => document.activeElement === element),
+				);
+				await page.keyboard.press("Shift+Tab");
+				await page.keyboard.press("Home");
+				assert.equal(await windows.getAttribute("aria-selected"), "true");
+				await mac.click();
+				await page.goBack();
+				await page.locator("#windows").waitFor();
+				assert.equal(await windows.getAttribute("aria-selected"), "true");
 				const faq = page.locator("details").first();
 				const question = faq.locator("summary");
 				await question.focus();
@@ -320,6 +363,7 @@ try {
 				const requirements = page.locator(".compat[open]");
 				assert.match(await requirements.innerText(), /NTFS/);
 				assert.match(await requirements.innerText(), /unsigned/);
+				assert.match(await requirements.innerText(), /FileVault/);
 				await inspect("tester-requirements", width);
 				await page.keyboard.press("Enter");
 				assert.equal(await requirements.count(), 0);
@@ -333,6 +377,10 @@ try {
 			assert.equal(posted.length, start);
 			await page.locator("[name=consent]").check();
 			if (program === "testers") {
+				await send.click();
+				assert.equal(posted.length, start);
+				await page.locator("#windows").check();
+				assert.equal(await page.locator("[name=mac]").isDisabled(), true);
 				await send.click();
 				assert.equal(posted.length, start);
 				await page.locator("[name=windows]").check();
@@ -386,10 +434,12 @@ try {
 				"email",
 				"focus",
 				"form-name",
-				...(program === "testers" ? ["windows"] : []),
+				...(program === "testers" ? ["platform", "windows"] : []),
 			]);
-			if (program === "testers")
+			if (program === "testers") {
 				assert.equal(data.get("windows"), "11-x64-encrypted");
+				assert.equal(data.get("platform"), "windows");
+			}
 			assert.equal(data.get("bot-field"), "");
 			assert.equal(data.get("form-name"), program);
 			assert.equal(data.get("email"), "sample+trial@example.org");
@@ -409,6 +459,34 @@ try {
 	console.log(
 		"PASS local preview, unconfigured email fallback, simulated Netlify opt-ins, validation, failure, retry and success. No delivery.",
 	);
+	await page.goto(`${base}/download#mac-setup`);
+	await settleNavigation();
+	await page.locator("#mac-setup").waitFor();
+	await page.locator("#mac .primary").click();
+	await settleNavigation();
+	assert.equal(await page.locator("#mac").isChecked(), true);
+	assert.equal(await page.locator("[name=windows]").isDisabled(), true);
+	await inspect("tester-mac", 1280);
+	await page.locator("[name=mac]").check();
+	await page.locator("#windows").check();
+	assert.equal(await page.locator("[name=mac]").isChecked(), false);
+	await page.locator("#mac").check();
+	await page.locator("#email").fill("mac+trial@example.org");
+	await page.locator("select").selectOption({ index: 2 });
+	await page.locator("[name=consent]").check();
+	const beforeMac = posted.length;
+	await page.locator("button[type=submit]").click();
+	assert.equal(posted.length, beforeMac);
+	await page.locator("[name=mac]").check();
+	await page.locator("button[type=submit]").click();
+	await page.getByRole("status").filter({ hasText: "Request sent" }).waitFor();
+	assert.equal(posted.length, beforeMac + 1);
+	assert.equal(posted.at(-1).get("platform"), "mac");
+	assert.equal(posted.at(-1).get("mac"), "apple-silicon-filevault");
+	assert.equal(posted.at(-1).has("windows"), false);
+	console.log(
+		"PASS Mac and Windows slides, history, keyboard, deep links, confirmation reset and separate tester requests.",
+	);
 	const configured = publicFiles({
 		origin: "https://vodloot.com",
 		email: "support@vodloot.com",
@@ -423,7 +501,9 @@ try {
 		await page.locator("header nav a[href='/download.html']").click();
 		assert.equal(page.url(), `${base}/download.html`);
 		assert.equal(
-			await page.locator(".download-copy .primary").getAttribute("href"),
+			await page
+				.locator("#windows .download-copy .primary")
+				.getAttribute("href"),
 			"https://app.vodloot.com/#desktop",
 		);
 		assert.equal(
@@ -434,6 +514,12 @@ try {
 			"https://app.vodloot.com/#desktop",
 		);
 		await inspect("configured-windows", width);
+		await page.getByRole("tab", { name: "Mac" }).click();
+		assert.equal(
+			await page.locator("#mac .download-copy .primary").getAttribute("href"),
+			"https://app.vodloot.com/#desktop",
+		);
+		await inspect("configured-mac", width);
 	}
 	console.log(
 		"PASS account link in configured previews only. No account service or installer requested.",

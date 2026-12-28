@@ -1,3 +1,4 @@
+import { download } from "./download.ts";
 import { analyze, parseTranscript, SAMPLE } from "../src/engine.ts";
 import { offers, planSummary, proCrown } from "../src/plans.ts";
 import {
@@ -91,7 +92,7 @@ const home = (app = false) => `<div class="hero">
  <h1>Stop watching hours of footage to find <em>one moment.</em></h1>
  <p class="intro">Find highlights in streams and podcasts you have permission to clip. VODLoot transcribes the audio, ranks moments and exports your picks on your computer.</p>
  <div class="actions">${primary(app)}<button type="button" class="secondary" data-open>Explore sample</button></div>
- <p class="caption">Invited testers get Pro for free. No card required. <a href="/download.html">Windows beta details</a></p>
+ <p class="caption">Invited testers get Pro for free. No card required. Beta details for <a href="/download.html#windows">Windows</a> and <a href="/download.html#mac">Mac</a>.</p>
  </section>${demo()}</div>
  <section id="workflow" class="workflow"><div><p class="mono light">How it works</p><h2>From source to shortlist.</h2></div>
  <ol>${[
@@ -118,52 +119,13 @@ const home = (app = false) => `<div class="hero">
  <a href="/affiliates.html"><span>Future affiliates</span><span>Share editing tips with an audience? Get the referral details when they’re ready.</span>${arrow}</a></section>
  ${planSummary("/pricing.html")}`;
 
-function download(app = false) {
-	const account = app
-		? `<a class="primary" href="https://app.vodloot.com/#desktop">Open account ${arrow}</a>`
-		: `<a class="primary" href="/testers.html">Request an invite ${arrow}</a>`;
-	return `<section class="hero download-guide">
- <div class="download-copy">
- <p class="mono light">Desktop / Planned private beta</p>
- <h1>VODLoot <em>for Windows.</em></h1>
- <p class="intro">Go from a long recording to a shortlist of clips. Transcribe, trim and export without uploading your footage.</p>
- <p class="download-platform">Windows 11 x64 <span aria-hidden="true">·</span> Encrypted drive <span aria-hidden="true">·</span> 4&nbsp;GiB&nbsp;free after install</p>
- <div class="actions">${account}<a class="secondary" href="/#sample">Explore sample</a></div>
- <p class="caption">Public downloads are closed. Invitations include free Pro access during testing. No card required.</p>
- </div>
- <figure class="download-preview">
- <a href="/desktop-radar.png" aria-label="View the full-size Mac app preview"><img src="/desktop-radar.png" alt="Radar showing three suggested highlights on the sample transcript timeline" width="2880" height="1782"></a>
- <figcaption class="spread"><span>Radar · Mac preview</span><a href="/desktop-radar.png">Full size <span aria-hidden="true">↗</span></a></figcaption>
- </figure></section>
- <section class="workflow" id="setup">
- <div><p class="mono light">For invited testers</p><h2>Set up your PC.</h2>
- <p>Link one computer at a time. You’ll need internet access for activation and to renew your license at least once every 24 hours.</p>
- <p><a href="/support.html#access">Help with an invitation</a></p></div>
- <ol>
- <li><span class="time">01</span><div><h3>Use your invitation</h3>
- <p>While signed out, open your one-time invitation within 24 hours. Register with the invited email. Check that <strong>Desktop</strong> shows free Pro access.</p></div></li>
- <li><span class="time">02</span><div><h3>Check the installer</h3>
- <p>In Desktop, select <strong>Download for Windows</strong>, then <strong>Check downloaded file</strong>. Choose the saved installer. This preview is unsigned. If the check fails, a warning appears or Windows asks for administrator access, stop and <a href="/support.html#contact">contact support</a>. Otherwise, run Setup in your own Windows account.</p></div></li>
- <li><span class="time">03</span><div><h3>Link your device</h3>
- <p>In the app, choose <strong>License → Get link code</strong>. Enter the code shown on your PC in ${app ? '<a href="https://app.vodloot.com/#desktop">Desktop</a>' : "the Desktop section"} of your web account and choose <strong>Approve device</strong> within 10 minutes. Only approve your own PC. Back in the app, select <strong>Refresh license</strong> if Pro hasn’t appeared.</p></div></li>
- </ol></section>
- <section class="download-help" aria-labelledby="compatibility">
- <h2 id="compatibility">Before you install</h2>
- <details><summary>Will it work on my computer?</summary><p>We’re preparing the first round for Windows 11 on x64 processors. Check <strong>Settings → System → About → System type</strong>. Use a local NTFS drive with Device Encryption or BitLocker on. Leave at least 4 GiB free after installation, plus room for recordings and exports. There’s no tester download for Mac or Windows on Arm.</p></details>
- <details><summary>What happens to my recordings?</summary><p>The app processes media on your PC. Keep your source recordings for future edits. Desktop projects are stored locally and don’t sync to your web account. <a href="/privacy.html">Read about your data</a>.</p></details>
- <details><summary>Can I move to another PC?</summary><p>In your web account, open Desktop and choose <strong>Unlink device</strong>. Link your new PC using its own code. Your projects stay on the previous PC. Uninstalling the app leaves them there, too.</p></details>
- <details><summary>Do testers need a subscription?</summary><p>No. A tester invitation includes Pro during testing. It never starts a paid subscription. <a href="/pricing.html">Compare plan limits</a>.</p></details>
- <details><summary>What if SmartScreen blocks the app?</summary><p>Cancel the installation, leave your security settings in place and <a href="/support.html#contact">contact support</a>. Include the message you see, without sharing your activation code or invitation.</p></details>
- </section>`;
-}
-
 const pricing = (
 	app = false,
 ) => `<section class="page"><p class="mono light">Plans / USD</p><h1>Plans and pricing.</h1>
 <p class="intro">Invited testers get Pro for free. Paid subscriptions are planned and unavailable for purchase today.</p>
 <div class="prices">${[offers.pro, offers.starter, { name: "Trial", price: "$0", recording: maxRecordingMinutes, monthly: trialMonthlyMinutes, description: "Try the full clipping workflow on shorter recordings." }].map((o, i) => `<section class="offer ${!i ? "featured" : ""}"><h2>${o.name}${!i ? proCrown : ""}</h2><p class="money"><strong>${o.price}</strong> ${i === 2 ? "No card required" : "USD / month"}</p><p>${o.description}</p><dl><dt>Per recording</dt><dd>${o.recording} min</dd><dt>Per month</dt><dd>${o.monthly.toLocaleString("en-US")} min</dd></dl></section>`).join("")}</div>
 <div class="measure"><h2>What’s included</h2><p>Every plan includes English transcription, Radar, Vault and clip exports. The source file limit is ${recordingSizeLabel}. Each workspace can save up to 20 projects and 32 MiB of project records. Transcription minutes reset on the first of each month at 00:00 UTC. Changing plans preserves usage for that month.</p>
-<p>Pro adds Intel Lite for manually tracking published clips. The <a href="/download.html">Windows preview</a> uses your web account to check access. When free tester access ends, your account returns to Trial. You won’t be charged.</p>
+<p>Pro adds Intel Lite for manually tracking published clips. The <a href="/download.html">Windows and Mac previews</a> use your web account to check access. When free tester access ends, your account returns to Trial. You won’t be charged.</p>
 <p>Planned monthly prices exclude applicable tax. You would choose a plan in your web account and pay through Stripe. Paid plans would renew monthly until canceled. <a href="/billing.html">Review billing and cancellation</a>.</p>
 ${primary(app)}</div></section>`;
 
@@ -178,7 +140,7 @@ function articles(contact: string) {
  <p>Public signup is closed. Your private link works once within 24 hours. Open it while signed out, use the email it was issued for and choose a password. If you refresh before signing up, reopen the original link. Keep it private.</p>
  <p>During testing you get Pro features for free. You won’t need a payment method. If a link has expired, request a replacement from your inviter.</p>
  <h2 id="desktop">Desktop access</h2>
- <p>See the <a href="/download.html#setup">Windows setup guide</a> for installation and activation. Link only a PC you control. Check that your web account uses the invited email before entering the code displayed in the app. If you expected free tester access and see a request to pay, stop and contact support.</p>
+ <p>Follow the setup guide for <a href="/download.html#setup">Windows</a> or <a href="/download.html#mac-setup">Mac</a>. Link only a computer you control. Check that your web account uses the invited email before entering the code displayed in the app. If you expected free tester access and see a request to pay, stop and contact support.</p>
  <h2 id="feedback">Tell us about your test</h2>
  <p>In the app, go to <strong>Settings → Write feedback</strong>. Tell us what you hoped to find, what Radar missed, or where an export got stuck. Leave out names, links and private footage details. Choose <strong>Download answers</strong> to keep a copy or <strong>Share with owner</strong> to send feedback. Sharing a usage summary is optional.</p>
  <p>To withdraw feedback and usage summaries, open <strong>Desktop → Shared feedback and usage → Remove shared data</strong> in your web account.</p>
@@ -203,9 +165,9 @@ function articles(contact: string) {
 			`
  <h2>Public sample</h2><p>The sample uses an original transcript. You can explore it without an account. We do not add advertising trackers, analytics scripts or media uploads to this site. Netlify receives connection information such as your IP address when delivering the site.</p>
  <h2 id="interest">Tester and affiliate requests</h2>
- <p>Netlify hosts this site and stores submissions. Its spam checks use Akismet. When you submit a form we receive your email, your answer about editing or your audience, confirmation of Windows compatibility for tester requests, and your permission to contact you about that program. Our inbox uses Zoho Mail. Hosting, spam and mail providers process connection and delivery information such as IP addresses.</p>
+ <p>Netlify hosts this site and stores submissions. Its spam checks use Akismet. When you submit a form we receive your email, your answer about editing or your audience, your Windows or Mac choice and compatibility confirmation for tester requests, and your permission to contact you about that program. Our inbox uses Zoho Mail. Hosting, spam and mail providers process connection and delivery information such as IP addresses.</p>
  <p>We use your request to review interest and contact you about the program you chose. Each list is separate. You can withdraw by replying to a message or <a href="/support.html#contact">contacting support</a>. We remove requests from our active lists and notification inbox when you withdraw or when we finish reviewing the program. Providers may keep separate security logs and backups.</p>
- <h2>Private accounts</h2><p>InterServer hosts the account service. VODLoot stores your email, a password hash, device link and plan status to sign you in and verify your license. An essential secure session cookie lasts up to 12 hours. Security and operational records help investigate failed sign-ins and service issues. The app tracks transcription limits locally on your PC.</p>
+ <h2>Private accounts</h2><p>InterServer hosts the account service. VODLoot stores your email, a password hash, device link and plan status to sign you in and verify your license. An essential secure session cookie lasts up to 12 hours. Security and operational records help investigate failed sign-ins and service issues. The app tracks transcription limits locally on your PC or Mac.</p>
  <h2>Sharing feedback</h2>
  <p>Download answers to keep a private copy. Only “Share with owner” sends answers to VODLoot. The latest response is tied to your account for up to 90 days. The owner sees comments without account names, so avoid identifying details. You can also include a monthly desktop summary of transcription time and project count. We keep these summaries for up to six calendar months. Remove both from Desktop in your web account. Previously created encrypted backups may retain older copies until they expire.</p>
  <h2>Desktop app and licenses</h2>
@@ -214,7 +176,7 @@ function articles(contact: string) {
  <h2>Recordings and projects</h2><p>During this desktop beta, the account server does not receive your media or projects. VODLoot prepares temporary audio on your computer for transcription and retries, then schedules it for cleanup.</p>
  <p>Whisper transcribes speech on your computer. Radar ranks transcript passages. Your workspace keeps project titles, transcripts, highlights, notes, edits, feedback and usage. An edit can retain the source filename, size, duration and a fingerprint to recognize your file. Intel Lite saves the links and metrics you enter. It doesn’t sign in to social networks.</p>
  <h2>Access and retention</h2><p>In web <strong>Settings</strong> you can export or delete your web account data. This includes feedback and usage summaries you shared. Earlier encrypted backups, downloads and operational totals have separate lifetimes.</p>
- <p>On your PC, finish or cancel active imports and use <strong>Settings → Project data → Delete project</strong> to remove individual projects. Uninstalling VODLoot leaves local project data in your Windows profile. Completed recording job history is eligible for cleanup after 30 days. You control the original recordings and exported files.</p>
+ <p>On your PC or Mac, finish or cancel active imports and use <strong>Settings → Project data → Delete project</strong> to remove individual projects. Uninstalling VODLoot leaves local project data in your Windows or macOS profile. Completed recording job history is eligible for cleanup after 30 days. You control the original recordings and exported files.</p>
  <p>Invited testers do not enter payment details.</p>
  <p>For access, correction or deletion help, <a href="/support.html#contact">contact support</a>. Don’t include private recordings in your message.</p>`,
 		],
@@ -223,7 +185,7 @@ function articles(contact: string) {
 			"VODLoot is an invitation-only tool for finding, reviewing and exporting highlights.",
 			`
  <h2>Joining a list</h2><p>Use your own email. Requesting an invitation doesn’t guarantee access. Affiliate interest is optional and creates no partnership, payment or permission to represent VODLoot. A future referral program would have separate terms.</p>
- <h2>Access</h2><p>Keep your account, invitation and activation codes private. Use your desktop license only on your own device. Don’t redistribute the private installer. Stay within the <a href="/pricing.html">recording and usage limits</a>. Testing is free and may end. Export important work and keep your original recordings.</p>
+ <h2>Access</h2><p>Use the Windows or Mac preview only through a private invitation. Keep your account, invitation and activation codes private. Use your desktop license only on your own device. Don’t redistribute the private installer. Stay within the <a href="/pricing.html">recording and usage limits</a>. Testing is free and may end. Export important work and keep your original recordings.</p>
  <h2>Content and permission</h2><p>Only use material you own or have permission to process. Obtain any permissions needed for the people, speech and music in it. You keep your rights in your material and allow VODLoot to process and store it to provide the service.</p>
  <p>Do not bypass platform controls, infringe rights, submit unlawful material, attack the service or attempt to access someone else’s workspace. Access can be restricted to protect users or investigate misuse.</p>
  <h2>Review before sharing</h2><p>Transcription and highlight suggestions can be wrong. Check the source and surrounding context before exporting or publishing. You decide what to publish and where. VODLoot does not guarantee audience results, eligibility or earnings.</p>
@@ -264,13 +226,13 @@ export function pages(details?: PublicDetails) {
 	add(
 		"index.html",
 		"Find highlights in your recordings",
-		"Find timestamped highlights, trim clips and export video on your PC from recordings you have permission to use.",
+		"Find timestamped highlights, trim clips and export video on your PC or Mac from recordings you have permission to use.",
 		home(details?.app),
 	);
 	add(
 		"download.html",
-		"VODLoot for Windows | Private beta",
-		"Check Windows 11 x64 requirements, request access to the private preview and learn how to install VODLoot and link your desktop license.",
+		"VODLoot for Windows and Mac | Private beta",
+		"Check Windows 11 x64 and Apple silicon Mac requirements, request access to the private preview and learn how to install VODLoot and link your desktop license.",
 		download(details?.app),
 	);
 	add(

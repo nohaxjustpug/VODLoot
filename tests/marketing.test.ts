@@ -35,6 +35,7 @@ test("only labeled sample, public assets and beta copy reach the standalone site
 		"vodloot-icon.png",
 		"vodloot-preview.png",
 		"vodloot.svg",
+		"windows-radar.png",
 	]);
 	assert.equal(files.get("sample.vtt"), SAMPLE);
 	const html = [...files.values()]
@@ -90,7 +91,7 @@ test("review builds require explicit public fields and exclude draft labels and 
 	assert.match(String(future.get("index.html")), /https:\/\/app.vodloot.com/);
 	assert.match(String(site.get("_headers")), /form-action 'self'/);
 	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 9);
-	assert.equal(site.size, 22);
+	assert.equal(site.size, 23);
 	for (const name of ["testers", "affiliates"]) {
 		const doc = String(site.get(`${name}.html`));
 		assert.ok(
@@ -176,16 +177,46 @@ test("desktop setup never publishes an installer and only links an approved acco
 		const files = publicFiles({ ...config, app });
 		const guide = String(files.get("download.html"));
 		assert.equal(files.has("desktop-radar.png"), true);
+		assert.equal(files.has("windows-radar.png"), true);
 		assert.match(guide, /Windows 11 x64/);
 		assert.match(guide, /BitLocker/);
 		assert.match(guide, /SmartScreen/);
 		assert.match(guide, /unsigned/);
-		assert.doesNotMatch(guide, /Apple silicon|DMG|Run anyway/);
+		assert.doesNotMatch(guide, /Run anyway|Open anyway|disable Gatekeeper/i);
+		for (const label of [
+			"Apple silicon",
+			"macOS 14.0",
+			"FileVault",
+			"ad hoc signature",
+			"Apple hasn’t notarized",
+			"Gatekeeper",
+			"drag VODLoot to Applications",
+			"Download for Mac",
+			"Download for Windows",
+		])
+			assert.ok(guide.includes(label), label);
+		for (const name of ["mac", "windows"]) {
+			assert.equal(guide.includes(`href="/testers.html#${name}"`), !app);
+			assert.ok(
+				String(files.get("index.html")).includes(
+					`href="/download.html#${name}"`,
+				),
+			);
+			assert.ok(
+				String(files.get("testers.html")).includes(
+					`name="platform" value="${name}" required`,
+				),
+			);
+		}
 		assert.match(
 			String(files.get("testers.html")),
 			/name="windows" [^>]*required/,
 		);
-		assert.doesNotMatch(String(files.get("affiliates.html")), /name="windows"/);
+		assert.match(String(files.get("testers.html")), /name="mac" [^>]*required/);
+		assert.doesNotMatch(
+			String(files.get("affiliates.html")),
+			/name="(windows|mac|platform)"/,
+		);
 		assert.match(guide, /Public downloads are closed/);
 		assert.match(guide, /free Pro access/);
 		assert.match(guide, /code shown on your PC/);

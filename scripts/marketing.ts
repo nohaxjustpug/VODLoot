@@ -73,6 +73,7 @@ export function publicFiles(details?: PublicDetails) {
 	for (const name of ["vodloot.svg", "vodloot-preview.png", "vodloot-icon.png"])
 		files.set(name, readFileSync(join("public", name)));
 	files.set("desktop-radar.png", readFileSync("marketing/desktop-radar.png"));
+	files.set("windows-radar.png", readFileSync("marketing/windows-radar.png"));
 	const tokens = readFileSync("style.css", "utf8").match(
 		/^:root\s*\{[^}]+\}/,
 	)?.[0];
