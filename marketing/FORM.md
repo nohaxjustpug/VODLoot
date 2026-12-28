@@ -1,6 +1,6 @@
 # VODLoot Founding Testers — form build sheet
 
-**Draft. Not published.** Founder-approved Tally Free (2026-12-27): unlimited forms/responses and URL hidden fields under its current fair-use policy; verify terms and privacy. Alternative: Google Forms with manually prefilled Community code and restricted response sheet. No new account created or provider connected. A form on the main website can be linked/embedded later after approved hosting work.
+**Draft. Not published.** Founder-approved Tally Free (2026-12-27): unlimited forms/responses and URL hidden fields under its current fair-use policy; verify terms and privacy. Alternative: Google Forms with manually prefilled Community code and restricted response sheet. Tally is connected and the founder reports the account email has been switched to the VODLoot business email. The private draft is saved at https://tally.so/forms/EqLzLX. A form on the main website can be linked/embedded later after approved hosting work.
 
 ## Public copy (review before publication)
 **The stream ended. The hunt starts now.**
@@ -9,7 +9,7 @@ VODLoot helps independent clippers identify worthwhile moments in long recording
 ## Fields
 | Question | Type | Required | Choices / details |
 |---|---|---|---|
-| Are you at least 18 years old? | single select | yes | Yes / No; end form immediately if No and do not collect contact details |
+| Are you at least 18 years old? | single select | yes | Yes / No; disable submission and display adult-only notice if No; verify the Next button is blocked in preview |
 | What best describes you? | single select | yes | Paid campaign clipper; independent clipper/editor; creator clipping own content; small clipping team; learning to clip; other |
 | How often have you clipped in the last 30 days? | single select | yes | Daily; 3–5 days/week; 1–2 days/week; once or twice; not yet |
 | What content do you typically have permission to clip? | multiple select | yes | Streams; podcasts; interviews; gaming; other; none yet |
@@ -27,10 +27,17 @@ VODLoot helps independent clippers identify worthwhile moments in long recording
 | community | hidden | no | non-personal code d001 |
 | variant | hidden | no | time, moments or workflow |
 
-Hide all fields after age No; ensure no response is stored in the no path if possible, and delete any nonqualifying records promptly. Don't request DOB, legal name, financial info, source recordings, client details, account passwords, payment details or social analytics access.
+The saved age No rule disables submission; verify in preview that the respondent cannot advance to contact fields. Ensure no response is stored in the No path and delete any nonqualifying records promptly. Don't request DOB, legal name, financial info, source recordings, client details, account passwords, payment details or social analytics access.
 
-## Draft privacy notice — replace bracketed text before publication
-VODLoot uses this information to decide who to contact about the beta, arrange testing and, only with separate permission, discuss a possible affiliate pilot. [Provider name] processes responses for us; see [provider privacy link]. We restrict response access to authorized VODLoot operators. We propose deleting unselected applications after 90 days, retaining selected candidate contact details only for the active beta and agreed follow-up, and deleting upon request subject to required obligations. Contact [VODLoot-controlled email] for access, correction or deletion requests. No public response sheet, no selling applicant information, no unsolicited marketing. Final policy and actual retention implementation require founder review.
+## Draft privacy notice — founder review required
+VODLoot uses this information to decide who to contact about the beta, arrange testing and, only with separate permission, discuss a possible affiliate pilot. Tally processes responses for us; see https://tally.so/help/data-processing-agreement. We restrict response access to authorized VODLoot operators. We propose deleting unselected applications after 90 days, retaining selected candidate contact details only for the active beta and agreed follow-up, and deleting upon request subject to required obligations. Contact privacy@vodloot.com for access, correction or deletion requests. No public response sheet, no selling applicant information, no unsolicited marketing. Final policy and actual retention implementation require founder review.
+
+## Implementation status (2026-12-27)
+- Saved draft: https://tally.so/forms/EqLzLX (editor link, not a public responder link).
+- Configured three application pages plus thank-you page, hidden attribution fields, age No submission block, conditional optional affiliate questions, separate required beta consent and optional affiliate consent, duplicate submission setting by email, progress bar and dark/lavender styling. The saved block ledger was checked; interactive preview and dummy submission/export have not yet been tested.
+- Founder confirmed privacy@vodloot.com; proposed 90-day retention for unselected applications and active beta/opted-in follow-up for selected applicants still requires approval and manual enforcement. No new paid Tally feature added. No applications solicited.
+- 15% affiliate commission remains the planned pilot rate, not advertised as a live offer in the beta application. Final terms and public claims require review.
+- Attribution example after publication: append `?source=discord&community=d001&variant=time` to verified responder URL, using the zero-padded prospect ID (d001–d043). Keep exact post variant and community recorded; no personal identifiers in query strings.
 
 ## Build in Tally
 1. Sign into a founder-approved existing account or set up Tally using the verified VODLoot business email after domain registration and Zoho Mail configuration. Create new blank form; copy public copy above. Add fields and conditional logic for age and optional social profile. Add a visible privacy notice and consent; do not use an unconfigured address.
