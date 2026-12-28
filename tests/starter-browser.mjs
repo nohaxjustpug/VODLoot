@@ -171,6 +171,7 @@ try {
 			.fill("Disposable QA only 981!");
 		await button("Create account").click();
 		await page.getByRole("heading", { name: "Radar", exact: true }).waitFor();
+		await page.getByRole("link", { name: "VODLoot Radar", exact: true }).waitFor();
 		const session = () =>
 			page.evaluate(
 				async () => await (await fetch("/api/account/session")).json(),
