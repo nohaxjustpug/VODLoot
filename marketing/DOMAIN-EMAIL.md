@@ -2,7 +2,7 @@
 
 ## Decisions and current status
 - Founder approved Tally Free and proposed 15% affiliate commission (existing first-three-paid-months structure unchanged; no live referral program or payouts approved).
-- Domain candidate: vodloot.com, reported available/non-premium through Namecheap EPP and absent from Verisign .com RDAP on 2026-12-27. This does not guarantee availability at purchase. No domain acquired.
+- Founder reports vodloot.com is now registered and Zoho Mail mailboxes/configuration are set up. Registrar, actual costs, address inventory and mail delivery/authentication have not been independently verified in this session.
 - Prefer Spaceship: advertised .com $9.48 first year + $0.20 ICANN fee = $9.68; current renewal $10.68 + $0.20 = $10.88/year. Namecheap quoted $12.08 first year and $19.98 renewal (check applicable fees). .xyz costs less initially but renews higher at Spaceship. Do not assume standard price is final checkout price; no add-ons, purchases or accounts until approved.
 - A preliminary live USPTO phrase search for VODLoot and VOD LOOT returned zero results. This is NOT comprehensive clearance; search similar marks, common-law use, app/social namespaces and get appropriate legal review before significant brand spend or launch.
 - Conventional .com registration is renewable, not perpetual. Do not purchase multiple years or recurring extras without approval.
@@ -20,7 +20,7 @@
 5. Send and receive one labeled test between authorized accounts. Confirm SPF, DKIM and DMARC in received headers. Verify aliases and owner access. No external outreach yet.
 
 ## Tally
-Once hello@vodloot.com is operational, use it to create or authorize VODLoot's Tally Free account. Review Tally terms and privacy, create the private draft per FORM.md, replace privacy placeholders, test dummy data then remove dummy. Use tally.so responder link; custom Tally-branded domain is Pro, unnecessary at this stage. A site embed can be added later after hosting approval. Keep submission access restricted and manually apply retention. Get approval for form publication and exact first community/link/message, then require moderator permission before posting. No mass outreach.
+Founder authorized account creation and reports Zoho Mail setup complete. Confirm preferred business mailbox and connect the Tally integration through the founder's authentication flow. No Tally account or form has been created by this agent yet. Once hello@vodloot.com (or the founder-confirmed business address) is operational, use it to create or authorize VODLoot's Tally Free account. Review Tally terms and privacy, create the private draft per FORM.md, replace privacy placeholders, test dummy data then remove dummy. Use tally.so responder link; custom Tally-branded domain is Pro, unnecessary at this stage. A site embed can be added later after hosting approval. Keep submission access restricted and manually apply retention. Get approval for form publication and exact first community/link/message, then require moderator permission before posting. No mass outreach.
 
 ## Evidence / official references
 - https://www.spaceship.com/domains/ (price list, accessed 2026-12-27)
