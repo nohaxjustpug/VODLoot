@@ -4,9 +4,10 @@ import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import Stripe from "stripe";
-import { starterCents } from "../src/recording-limits.ts";
+import { starterCents, proCents } from "../src/recording-limits.ts";
 
 export const binary = resolve(".tools/stripe");
+// The existing Stripe test profile and price lookup key predate the VODLoot name.
 export const profile = ["--project-name", "firstcut", "--color", "off"];
 export const cliEnv = {
 	HOME: process.env.HOME,
@@ -74,7 +75,7 @@ export function cliArguments(
 				/^(POST \/v1\/refunds|DELETE \/v1\/subscriptions\/sub_[A-Za-z0-9]+)$/.test(
 					path,
 				)) ||
-			((scope === "probe" || scope === "checkout") &&
+			((scope === "probe" || scope === "checkout" || scope === "app") &&
 				/^POST \/v1\/checkout\/sessions\/cs_test_[A-Za-z0-9]+\/expire$/.test(
 					path,
 				))
@@ -124,24 +125,37 @@ export async function sandboxClient(
 		telemetry: false,
 		httpClient: Stripe.createFetchHttpClient(transport),
 	});
+	const starterKey = "firstcut_starter_usd_monthly_v1";
+	const proKey = "vodloot_pro_usd_monthly_v1";
 	const prices = await stripe.prices.list({
-		lookup_keys: ["firstcut_starter_usd_monthly_v1"],
+		lookup_keys: [starterKey, proKey],
 		active: true,
-		limit: 2,
+		limit: 3,
 	});
-	const price = prices.data[0];
+	const price = prices.data.find((p) => p.lookup_key === starterKey);
+	const proPrice = prices.data.find((p) => p.lookup_key === proKey);
+	function valid(p: Stripe.Price, cents: number) {
+		return (
+			p.active &&
+			p.livemode === false &&
+			p.currency === "usd" &&
+			p.unit_amount === cents &&
+			p.tax_behavior === "exclusive" &&
+			p.recurring?.interval === "month" &&
+			p.recurring.interval_count === 1
+		);
+	}
 	if (
-		prices.data.length !== 1 ||
 		prices.has_more ||
-		!price.active ||
-		price.livemode !== false ||
-		price.currency !== "usd" ||
-		price.unit_amount !== starterCents ||
-		price.tax_behavior !== "exclusive" ||
-		price.recurring?.interval !== "month" ||
+		prices.data.length !== (proPrice ? 2 : 1) ||
+		!price ||
+		!valid(price, starterCents) ||
+		(proPrice && !valid(proPrice, proCents)) ||
 		(process.env.FIRSTCUT_STRIPE_PRICE_ID &&
-			process.env.FIRSTCUT_STRIPE_PRICE_ID !== price.id)
+			process.env.FIRSTCUT_STRIPE_PRICE_ID !== price.id) ||
+		(process.env.FIRSTCUT_STRIPE_PRO_PRICE_ID &&
+			process.env.FIRSTCUT_STRIPE_PRO_PRICE_ID !== proPrice?.id)
 	)
-		throw Error("This sandbox does not have the expected Starter price.");
-	return { stripe, price: price.id };
+		throw Error("This sandbox does not have the expected subscription prices.");
+	return { stripe, price: price.id, proPrice: proPrice?.id };
 }

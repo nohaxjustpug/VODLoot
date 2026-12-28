@@ -166,13 +166,29 @@ async function run() {
 		mode !== "checkout"
 	)
 		throw Error("Unknown rehearsal.");
-	const { stripe, price } = await sandboxClient(mode);
-	console.log("Verified FIRSTCUT Starter in Stripe test mode.");
+	const tier = process.argv[3] ?? "starter";
+	if (
+		tier !== "starter" &&
+		(tier !== "pro" ||
+			(mode !== "checkout" && mode !== "probe" && mode !== "clock"))
+	)
+		throw Error("Unexpected tier.");
+	const { stripe, price, proPrice } = await sandboxClient(mode);
+	if (tier === "pro" && !proPrice) throw Error("Pro price unavailable.");
+	console.log(
+		proPrice
+			? "Verified Starter and Pro prices for VODLoot in Stripe test mode."
+			: "Verified Starter price only. Pro checkout is disabled.",
+	);
 	if (mode === "clock") {
 		try {
 			console.log(
 				"PASS sandbox renewal and clock cleanup",
-				await rehearseRenewalWithClient(stripe, price),
+				await rehearseRenewalWithClient(
+					stripe,
+					tier === "pro" && proPrice ? proPrice : price,
+					tier,
+				),
 			);
 		} catch (error) {
 			console.error(
@@ -209,8 +225,9 @@ async function run() {
 		await once(relay, "listening");
 		listener = forward(portOf(relay));
 		const secret = await listener.secret;
-		const provider = sandboxProvider(stripe, price, secret);
+		const provider = sandboxProvider(stripe, price, secret, proPrice);
 		await provider.verifyOffer();
+		if (proPrice) await provider.verifyOffer("pro");
 		let connected = true;
 		void listener.stopped.then(() => {
 			connected = false;
@@ -235,7 +252,7 @@ async function run() {
 			await Promise.race([interrupted, listener.stopped]);
 			if (!connected) {
 				console.error(
-					"Stripe event listener stopped. Restart FIRSTCUT to reconnect billing. Your workspace remains available.",
+					"Stripe event listener stopped. Restart VODLoot to reconnect billing. Your workspace remains available.",
 				);
 				await interrupted;
 			}
@@ -299,7 +316,11 @@ async function run() {
 					})
 				).account as { id: string }
 			).id;
-			const result = await api("billing", { action: "checkout", revision: 0 });
+			const result = await api("billing", {
+				action: "checkout",
+				revision: 0,
+				tier,
+			});
 			const url = new URL(String(result.url));
 			const id = url.pathname.split("/").at(-1);
 			if (
@@ -339,21 +360,21 @@ async function run() {
 					throw Error("Account status timeout.");
 				}
 				const exercise = async () => {
-					const paid = await expectPlan("active", "starter", 900);
+					const paid = await expectPlan("active", tier, 900);
 					console.log(
-						"PASS signed checkout activated Starter without refresh.",
+						`PASS signed checkout activated ${tier} without refresh.`,
 					);
 					const scheduled = await api("billing", {
 						action: "cancel",
 						revision: paid.revision,
 					});
-					if (scheduled.status !== "canceling" || scheduled.plan !== "starter")
+					if (scheduled.status !== "canceling" || scheduled.plan !== tier)
 						throw Error("Cancellation failed.");
 					const resumed = await api("billing", {
 						action: "resume",
 						revision: scheduled.revision,
 					});
-					if (resumed.status !== "active" || resumed.plan !== "starter")
+					if (resumed.status !== "active" || resumed.plan !== tier)
 						throw Error("Resume failed.");
 					console.log("PASS scheduled cancellation and resumed renewal.");
 				};
@@ -386,7 +407,7 @@ async function run() {
 							sub.metadata?.owner !== owner ||
 							sub.metadata.attempt !== attempt ||
 							sub.items.data.length !== 1 ||
-							sub.items.data[0].price.id !== price
+							sub.items.data[0].price.id !== (tier === "pro" ? proPrice : price)
 						)
 							throw Error("Subscription mismatch.");
 						const refundPayment = async () => {
@@ -460,7 +481,7 @@ async function run() {
 					throw Error("Unpaid session granted access.");
 				if (state.status === "expired") {
 					console.log(
-						"PASS provider-signed checkout.session.expired received by FIRSTCUT. Trial access preserved.",
+						"PASS provider-signed checkout.session.expired received by VODLoot. Trial access preserved.",
 					);
 					return;
 				}

@@ -1,4 +1,4 @@
-import { comparePlans, starterPrice as amount } from "./plans.ts";
+import { comparePlans, paidTier, offers, testerAccess } from "./plans.ts";
 import {
 	type BillingAction,
 	type Subscription,
@@ -7,13 +7,19 @@ import {
 } from "./account-client.ts";
 import {
 	maxRecordingMinutes,
-	starterMonthlyMinutes,
-	starterRecordingMinutes,
 	trialMonthlyMinutes,
+	type PaidTier,
 } from "./recording-limits.ts";
 
-const price = `${amount} USD / month plus applicable tax`;
-const starterTerms = `${starterMonthlyMinutes} transcription minutes per UTC calendar month. Up to ${starterRecordingMinutes} minutes per recording.`;
+function terms(tier: PaidTier) {
+	const offer = offers[tier];
+	return {
+		name: offer.name,
+		amount: offer.price,
+		price: `${offer.price} USD / month plus applicable tax`,
+		benefits: `${offer.monthly} transcription minutes per UTC calendar month. Up to ${offer.recording} minutes per recording.${tier === "pro" ? " Includes Intel Lite for tracking published clips." : ""}`,
+	};
+}
 const trialTerms = `${trialMonthlyMinutes} transcription minutes per UTC calendar month and up to ${maxRecordingMinutes} minutes per recording.`;
 const labels = {
 	trial: "Trial",
@@ -39,13 +45,14 @@ function period(plan: Subscription) {
 
 function summary(plan: Subscription) {
 	const end = period(plan);
+	const name = offers[paidTier(plan)].name;
 	switch (plan.status) {
 		case "active":
 			return plan.mode === "local"
 				? `Test access ends on ${end}.`
 				: `Renews on ${end}.`;
 		case "canceling":
-			return `Starter access continues until ${end}. The trial limit applies after that.`;
+			return `${name} access continues until ${end}. The trial limit applies after that.`;
 		case "refunded":
 			if (plan.mode === "stripe-test")
 				return "This test payment was refunded. Check the recurring subscription in the Stripe checkout and refresh its status here.";
@@ -56,10 +63,10 @@ function summary(plan: Subscription) {
 			return "The test payment is overdue. Refresh after resolving it in Stripe.";
 		case "expired":
 			if (plan.mode === "stripe-test")
-				return "This test checkout expired. Choose Starter to try again.";
-			return "Starter access ended. You can still use your trial allowance.";
+				return "This checkout is closed. Choose a plan to continue.";
+			return `${name} access ended. You can still use your trial allowance.`;
 		case "canceled":
-			return "Starter access ended. You can still use your trial allowance.";
+			return `${name} access ended. You can still use your trial allowance.`;
 		default:
 			return `Your trial includes ${trialTerms}`;
 	}
@@ -70,6 +77,8 @@ function button(action: BillingAction | "retry", title: string, style = "") {
 }
 
 function panel(plan: Subscription) {
+	if (plan.tester) return testerAccess();
+	const { name, price, benefits } = terms(paidTier(plan));
 	const local = plan.mode === "local";
 	const actions = [];
 	switch (plan.status) {
@@ -83,42 +92,57 @@ function panel(plan: Subscription) {
 		case "past_due":
 			actions.push(button("cancel", "Cancel subscription"));
 			break;
-		case "refunded":
-			if (local) actions.push(button("checkout", "Review Starter", "primary"));
-			break;
 		default:
-			if (local) actions.push(button("checkout", "Review Starter", "primary"));
+			if (local)
+				actions.push(
+					'<button type="button" class="btn primary" data-billing="checkout" data-tier="starter">Review Starter</button>',
+					'<button type="button" class="btn" data-billing="checkout" data-tier="pro">Review Pro</button>',
+				);
 	}
 	if (plan.status !== "pending")
 		actions.push(
 			`<a class="btn ${!local && plan.plan === "trial" ? "primary" : ""}" href="#plans">Compare plans</a>`,
 		);
-	if (local && plan.plan === "starter")
+	if (local && plan.plan !== "trial")
 		actions.push(button("refund", "Test refund"));
 	if (!local && plan.status !== "trial")
 		actions.push(button("refresh", "Refresh status"));
 	return `<div class="billing-meta"><span>Test mode · ${local ? "Local simulation" : "Stripe checkout"}</span><span>${labels[plan.status]}</span></div>
 	<p>${summary(plan)}</p>
-	<div class="billing-plan"><div><h3>Starter</h3><span>${price}</span></div>
-	<p>${starterTerms}</p></div>
+	${
+		plan.status === "trial"
+			? ""
+			: `<div class="billing-plan"><div><h3>${name}</h3><span>${price}</span></div>
+	<p>${benefits}</p></div>`
+	}
 	<div class="actions">${actions.join("")}</div>`;
 }
 
-function confirmation(action: BillingAction, plan: Subscription) {
+function confirmation(
+	action: BillingAction,
+	plan: Subscription,
+	tier: PaidTier,
+) {
+	const { name, amount, price, benefits } = terms(tier);
 	const local = plan.mode === "local";
 	const details = {
 		checkout: [
 			"Test checkout",
 			local
-				? "Simulate one month of Starter access. No card is needed and no money will move."
+				? `Simulate one month of ${name} access. No card is needed and no money will move.`
 				: "Continue to Stripe’s test checkout. Use only test payment details.",
 			local ? "Confirm test payment" : "Continue to Stripe",
+		],
+		expire: [
+			`Close ${name} checkout?`,
+			"Your unpaid checkout link will stop working. After Stripe confirms, you can pick another plan. If payment already went through, your subscription stays in place.",
+			"Close checkout",
 		],
 		cancel: [
 			"Cancel subscription",
 			plan.status === "past_due"
 				? "Stop renewal of this test subscription."
-				: `Keep Starter until ${period(plan)}. After that your trial includes ${trialTerms}`,
+				: `Keep ${name} until ${period(plan)}. After that your trial includes ${trialTerms}`,
 			"Confirm cancellation",
 		],
 		resume: [
@@ -130,7 +154,7 @@ function confirmation(action: BillingAction, plan: Subscription) {
 		],
 		refund: [
 			"Test refund",
-			`Simulate a full ${amount} refund and end Starter access now. Your trial includes ${trialTerms} Minutes already used this month still count.`,
+			`Simulate a full ${amount} refund and end ${name} access now. Your trial includes ${trialTerms} Minutes already used this month still count.`,
 			"Confirm refund",
 		],
 	};
@@ -139,13 +163,13 @@ function confirmation(action: BillingAction, plan: Subscription) {
 	const [title, text, confirm] = details[action];
 	return {
 		title,
-		body: `<div class="billing-confirm">
+		body: `<div class="billing-confirm" data-tier="${tier}">
 	<p>Test mode · No real charges</p>
 	<p>${text}</p>
 	${
 		action === "checkout"
-			? `<dl><div><dt>Starter</dt><dd>${price}</dd></div></dl>
-	<p>${starterTerms} Minutes already used this month still count.</p>`
+			? `<dl><div><dt>${name}</dt><dd>${price}</dd></div></dl>
+	<p>${benefits} Minutes already used this month still count.</p>`
 			: ""
 	}
 	<div class="actions">${button(action, confirm, action === "refund" || action === "cancel" ? "danger" : "primary")}${local && action === "checkout" ? button("decline", "Simulate decline") : ""}<button type="button" class="btn" data-act="close">Back</button></div></div>`,
@@ -175,20 +199,31 @@ export function mountBillingPanel(
 				button.disabled = value;
 	}
 
-	async function update(action?: BillingAction) {
+	async function update(action?: BillingAction, tier: PaidTier = "starter") {
 		if (busy || !current()) return;
 		lock(true);
 		const opened = confirming();
 		let leaving = false;
 		if (onPlans && action === "checkout" && plan?.mode === "stripe-test") {
-			const cta = container.querySelector('[data-billing="checkout"]');
-			if (cta) cta.textContent = "Opening Stripe…";
+			const cta = container.querySelector(
+				`[data-billing="checkout"][data-tier="${tier}"]`,
+			);
+			if (cta) {
+				cta.textContent = "Opening Stripe…";
+				cta.classList.add("opening-stripe");
+			}
 		}
 		const error = dialog.querySelector<HTMLElement>("#formerror");
 		if (opened && error) error.textContent = "Checking test subscription…";
 		try {
 			const next = await subscription(
-				action && plan ? { action, revision: plan.revision } : undefined,
+				action && plan
+					? {
+							action,
+							revision: plan.revision,
+							...(action === "checkout" && tier === "pro" ? { tier } : {}),
+						}
+					: undefined,
 			);
 			if (!current()) return;
 			if (!Object.hasOwn(labels, next.status))
@@ -212,15 +247,15 @@ export function mountBillingPanel(
 			if (opened) dialog.close();
 			const canceled = location.hash === "#plans/cancel";
 			const status =
-				plan.status === "trial"
+				plan.tester || plan.status === "trial"
 					? ""
 					: plan.status === "pending" && canceled
 						? "Checkout closed. Your plan hasn’t changed. Resume whenever you’re ready."
 						: plan.status === "active" && location.hash === "#plans/return"
-							? `Starter is active. ${summary(plan)}`
+							? `${offers[paidTier(plan)].name} is active. ${summary(plan)}`
 							: summary(plan);
 			const refresh =
-				plan.mode === "stripe-test" && plan.status !== "trial"
+				!plan.tester && plan.mode === "stripe-test" && plan.status !== "trial"
 					? button("refresh", "Refresh status")
 					: "";
 			container.innerHTML = onPlans
@@ -250,14 +285,21 @@ export function mountBillingPanel(
 			.billing as BillingAction | "retry" | undefined;
 		if (!action || busy || !current()) return;
 		if (action === "retry") return void update();
-		if (!plan) return;
+		if (!plan || plan.tester) return;
+		const tier =
+			action === "checkout"
+				? (event.target as HTMLElement).closest<HTMLElement>("[data-tier]")
+						?.dataset.tier === "pro"
+					? "pro"
+					: "starter"
+				: paidTier(plan);
 		if (
 			action === "refresh" ||
 			confirming() ||
 			(onPlans && action === "checkout" && plan.mode === "stripe-test")
 		)
-			return void update(action);
-		const { title, body } = confirmation(action, plan);
+			return void update(action, tier);
+		const { title, body } = confirmation(action, plan, tier);
 		modal(title, body);
 	}
 	const { signal } = listeners;

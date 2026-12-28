@@ -1,5 +1,10 @@
+import { checkoutOriginAllowed } from "./local-origin.ts";
 import Stripe from "stripe";
-import { starterCents as cents } from "../src/recording-limits.ts";
+import {
+	type PaidTier,
+	starterCents,
+	proCents,
+} from "../src/recording-limits.ts";
 
 export type StripeState = {
 	status:
@@ -46,7 +51,7 @@ function checkoutUrl(value: string | null, session: string) {
 	return url.href;
 }
 
-function starter(price: Stripe.Price, configured: string) {
+function matchesOffer(price: Stripe.Price, configured: string, cents: number) {
 	return (
 		price.livemode === false &&
 		price.id === configured &&
@@ -89,24 +94,51 @@ export function stripeProvider(
 		telemetry: false,
 		httpClient: Stripe.createFetchHttpClient(transport),
 	});
-	return sandboxProvider(stripe, price, secret);
+	return sandboxProvider(
+		stripe,
+		price,
+		secret,
+		env.FIRSTCUT_STRIPE_PRO_PRICE_ID || undefined,
+	);
 }
 
-export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
+export function sandboxProvider(
+	stripe: Stripe,
+	starterPrice: string,
+	secret: string,
+	proPrice?: string,
+) {
+	const priceId = /^price_[a-zA-Z0-9]+$/;
 	requireMatch(
-		/^price_[a-zA-Z0-9]+$/.test(price) && /^whsec_[a-zA-Z0-9]+$/.test(secret),
+		priceId.test(starterPrice) &&
+			/^whsec_[a-zA-Z0-9]+$/.test(secret) &&
+			(proPrice === undefined ||
+				(priceId.test(proPrice) && proPrice !== starterPrice)),
 	);
-	const verifyOffer = async () => {
-		const offer = await stripe.prices.retrieve(price);
-		requireMatch(offer.active && starter(offer, price));
+	// The selected tier is pinned to the server's checkout attempt. No price
+	// ID, amount or entitlement comes from client data or webhook metadata.
+	function offer(tier: PaidTier) {
+		if (tier === "starter") return { price: starterPrice, cents: starterCents };
+		requireMatch(tier === "pro" && proPrice);
+		return { price: proPrice, cents: proCents };
+	}
+	const verifyOffer = async (tier: PaidTier = "starter") => {
+		const { price, cents } = offer(tier);
+		const current = await stripe.prices.retrieve(price);
+		requireMatch(current.active && matchesOffer(current, price, cents));
 	};
 	return {
+		proAvailable: proPrice !== undefined,
 		verifyOffer,
-		async checkout(owner: string, attempt: string, origin: string) {
-			requireMatch(
-				/^https:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(origin),
-			);
-			await verifyOffer();
+		async checkout(
+			owner: string,
+			attempt: string,
+			origin: string,
+			tier: PaidTier = "starter",
+		) {
+			requireMatch(checkoutOriginAllowed(origin));
+			await verifyOffer(tier);
+			const { price } = offer(tier);
 			const metadata = { owner, attempt };
 			// The random attempt UUID provides a stable letter suffix for retries
 			// under the same Stripe idempotency key.
@@ -117,7 +149,9 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 			const session = await stripe.checkout.sessions.create(
 				{
 					mode: "subscription",
-					integration_identifier: `firstcut_starter_${suffix}`,
+					// Keep the public Checkout heading independent of the operator's test account label.
+					branding_settings: { display_name: "VODLoot" },
+					integration_identifier: `firstcut_${tier}_${suffix}`,
 					allowed_payment_method_types: ["card"],
 					automatic_tax: { enabled: true },
 					// Use direct Stripe Tax for this sandbox session regardless of account defaults.
@@ -146,7 +180,9 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 			sessionId: string,
 			owner: string,
 			attempt: string,
+			tier: PaidTier = "starter",
 		): Promise<StripeState> {
+			const { price, cents } = offer(tier);
 			requireMatch(/^cs_test_[A-Za-z0-9]+$/.test(sessionId));
 			const session = await stripe.checkout.sessions.retrieve(sessionId);
 			requireMatch(
@@ -193,7 +229,7 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 				sub.items.has_more ||
 				sub.items.data.length !== 1 ||
 				item.quantity !== 1 ||
-				!starter(item.price, price) ||
+				!matchesOffer(item.price, price, cents) ||
 				sub.pause_collection
 			)
 				return { ...state, status: "past_due" };
@@ -293,6 +329,16 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 					sub.cancel_at_period_end || sub.cancel_at ? "canceling" : "active",
 				endsAt,
 			};
+		},
+		async expireCheckout(sessionId: string, attempt: string) {
+			requireMatch(/^cs_test_[A-Za-z0-9]+$/.test(sessionId));
+			await stripe.checkout.sessions.expire(
+				sessionId,
+				{},
+				{
+					idempotencyKey: `firstcut-expire-${attempt}`,
+				},
+			);
 		},
 		async setCancellation(
 			subscription: string,

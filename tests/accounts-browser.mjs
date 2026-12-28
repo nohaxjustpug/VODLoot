@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { startHost } from "../server/host.ts";
+import { checkLandingBrand, checkWordmark } from "./brand.mjs";
 import { testTls } from "./test-tls.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "firstcut-account-test-"));
@@ -110,6 +111,8 @@ try {
 	]) {
 		await page.goto(`${base}/?message=${variant}`);
 		await page.getByRole("heading", { name: title, exact: true }).waitFor();
+		if (variant === "time-saved" && process.env.FIRSTCUT_SCREENSHOTS === "1")
+			await page.screenshot({ path: "evidence/study-visitor.png", fullPage: true });
 		await button("Create account").waitFor();
 		await page.locator(".samplepick").first().click();
 		await page.getByRole("dialog").waitFor();
@@ -122,6 +125,14 @@ try {
 	);
 	await page.goto(base);
 	await checkVisitor();
+	await checkLandingBrand(page);
+	const proof = button("Read in context");
+	await proof.focus();
+	await page.keyboard.press("Enter");
+	const excerpt = await page.locator(".proofquote blockquote").innerText();
+	await page.getByRole("dialog").getByText(excerpt, { exact: true }).first().waitFor();
+	await page.keyboard.press("Escape");
+	assert.ok(await proof.evaluate((el) => document.activeElement === el));
 	const projectWrites = [];
 	page.on("request", (request) => {
 		if (
@@ -146,6 +157,7 @@ try {
 	);
 	await button("Create account").click();
 	await page.getByLabel("Email", { exact: true }).fill("alpha@example.invalid");
+	await checkWordmark(page);
 	await page.getByLabel("Invitation code").fill("invalid-test-code");
 	await page.getByLabel("Password", { exact: true }).fill(password);
 	await button("Create account").click();
@@ -156,6 +168,7 @@ try {
 	await auth("alpha@example.invalid", true);
 	await page.goto(`${base}/?message=past-performance`);
 	await checkRadar();
+	await checkWordmark(page);
 	await settings();
 	await button("Write feedback").click();
 	await page
@@ -165,6 +178,7 @@ try {
 		page.waitForEvent("download"),
 		button("Download answers").click(),
 	]);
+	assert.equal(study.suggestedFilename(), "vodloot-study-feedback.json");
 	assert.deepEqual(JSON.parse(await readFile(await study.path(), "utf8")), {
 		form: "firstcut-study-v1",
 		answers: { obstacle: "Testing a private study response." },
@@ -325,7 +339,7 @@ try {
 		page.waitForEvent("download"),
 		button("Export workspace").click(),
 	]);
-	assert.equal(download.suggestedFilename(), "firstcut-workspace.json");
+	assert.equal(download.suggestedFilename(), "vodloot-workspace.json");
 	assert.equal(await download.failure(), null);
 	const contents = await readFile(await download.path(), "utf8");
 	const archive = JSON.parse(contents);
@@ -337,10 +351,12 @@ try {
 			"projects",
 			"usage",
 			"monthlyUsage",
+			"publications",
 			"recordingJobs",
 		].sort(),
 	);
 	assert.equal(archive.version, 1);
+	assert.deepEqual(archive.publications, []);
 	assert.deepEqual(archive.usage, ownerState.usage);
 	assert.equal(
 		archive.monthlyUsage.reduce((total, row) => total + row.seconds, 0),

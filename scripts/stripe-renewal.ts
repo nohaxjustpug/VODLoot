@@ -4,7 +4,11 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import Stripe from "stripe";
-import { starterCents } from "../src/recording-limits.ts";
+import {
+	starterCents,
+	proCents,
+	type PaidTier,
+} from "../src/recording-limits.ts";
 
 function check(value: unknown): asserts value {
 	if (!value) throw Error("Unexpected sandbox state.");
@@ -36,21 +40,26 @@ export async function rehearseRenewal(
 	return rehearseRenewalWithClient(stripe, price);
 }
 
-export async function rehearseRenewalWithClient(stripe: Stripe, price: string) {
+export async function rehearseRenewalWithClient(
+	stripe: Stripe,
+	price: string,
+	tier: PaidTier = "starter",
+) {
+	const cents = tier === "pro" ? proCents : starterCents;
 	check(/^price_[a-zA-Z0-9]+$/.test(price));
 	const clocks = stripe.testHelpers.testClocks;
 	let outcome: { initial: string; renewal: string; retry: string } | undefined;
 	let cleanupFailed = false;
-	const name = `FIRSTCUT_renewal_${randomUUID().replaceAll("-", "")}`;
+	const name = `VODLoot_renewal_${randomUUID().replaceAll("-", "")}`;
 	let ownedClock: string | undefined;
-	let stage = "Starter price verification";
+	let stage = `${tier} price verification`;
 	try {
 		const offer = await stripe.prices.retrieve(price);
 		check(
 			offer.livemode === false &&
 				offer.active &&
 				offer.id === price &&
-				offer.unit_amount === starterCents &&
+				offer.unit_amount === cents &&
 				offer.currency === "usd" &&
 				offer.tax_behavior === "exclusive" &&
 				offer.type === "recurring" &&
@@ -75,7 +84,7 @@ export async function rehearseRenewalWithClient(stripe: Stripe, price: string) {
 		check(clock.status === "ready");
 		stage = "creating the synthetic customer";
 		const customer = await stripe.customers.create({
-			name: "FIRSTCUT renewal fixture",
+			name: "VODLoot renewal fixture",
 			test_clock: clock.id,
 			address: {
 				line1: "123 Test Street",
@@ -126,8 +135,8 @@ export async function rehearseRenewalWithClient(stripe: Stripe, price: string) {
 					bill.currency === "usd" &&
 					bill.automatic_tax.enabled &&
 					bill.automatic_tax.status === "complete" &&
-					bill.total_excluding_tax === starterCents &&
-					bill.total >= starterCents,
+					bill.total_excluding_tax === cents &&
+					bill.total >= cents,
 			);
 			return bill;
 		}

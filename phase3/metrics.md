@@ -1,6 +1,6 @@
-# Demand-test ledger
+# VODLoot demand-test ledger
 
-The [empty CSV](metrics.csv) is a spreadsheet template for a facilitator. No entries means no customer evidence. The report works offline and reads one file. FIRSTCUT does not populate it from account data or track people in the background.
+The [empty CSV](metrics.csv) is a spreadsheet template for a facilitator. No entries means no customer evidence. The report works offline and reads one file. VODLoot does not populate it from account data or track people in the background.
 
 ## Before a session
 
@@ -14,7 +14,7 @@ cp phase3/metrics.csv ../firstcut-study/session.csv
 node scripts/cohort-report.mjs ../firstcut-study/session.csv
 ```
 
-Set the spreadsheet's text import option for IDs, categories and ISO dates. Preserve the original header, column order and UTF-8 CSV format when saving. Blank means unknown or unobserved. Enter a numeric zero or `no` only with evidence that you actually checked. No free text belongs in this sheet. Keep a paraphrase of the participant's objection in private session notes under the study ID if they agree.
+Set the spreadsheet's text import option for IDs, categories and ISO dates. Preserve the original header, column order and UTF-8 CSV format when saving. The report still reads VODLoot task times from `firstcut_seconds` so previous ledgers remain usable. Blank means unknown or unobserved. Enter a numeric zero or `no` only with evidence that you actually checked. No free text belongs in this sheet. Keep a paraphrase of the participant's objection in private session notes under the study ID if they agree.
 
 ## What to enter
 
@@ -29,7 +29,7 @@ Set the spreadsheet's text import option for IDs, categories and ISO dates. Pres
 | saved, exported | Record separately. A save means at least one moment saved to Vault. An export means an observed completed download from their authorized project (CSV, JSON or MP4). Count each person once for each milestone. Opening a menu or exporting the entire account does not count. Rates use activated participants with known outcomes. |
 | d7_return | Look for a second distinct session with a qualifying action (analysis, candidate review, save or export) on exactly UTC date `consented_on + 7 days`, following an earlier qualifying session. A landing-page visit or follow-up interview alone does not qualify. Enter `yes` with consented evidence of the return, `no` with confirmation of no qualifying return in the whole window. If the person cannot be reached or consented evidence is incomplete, leave blank. |
 | baseline_seconds, firstcut_seconds | Use a stopwatch for two comparable, completed tasks. Decide the same endpoint before starting, e.g. a context-checked timestamp and handoff. Use comparable unfamiliar passages with similar durations, alternate task order across participants and include wait and correction time. Record actual elapsed seconds per method. For a partial comparison keep only the completed arm. Leave incomplete runs in notes. |
-| estimated_minutes_saved | Optional signed numeric estimate from the participant for the same task. A negative value means FIRSTCUT took longer. Never substitute an estimate for an observed stopwatch result. |
+| estimated_minutes_saved | Optional signed numeric estimate from the participant for the same task. A negative value means VODLoot took longer. Never substitute an estimate for an observed stopwatch result. |
 | candidates_reviewed, candidates_useful | Counts of distinct candidates reviewed and rated by this participant in the measured session, and how many they judged usable for the stated task. When judgments are incomplete, leave both blank. The report pools counts across participants and prints the number of respondents. |
 | offer | Optional single price hypothesis actually shown. Codes are `founding-monthly` ($9.99/month), `starter-monthly` ($14.99/month), `pro-monthly` ($29.99/month), `studio-monthly` ($49.99/month) or `one-analysis` ($5 once). Label each as proposed. Studio requires advanced value before sale. Use one offer per participant for this comparison. Record the exact wording and limits used under the cohort protocol. |
 | price_response | `interested`, `declined` or `unsure` only after showing the corresponding offer. Leave blank if the person did not respond. The report counts answers separately for each offer. |

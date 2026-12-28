@@ -75,7 +75,7 @@ export function handleProgress(
 	let body: Progress | { error: string } | { state: string };
 	if (!origin || !sameOrigin) {
 		status = 403;
-		body = { error: "Open FIRSTCUT on localhost to check progress." };
+		body = { error: "Open VODLoot on localhost to check progress." };
 	} else if (req.method !== "GET") {
 		status = 405;
 		body = { error: "Use GET for recording progress." };
@@ -129,7 +129,7 @@ export function checkRequest(
 	if (!origin || req.headers.origin !== origin) {
 		throw new ImportError(
 			403,
-			"Open FIRSTCUT on localhost to transcribe a recording.",
+			"Open VODLoot on localhost to transcribe a recording.",
 		);
 	}
 	if (req.method !== "POST")
@@ -325,7 +325,7 @@ export async function convertAndRecognize(
 					minutes > maxRecordingMinutes
 						? 'ulimit -f 344064 || exit 1; exec "$@"'
 						: 'ulimit -f 114688 || exit 1; exec "$@"',
-					"firstcut",
+					"vodloot",
 					"/usr/bin/afconvert",
 					"-f",
 					"WAVE",
@@ -455,7 +455,7 @@ export async function convertAndRecognize(
 		if (error instanceof ImportError) throw error;
 		throw new ImportError(
 			500,
-			"The local recognizer finished, but FIRSTCUT could not read its transcript file. Retry the import.",
+			"The local recognizer finished, but VODLoot could not read its transcript file. Retry the import.",
 		);
 	}
 	try {

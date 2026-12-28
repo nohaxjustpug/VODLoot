@@ -1,10 +1,10 @@
-# Protect and recover the private workspace
+# Protect and recover the private VODLoot workspace
 
 The local private workspace uses a FileVault-protected APFS volume for the live SQLite database, its write-ahead log, and recording scratch. On the prepared Mac, the volume check uses the device that backs the actual directory. An unavailable or inconclusive system report blocks operations that require verified storage. User file permissions restrict other local users. A signed-in operator or software running as that operator can still read mounted files. The hosted deployment needs its own verified disk, temporary-storage and key-management configuration. [Apple's FileVault documentation](https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web)
 
 ## Create an encrypted snapshot
 
-Use the same terminal setup as the [workspace operator instructions](README.md). Select the active workspace with `FIRSTCUT_ACCOUNT_DIR` when using a custom directory. Create separate private folders outside the checkout for the key and the backups. On this Mac, an example from the FIRSTCUT checkout is:
+Use the same terminal setup as the [workspace operator instructions](README.md). Select the active workspace with `FIRSTCUT_ACCOUNT_DIR` when using a custom directory. Create separate private folders outside the checkout for the key and the backups. On this Mac, run the following from the project folder. Keep the original directory names and key paths when restoring an existing backup.
 
 ```sh
 umask 077
@@ -39,3 +39,7 @@ Interrupted backup commands can leave `.firstcut-backup-*` inside the live `reco
 ## Host and billing changes
 
 The private Mac preview still uses FileVault. The separate [host rehearsal](HOSTING.md) supports a directly mounted Linux LUKS filesystem with a dedicated private temporary directory. Do not reuse the Mac workspace for host rehearsals. Schema 5 snapshots preserve local subscription tests and suspend active or unresolved Stripe sandbox subscriptions in the copy. After restore compare current provider records and intervening changes before enabling access. Follow the [stale-stage and recovery checklist](HOST-REVIEW.md) before handling interrupted operations.
+
+## Pro recovery
+
+Version 6 adds subscription tiers, tester grants and Intel posts. An older version 5 snapshot restores existing subscriptions as Starter. Redeemed grants and posts are part of new backups. Pending tester links are stripped. Before returning a recovered workspace to use, reapply tester revocations made since the snapshot, reconcile Stripe state, and reissue any still-needed links through the [operator workflow](README.md#free-pro-tester-links).

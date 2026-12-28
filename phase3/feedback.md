@@ -1,6 +1,6 @@
-# FIRSTCUT session feedback
+# VODLoot session feedback
 
-In the private app, **Settings → Study feedback** lets you download your answers as a JSON file. Share it separately only if you choose. The download does not send answers to the founder. To give the same feedback on paper, make a private copy of this sheet. Every question is optional. Give the form back through the study channel agreed with the moderator. Keep footage, transcripts, account details and invitation codes out of your answers.
+In the private app, **Settings → Study feedback** lets you download your answers as `vodloot-study-feedback.json`. Share it separately only if you choose. The download does not send answers to the founder. To give the same feedback on paper, make a private copy of this sheet. Every question is optional. Give the form back through the study channel agreed with the moderator. Keep footage, transcripts, account details and invitation codes out of your answers.
 
 **Participant code supplied by moderator** __________________
 
@@ -27,7 +27,7 @@ In the private app, **Settings → Study feedback** lets you download your answe
    ☐ Faster ☐ About the same ☐ Slower ☐ Too early to tell
 
    If you can estimate a difference, give the number of minutes and indicate faster or slower. An estimate is enough. __________________
-6. **Would you choose FIRSTCUT for the next eligible recording?** ☐ Yes ☐ No ☐ Unsure
+6. **Would you choose VODLoot for the next eligible recording?** ☐ Yes ☐ No ☐ Unsure
    What would you use and why?
 
    ____________________________________________________________

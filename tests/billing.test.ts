@@ -129,13 +129,13 @@ test("v4 accounts migrate with no paid access or usage loss", (t) => {
 	createAccounts(dir).close();
 	const db = new DatabaseSync(join(dir, "accounts.sqlite"));
 	db.exec(
-		"DROP TABLE subscriptions; DROP TABLE billing_events; PRAGMA user_version=4; INSERT INTO users VALUES('test','test@example.invalid','x','y');INSERT INTO usage VALUES('test','2026-11',321);",
+		"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE subscriptions; DROP TABLE billing_events; PRAGMA user_version=4; INSERT INTO users VALUES('test','test@example.invalid','x','y');INSERT INTO usage VALUES('test','2026-11',321);",
 	);
 	const api = createAccounts(dir);
 	try {
 		assert.equal(api.billing.maxSeconds("test"), 7200);
 		assert.equal(db.prepare("SELECT seconds FROM usage").get()?.seconds, 321);
-		assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 5);
+		assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 6);
 	} finally {
 		api.close();
 		db.close();
@@ -227,4 +227,217 @@ test("test billing rejects live mode and masks changes when off", async (t) => {
 		/disabled/,
 	);
 	assert.equal(service.maxSeconds(user), 7200);
+});
+
+test("Pro limits depend on active access and untrusted tier fields cannot unlock tester access", async (t) => {
+	const { api, user, advance } = fixture(t);
+	const change = (input: Record<string, unknown>) =>
+		api.billing.change(user, input, origin, allow);
+	for (const tier of ["tester", "", null, true, {}, ["pro"]])
+		await assert.rejects(
+			change({ action: "checkout", revision: 0, tier }),
+			/unavailable/,
+		);
+	await assert.rejects(
+		change({ action: "checkout", revision: 0, tier: "pro", tester: true }),
+		/unavailable/,
+	);
+	const active = await change({ action: "checkout", revision: 0, tier: "pro" });
+	assert.equal(active.plan, "pro");
+	assert.equal(api.billing.maxSeconds(user), 72000);
+	assert.equal(api.billing.recordingMinutes(user), 90);
+	await assert.rejects(
+		change({ action: "checkout", revision: 1 }),
+		/unavailable/,
+	);
+	await assert.rejects(
+		change({ action: "cancel", revision: 1, tier: "starter" }),
+		/unavailable/,
+	);
+	const scheduled = await change({ action: "cancel", revision: 1 });
+	assert.equal(scheduled.plan, "pro");
+	advance(28);
+	assert.equal(api.billing.maxSeconds(user), 7200);
+	assert.equal(api.billing.view(user).plan, "trial");
+	const starter = await change({ action: "checkout", revision: 2 });
+	assert.equal(starter.plan, "starter");
+	assert.equal(api.billing.maxSeconds(user), 36000);
+});
+
+test("tester grants include Pro without checkout even when billing is disabled", async (t) => {
+	const { api, user, db, transaction, now, advance } = fixture(t);
+	db.prepare("INSERT INTO tester_grants(user_id) VALUES(?)").run(user);
+	const disabled = billingStore(db, transaction, now, "off");
+	for (const service of [disabled, api.billing]) {
+		assert.equal(service.view(user).plan, "pro");
+		assert.equal(service.view(user).tester, true);
+		assert.equal(service.view(user).endsAt, null);
+		assert.equal(service.maxSeconds(user), 72000);
+		await assert.rejects(
+			service.change(
+				user,
+				{ action: "checkout", tier: "pro", revision: 0 },
+				origin,
+				allow,
+			),
+		);
+	}
+	assert.equal(
+		db.prepare("SELECT count(*) AS n FROM subscriptions").get()?.n,
+		0,
+	);
+	advance(90);
+	assert.equal(api.billing.view(user).plan, "pro");
+	db.prepare("DELETE FROM tester_grants WHERE user_id=?").run(user);
+	assert.equal(api.billing.view(user).plan, "trial");
+});
+
+test("pending checkout switch requires provider confirmation and a fresh revision, even if payment races expiration", async (t) => {
+	const { db, user, now, transaction } = fixture(t);
+	let outcome: "pending" | "expired" | "active" = "pending";
+	let state: StripeState = {
+		status: "pending",
+		url: "https://checkout.stripe.com/c/pay/cs_test_first",
+		customer: null,
+		subscription: null,
+		endsAt: null,
+	};
+	let attempt = "";
+	let expirations = 0;
+	let retry = true;
+	const tiers: string[] = [];
+	const svc = billingStore(db, transaction, now, "stripe-test", {
+		checkout: async (owner, next, _origin, tier = "starter") => {
+			assert.equal(owner, user);
+			if (retry) {
+				retry = false;
+				attempt = next;
+				throw Error("Create response lost");
+			}
+			if (!tiers.length) assert.equal(next, attempt);
+			attempt = next;
+			tiers.push(tier);
+			const id = tier === "pro" ? "cs_test_second" : "cs_test_first";
+			state = {
+				status: "pending",
+				url: `https://checkout.stripe.com/c/pay/${id}`,
+				customer: null,
+				subscription: null,
+				endsAt: null,
+			};
+			assert.ok(state.url);
+			return { id, url: state.url };
+		},
+		read: async (_, owner, checkout) => {
+			assert.equal(owner, user);
+			assert.equal(checkout, attempt);
+			return { ...state };
+		},
+		expireCheckout: async (session, key) => {
+			assert.equal(key, attempt);
+			assert.equal(
+				session,
+				tiers.length === 1 ? "cs_test_first" : "cs_test_second",
+			);
+			expirations++;
+			if (outcome === "expired") {
+				state = {
+					status: "expired",
+					customer: null,
+					subscription: null,
+					endsAt: null,
+				};
+				return;
+			}
+			if (outcome === "active")
+				state = {
+					status: "active",
+					customer: "cus_demo",
+					subscription: "sub_demo",
+					endsAt: now() + 86400000,
+				};
+			throw Error("Lost response or payment completed");
+		},
+		event() {
+			throw Error("Unexpected event");
+		},
+		setCancellation: async () => {
+			throw Error("Unexpected cancellation");
+		},
+	});
+	const change = (action: string, options: Record<string, unknown> = {}) =>
+		svc.change(
+			user,
+			{ action, revision: svc.view(user).revision, ...options },
+			origin,
+			allow,
+		);
+	await assert.rejects(change("checkout"), /unavailable/);
+	await assert.rejects(change("expire"), /Refresh status/);
+	assert.equal((await change("refresh")).status, "pending");
+	await assert.rejects(change("checkout", { tier: "pro" }), /changed/);
+	await assert.rejects(change("expire", { revision: 0 }), /changed/);
+	await assert.rejects(change("expire", { tier: "pro" }), /unavailable/);
+	assert.equal(expirations, 0);
+	await assert.rejects(change("expire"), /not confirmed/);
+	assert.equal(svc.view(user).status, "pending");
+	outcome = "expired";
+	assert.equal((await change("expire")).status, "expired");
+	await change("checkout", { tier: "pro" });
+	assert.deepEqual(tiers, ["starter", "pro"]);
+	outcome = "active";
+	assert.equal((await change("expire")).plan, "pro");
+	assert.equal(svc.view(user).status, "active");
+	await assert.rejects(change("expire"), /unavailable/);
+	await assert.rejects(change("checkout"), /unavailable/);
+	assert.equal(expirations, 3);
+});
+
+test("only the designated owner has complimentary Pro across billing modes, with no checkout or billing record", async (t) => {
+	const { db, user, transaction, now } = fixture(t);
+	let owner: string | undefined = user;
+	for (const mode of ["local", "off"]) {
+		owner = user;
+		const plans = billingStore(
+			db,
+			transaction,
+			now,
+			mode,
+			undefined,
+			(id) => id === owner,
+		);
+		assert.equal(plans.view(user).plan, "pro");
+		assert.equal(plans.view(user).tester, false);
+		assert.equal(plans.maxSeconds(user), 72000);
+		assert.equal(plans.recordingMinutes(user), 90);
+		assert.equal(plans.view("someone-else").plan, "trial");
+		await assert.rejects(
+			plans.change(
+				user,
+				{ action: "checkout", revision: 0, tier: "pro" },
+				origin,
+				allow,
+			),
+		);
+		assert.equal(db.prepare("SELECT * FROM subscriptions").get(), undefined);
+		owner = undefined;
+		assert.equal(plans.view(user).plan, "trial");
+	}
+});
+
+test("owner designation cannot hide an unresolved Stripe checkout", (t) => {
+	const { db, api, user } = fixture(t);
+	db.prepare(
+		"INSERT INTO subscriptions(user_id,mode,status,revision,attempt,checkout) VALUES(?,'stripe-test','pending',1,'attempt','cs_test_incomplete')",
+	).run(user);
+	assert.throws(
+		() => api.designateOwner("plan@example.invalid"),
+		/Close any test checkout/,
+	);
+	assert.equal(api.hasOwner(), false);
+	db.exec("UPDATE subscriptions SET status='expired'");
+	api.designateOwner("plan@example.invalid");
+	assert.equal(api.billing.view(user).plan, "pro");
+	api.revokeOwner();
+	assert.equal(api.billing.view(user).plan, "trial");
 });

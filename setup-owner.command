@@ -6,10 +6,10 @@ if [ -x .tools/node-v24.12.0-darwin-arm64/bin/node ]; then
   export PATH
 fi
 if [ ! -t 0 ] || [ ! -t 1 ]; then
-  echo "Open this launcher in Terminal on the Mac that runs FIRSTCUT."
+  echo "Open this launcher in Terminal on the Mac that runs VODLoot."
   exit 1
 fi
-printf '%s\n' "Owner setup for the private FIRSTCUT workspace on this Mac."
+printf '%s\n' "Owner setup for the private VODLoot workspace on this Mac."
 certificate=../.firstcut-tls/localhost.crt
 if [ -z "${FIRSTCUT_TLS_CERT:-}" ] && [ -f "$certificate" ]; then
   printf '%s\n' "The local preview uses this certificate for 127.0.0.1:"
@@ -20,7 +20,7 @@ if [ -z "${FIRSTCUT_TLS_CERT:-}" ] && [ -f "$certificate" ]; then
     y|Y) /usr/bin/security add-trusted-cert -p ssl -s 127.0.0.1 -r trustRoot -k "$HOME/Library/Keychains/login.keychain-db" "$certificate" ;;
   esac
 fi
-printf '%s\n' "Use your existing FIRSTCUT account. Its current sessions will be signed out."
+printf '%s\n' "Use your existing VODLoot account. Its current sessions will be signed out."
 printf '%s' "Owner account email (press Return to exit): "
 IFS= read -r account_email
 [ -n "$account_email" ] || exit 0

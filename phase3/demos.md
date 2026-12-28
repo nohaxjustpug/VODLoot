@@ -1,4 +1,4 @@
-# Three landing and demo tests
+# Three VODLoot landing and demo tests
 
 Founder review drafts. Show only the assigned message on first exposure. Each variant uses the same original sample, **Create account** button and **Private beta · Invitation code required** note. In the signed-out local private preview, use the links below. Use a separate browser profile to preserve a founder session. Keep exposure, task and follow-up questions consistent across variants.
 
@@ -12,7 +12,7 @@ Open a suggested passage, check the surrounding words, and export the timestamp 
 
 | Shot | Screen | Voiceover |
 | --- | --- | --- |
-| Open | In a signed-in rehearsal workspace, choose **Explore sample**. Hold on *The midnight repair club* and its mock analysis label. | “Here's a repair-club transcript. My job is to hand an editor one place to start.” |
+| Open | In a signed-in rehearsal workspace, choose **Explore sample**. Hold on *The midnight repair club* and the **Sample · Local model · Experimental** label. | “Here's a repair-club transcript. My job is to hand an editor one place to start.” |
 | Inspect | In Radar, open **View context** on the slow-clock passage. Hold on the selected line and adjacent cue about the owner's reason. | “The clock losing seven minutes sounds like a fault. Read the owner's explanation before you cut.” |
 | Handoff | Save the candidate. In Vault, select the sample project and export CSV. Show the actual start and end in the downloaded file. | “These are the boundaries I'm handing off. Where would you start if you had this recording?” |
 
@@ -52,4 +52,4 @@ Keep dashboards, predicted views and invented performance numbers out of this de
 
 ## Recording notes
 
-Use a fresh rehearsal workspace with the sample project available. Film desktop at a readable text size. Keep focus on the passage and one decision per shot. If using captions, place them clear of the selected cue and buttons. Preserve the mock/sample label, use no backing track, and keep the browser download or actual exported row in frame. Record the founder's own narration if desired. Rehearse locally from these scripts. Public posting, recruiting copy and use of participant material need separate approval. [Design reference](../DESIGN.md)
+Use a fresh rehearsal workspace with the sample project available. Film desktop at a readable text size. Keep focus on the passage and one decision per shot. If using captions, place them clear of the selected cue and buttons. Keep the VODLoot mark and sample label visible, use no backing track, and keep the browser download or actual exported row in frame. Record the founder's own narration if desired. Rehearse locally from these scripts. Public posting, recruiting copy and use of participant material need separate approval. [Design reference](../DESIGN.md)

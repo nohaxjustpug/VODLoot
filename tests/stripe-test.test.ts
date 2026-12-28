@@ -18,13 +18,15 @@ const url = "https://checkout.stripe.com/c/pay/cs_test_fixture";
 const origin = "https://127.0.0.1:44174";
 const periodEnd = Math.floor(Date.now() / 1000) + 86400;
 
-function setup() {
+function setup(pro = false) {
+	const cents = pro ? 2999 : 1499;
+	const proID = "price_proFixture";
 	const price = {
-		id: env.FIRSTCUT_STRIPE_PRICE_ID,
+		id: pro ? proID : env.FIRSTCUT_STRIPE_PRICE_ID,
 		livemode: false,
 		active: true,
 		currency: "usd",
-		unit_amount: 1499,
+		unit_amount: cents,
 		tax_behavior: "exclusive",
 		type: "recurring",
 		billing_scheme: "per_unit",
@@ -49,7 +51,7 @@ function setup() {
 			data: [
 				{
 					period,
-					amount: 1499,
+					amount: cents,
 					parent: {
 						subscription_item_details: {
 							subscription_item: "si_test",
@@ -64,12 +66,12 @@ function setup() {
 		livemode: false,
 		customer,
 		automatic_tax: { enabled: true, status: "complete" },
-		total_excluding_tax: 1499,
-		total: 1499,
+		total_excluding_tax: cents,
+		total: cents,
 		parent: { subscription_details: { subscription } },
 		status: "paid",
 		currency: "usd",
-		amount_paid: 1499,
+		amount_paid: cents,
 		amount_remaining: 0,
 	};
 	const item = {
@@ -93,7 +95,7 @@ function setup() {
 		invoice: invoice.id,
 		livemode: false,
 		currency: "usd",
-		amount_paid: 1499,
+		amount_paid: cents,
 		status: "paid",
 		payment: { type: "payment_intent", payment_intent: "pi_fixture" },
 	};
@@ -104,8 +106,8 @@ function setup() {
 		livemode: false,
 		currency: "usd",
 		paid: true,
-		amount: 1499,
-		amount_captured: 1499,
+		amount: cents,
+		amount_captured: cents,
 		refunded: false,
 		disputed: false,
 		amount_refunded: 0,
@@ -118,9 +120,10 @@ function setup() {
 		livemode: false,
 	};
 	const fixtures: Record<string, unknown> = {
-		"/v1/prices/price_fixture": price,
+		[`/v1/prices/${price.id}`]: price,
 		"/v1/checkout/sessions": checkout,
 		"/v1/checkout/sessions/cs_test_fixture": checkout,
+		"/v1/checkout/sessions/cs_test_fixture/expire": checkout,
 		"/v1/subscriptions/sub_fixture": sub,
 		"/v1/invoice_payments": { object: "list", has_more: false, data: [paid] },
 		"/v1/payment_intents/pi_fixture": intent,
@@ -131,27 +134,31 @@ function setup() {
 		params: URLSearchParams;
 		key: string | null;
 	}> = [];
-	const provider = stripeProvider(env, async (input, init) => {
-		const target = new URL(String(input));
-		const path = target.pathname;
-		const params = init?.body
-			? new URLSearchParams(String(init.body))
-			: target.searchParams;
-		calls.push({
-			path,
-			method: init?.method,
-			params,
-			key: new Headers(init?.headers).get("idempotency-key"),
-		});
-		if (
-			target.origin !== "https://api.stripe.com" ||
-			!Object.hasOwn(fixtures, path)
-		)
-			throw Error("Unexpected fixture path");
-		if (init?.method === "POST" && path === "/v1/subscriptions/sub_fixture")
-			sub.cancel_at_period_end = params.get("cancel_at_period_end") === "true";
-		return Response.json(fixtures[path]);
-	});
+	const provider = stripeProvider(
+		pro ? { ...env, FIRSTCUT_STRIPE_PRO_PRICE_ID: proID } : env,
+		async (input, init) => {
+			const target = new URL(String(input));
+			const path = target.pathname;
+			const params = init?.body
+				? new URLSearchParams(String(init.body))
+				: target.searchParams;
+			calls.push({
+				path,
+				method: init?.method,
+				params,
+				key: new Headers(init?.headers).get("idempotency-key"),
+			});
+			if (
+				target.origin !== "https://api.stripe.com" ||
+				!Object.hasOwn(fixtures, path)
+			)
+				throw Error("Unexpected fixture path");
+			if (init?.method === "POST" && path === "/v1/subscriptions/sub_fixture")
+				sub.cancel_at_period_end =
+					params.get("cancel_at_period_end") === "true";
+			return Response.json(fixtures[path]);
+		},
+	);
 	return {
 		provider,
 		calls,
@@ -163,7 +170,8 @@ function setup() {
 		charge,
 		paid,
 		intent,
-		read: () => provider.read(sessionId, owner, attempt),
+		read: () =>
+			provider.read(sessionId, owner, attempt, pro ? "pro" : "starter"),
 	};
 }
 
@@ -179,6 +187,7 @@ test("Stripe sandbox checkout binds an idempotent attempt to the signed-in accou
 	assert.equal(params.get("managed_payments[enabled]"), "false");
 	assert.equal(params.get("automatic_tax[enabled]"), "true");
 	assert.equal(params.get("mode"), "subscription");
+	assert.equal(params.get("branding_settings[display_name]"), "VODLoot");
 	assert.match(
 		params.get("integration_identifier") ?? "",
 		/^firstcut_starter_[a-z]{8}$/,
@@ -370,4 +379,49 @@ test("an unpaid completed Checkout cannot grant access on the basis of the invoi
 	assert.equal((await read()).status, "pending");
 	checkout.payment_status = "paid";
 	assert.equal((await read()).status, "active");
+});
+
+test("Pro Checkout uses the configured recurring price and verifies paid invoice and subscription against the selected tier", async () => {
+	const { provider, calls, price, read, invoice, charge } = setup(true);
+	await provider.checkout(owner, attempt, origin, "pro");
+	assert.equal(calls[1].params.get("line_items[0][price]"), price.id);
+	assert.equal((await read()).status, "active");
+	assert.equal(
+		(await provider.read(sessionId, owner, attempt, "starter")).status,
+		"past_due",
+	);
+	invoice.lines.data[0].pricing.price_details.price =
+		env.FIRSTCUT_STRIPE_PRICE_ID;
+	assert.equal((await read()).status, "past_due");
+	invoice.lines.data[0].pricing.price_details.price = price.id;
+	price.unit_amount = 1499;
+	assert.equal((await read()).status, "past_due");
+	await assert.rejects(provider.checkout(owner, attempt, origin, "pro"));
+	price.unit_amount = 2999;
+	charge.amount_refunded = 2999;
+	assert.equal((await read()).status, "refunded");
+	const starter = setup();
+	assert.equal(
+		(await starter.provider.read(sessionId, owner, attempt)).status,
+		"active",
+	);
+	await assert.rejects(
+		starter.provider.checkout(owner, attempt, origin, "pro"),
+	);
+	assert.throws(() =>
+		stripeProvider({
+			...env,
+			FIRSTCUT_STRIPE_PRO_PRICE_ID: env.FIRSTCUT_STRIPE_PRICE_ID,
+		}),
+	);
+});
+
+test("expiration targets only a test Checkout with an attempt-bound idempotency key", async () => {
+	const { provider, calls } = setup();
+	await assert.rejects(provider.expireCheckout("cs_live_example", attempt));
+	assert.equal(calls.length, 0);
+	await provider.expireCheckout(sessionId, attempt);
+	assert.equal(calls[0].method, "POST");
+	assert.equal(calls[0].path, "/v1/checkout/sessions/cs_test_fixture/expire");
+	assert.equal(calls[0].key, `firstcut-expire-${attempt}`);
 });

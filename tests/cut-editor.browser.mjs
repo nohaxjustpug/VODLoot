@@ -9,7 +9,7 @@ import { createServer } from "vite";
 const fixture = fileURLToPath(
 	new URL("./fixtures/moving-signals.mp4", import.meta.url),
 );
-const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>FIRSTCUT editor fixture</title><script type="module">
+const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>VODLoot editor fixture</title><script type="module">
 import { clearRecordings, openCutEditor } from "/src/cut-editor.ts";
 let draft = null;
 function open() {
@@ -303,6 +303,10 @@ try {
 				bounds.y + bounds.height <= 844.5,
 			"meter visible on the mobile screen",
 		);
+		if (process.env.FIRSTCUT_SCREENSHOTS === "1" && action === "Export sequence") {
+			await page.waitForFunction(() => document.querySelector("progress")?.position > 0.2);
+			await page.screenshot({ path: "evidence/export-progress.png" });
+		}
 		const download = await downloading;
 		await dialog
 			.getByText("MP4 download requested.", { exact: true })

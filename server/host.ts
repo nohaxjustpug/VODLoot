@@ -5,7 +5,7 @@ import { extname, join, sep } from "node:path";
 import { accountDirectory } from "./accounts.ts";
 import type { Provider } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
-import { localOrigin } from "./local-origin.ts";
+import { localOrigin, privateOrigin } from "./local-origin.ts";
 import { checkSpeechSetup } from "./transcribe.ts";
 import { localTls, workspace } from "./workspace.ts";
 
@@ -14,6 +14,7 @@ const types: Record<string, string> = {
 	".css": "text/css",
 	".html": "text/html",
 	".png": "image/png",
+	".svg": "image/svg+xml",
 	".txt": "text/plain",
 };
 
@@ -24,8 +25,9 @@ function assets(root: string) {
 	for (const name of [
 		"index.html",
 		"third-party.txt",
-		"firstcut-icon.png",
-		"firstcut-preview.png",
+		"vodloot.svg",
+		"vodloot-icon.png",
+		"vodloot-preview.png",
 		...readdirSync(join(dir, "assets"))
 			.filter((file) => /^[a-z0-9_-]+\.(js|css)$/i.test(file))
 			.map((file) => `assets/${file}`),
@@ -46,6 +48,7 @@ export async function startHost(
 	provider?: Provider,
 	audio: "native" | "portable" = "portable",
 ) {
+	privateOrigin();
 	process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 	if (audio === "portable") process.env.FIRSTCUT_PORTABLE_AUDIO = "1";
 	const root = realpathSync(process.cwd());

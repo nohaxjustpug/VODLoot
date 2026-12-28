@@ -1,6 +1,12 @@
-# FIRSTCUT hosting and subscription costs
+# VODLoot hosting and subscription costs
 
 Checked 27 December 2026 against provider pages. USD illustrations for a US business, before tax. No service purchased, account created or deployment performed. These estimates do not count as customer evidence or a spending authorization. The $30 validation ceiling covers the whole experiment.
+
+## US quote review · 27 December 2026
+
+The [US public price catalog](https://api.us.ovhcloud.com/1.0/order/catalog/public/vps?ovhSubsidiary=US) lists `vps-2027-model2` at $10 per month with no commitment and $0 installation. The six-month rate is $9.50 per month ($57 for six months). The advertised $8.50 rate requires twelve months ($102 for the term). These are base prices before tax. Use the monthly option for a benchmark. Allow separately for independent backup storage and any domain. Leave optional snapshots and premium backups unselected for the initial synthetic drill.
+
+The [US configurator](https://us.ovhcloud.com/vps/configurator/?planCode=vps-2027-model2) showed Vint Hill as Windows-only and Hillsboro unavailable for this size when checked with Ubuntu 26.04, Ubuntu 24.04 and Debian 13. There was no orderable US Linux total. Recheck inventory and confirm direct LUKS feasibility, renewal and final charges with the founder before committing. No host or subscription was purchased.
 
 ## First hosting rehearsal
 
@@ -9,7 +15,7 @@ Shortlist one **OVHcloud US VPS-2** in [Vint Hill, Virginia](https://docs.us.ovh
 | Linux option | Included compute and local disk | Monthly hosting and provider backup |
 | --- | --- | --- |
 | [OVHcloud US VPS-1](https://us.ovhcloud.com/vps/) | 2 virtual cores, 4 GB RAM, 40 GB NVMe | From $4.54 including weekly image |
-| [OVHcloud US VPS-2](https://us.ovhcloud.com/vps/) | 4 virtual cores, 8 GB RAM, 75 GB NVMe | From $8.50 including weekly image |
+| [OVHcloud US VPS-2](https://us.ovhcloud.com/vps/) | 4 virtual cores, 8 GB RAM, 75 GB NVMe | $10 month to month, $8.50 with 12 months, weekly image included |
 | [DigitalOcean Basic](https://www.digitalocean.com/pricing/droplets) | 2 shared virtual CPUs, 4 GiB RAM, 80 GiB SSD | $24 plus [20% weekly backup](https://www.digitalocean.com/pricing/backups), or $28.80 |
 
 OVHcloud labels the offers “2027.” Confirm availability, renewal, upfront total, IPv4, region, data processing agreement and CPU terms in the actual quote. [Commitments can renew automatically](https://docs.us.ovhcloud.com/en/account/billing/manage-commitments). [US VPS terms](https://us.ovhcloud.com/legal/service-specific-terms/) assign maintenance and backup responsibility to the operator and restrict abusive platform activity. Limit inputs to authorized files. Exclude automated downloads and redistribution. Confirm the use case and data location before accepting real recordings.

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { isDeadWorker, workerStarted } from "./transcription-jobs.ts";
 
-/** Each private preview reclaims only FIRSTCUT scratch owned by a dead local worker. */
+/** Each private preview reclaims only VODLoot scratch owned by a dead local worker. */
 export function recordingWorkPrefix(directory: string) {
 	const root = join(directory, "recording-work");
 	mkdirSync(root, { mode: 0o700, recursive: true });
