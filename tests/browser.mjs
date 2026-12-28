@@ -380,6 +380,56 @@ async function checkActionLabel(button) {
 	);
 }
 
+async function compareCutFlow(page, base) {
+	await page.goto(base);
+	await page.getByRole("button", { name: "Explore sample" }).click();
+	const source = page.getByLabel("Source project", { exact: true });
+	await source.waitFor();
+	const sourceId = await source.inputValue();
+	const candidate = page.locator(`.candidate[data-source-id="${sourceId}"][data-evidence="s7 s8 s9"]`);
+	await candidate.waitFor();
+	const trigger = candidate.getByRole("button", { name: "Compare cuts" });
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("heading", { name: "Compare cuts" }).waitFor();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).waitFor();
+	assert.ok(await dialog.getByRole("radio", { name: /Keep original passage/ }).isChecked());
+	await dialog.getByRole("radio", { name: /B · Opening \+ next cue/ }).check();
+	await dialog.getByLabel("Editorial note").fill("Keep the reason.");
+	await checkAccessibility(page, "compare cuts");
+	await checkWidth(page);
+	await dialog.getByRole("button", { name: "Save chosen cut to Vault" }).click();
+	await dialog.waitFor({ state: "hidden" });
+	await page.reload();
+	await page.getByRole("link", { name: "Vault" }).click();
+	const rows = JSON.parse(await downloadText(page, "JSON"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].start_ms, 88000);
+	assert.equal(rows[0].end_ms, 113000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.equal(rows[0].source_id, sourceId);
+	await page.getByRole("link", { name: "Radar", exact: true }).click();
+	await candidate.getByRole("button", { name: "Compare cuts" }).click();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).check();
+	await dialog.getByLabel("Editorial note").fill("Unsaved note");
+	await page.keyboard.press("Escape");
+	await page.getByRole("link", { name: "Vault", exact: true }).click();
+	assert.deepEqual(JSON.parse(await downloadText(page, "JSON")), rows);
+	await page.getByRole("link", { name: "Radar", exact: true }).click();
+	await candidate.getByRole("button", { name: "Compare cuts" }).click();
+	await dialog.getByRole("radio", { name: /Keep original passage/ }).check();
+	assert.equal(await dialog.getByLabel("Editorial note").inputValue(), "Keep the reason.");
+	await dialog.getByRole("button", { name: "Save chosen cut to Vault" }).click();
+	await page.getByRole("link", { name: "Vault", exact: true }).click();
+	const full = JSON.parse(await downloadText(page, "JSON"));
+	assert.equal(full.length, 1);
+	assert.equal(full[0].source_id, rows[0].source_id);
+	assert.equal(full[0].start_ms, 88000);
+	assert.equal(full[0].end_ms, 125000);
+	assert.equal(full[0].notes, rows[0].notes);
+}
+
 async function sampleCutFlow(page, base) {
 	for (const index of [1, 2]) {
 		await page.goto(base);
@@ -534,6 +584,7 @@ try {
 		[narrowFlow, { width: 320, height: 640 }],
 		[studyFeedbackFlow, { width: 320, height: 640 }],
 		[sampleCutFlow, { width: 900, height: 700 }],
+		[compareCutFlow, { width: 320, height: 640 }],
 		[recordingProgressFlow, { width: 390, height: 844 }],
 	]) {
 		const context = await browser.newContext({ viewport });

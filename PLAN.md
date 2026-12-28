@@ -140,3 +140,8 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 2. Prepare the first approved server from a reviewed private GitHub revision. Run the long Linux rehearsal and test the private HTTPS address, backup restore to a second machine and owner verification. Keep billing off during the benchmark.
 3. Prepare a separately accessible business page for Stripe review with the correct business name, service description, contact, pricing and policies. Confirm the details and authorization before publication. The private workspace can remain invitation-only.
 4. Complete Stripe identity and payout verification in the owner dashboard. Before live billing, implement a separately reviewed live configuration with verified product and price IDs, event delivery, risk handling, refunds, registration and tax review. Require explicit launch approval.
+
+## Compare Cuts pilot (isolated Rook branch)
+- Compare a candidate's opening cue with that cue plus a contiguous successor; show both verbatim ranges.
+- Save an explicit choice to the existing Vault annotation; verify reload and export, keeping the original rank and cut draft separate.
+- Reuse the matching-recording editor for playback. No new model or deployment.

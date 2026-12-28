@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { SAMPLE } from "../src/engine.ts";
+import { compareCuts } from "../src/compare-cuts.ts";
 import {
 	importProject,
 	listProjects,
@@ -118,4 +119,70 @@ test("failed result write persists retryable job and retry yields one result", a
 	await runAnalysis(p.id);
 	assert.equal(listProjects()[0].status, "succeeded");
 	assert.equal(listProjects().length, 1);
+});
+
+test("Compare Cuts saves exactly one source-grounded handoff and preserves the rank", async () => {
+	const p = importProject("Compare", SAMPLE, true, true);
+	const analyzed = await runAnalysis(p.id);
+	const original = analyzed.moments.find((m) => m.start_ms === 88000);
+	assert.ok(original);
+	saveMoment(p.id, original.id, { notes: "Keep the reason.", cutChoice: "context" });
+	let rows = JSON.parse(exportSaved(p.id, "json"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].source_id, p.id);
+	assert.equal(rows[0].start_ms, 88000);
+	assert.equal(rows[0].end_ms, 113000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.deepEqual(rows[0].evidence, ["s7", "s8"]);
+	assert.equal(listProjects()[0].moments.find((m) => m.id === original.id)?.end_ms, 125000);
+	saveMoment(p.id, original.id, { cutChoice: "tight" });
+	rows = JSON.parse(exportSaved(p.id, "json"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].end_ms, 99000);
+	assert.equal(rows[0].notes, "Keep the reason.");
+	assert.match(exportSaved(p.id, "csv"), /"88000","99000"/);
+	assert.throws(() => saveMoment(p.id, original.id, { cutChoice: "bogus" as never }), /available/);
+});
+
+
+test("Compare Cuts can restore a full setup, turn and payoff without losing its annotation", async () => {
+	const transcript = `WEBVTT
+
+00:00.000 --> 00:11.000
+Why did the repair team keep an old bell on a shelf? The workshop had lost its front door.
+
+00:11.000 --> 00:20.000
+Instead of buying a replacement, they attached a spare string to the bell.
+
+00:20.000 --> 00:36.000
+Finally they rang it when the last repair was complete. The whole neighborhood could celebrate with them.`;
+	const p = importProject("Full story", transcript, true, false, { minMs: 30000, maxMs: 90000 });
+	const analyzed = await runAnalysis(p.id);
+	const original = analyzed.moments.find((m) => m.start_ms === 0 && m.end_ms === 36000);
+	assert.ok(original);
+	saveMoment(p.id, original.id, { notes: "Retain the payoff.", tags: ["Story"], status: "used" });
+	const before = exportSaved(p.id, "json");
+	// Reading/previewing a cut does not persist it.
+	const preview = compareCuts(analyzed.segments, original);
+	assert.ok(preview);
+	assert.equal(preview.tight.end_ms, 11000);
+	assert.equal(preview.context.end_ms, 20000);
+	assert.equal(preview.original.end_ms, 36000);
+	assert.equal(exportSaved(p.id, "json"), before);
+	saveMoment(p.id, original.id, { cutChoice: "tight" });
+	assert.equal(JSON.parse(exportSaved(p.id, "json"))[0].end_ms, 11000);
+	saveMoment(p.id, original.id, { cutChoice: "context" });
+	assert.equal(JSON.parse(exportSaved(p.id, "json"))[0].end_ms, 20000);
+	saveMoment(p.id, original.id, { cutChoice: "original" });
+	const rows = JSON.parse(exportSaved(p.id, "json"));
+	assert.equal(rows.length, 1);
+	assert.equal(rows[0].source_id, p.id);
+	assert.equal(rows[0].start_ms, 0);
+	assert.equal(rows[0].end_ms, 36000);
+	assert.equal(rows[0].notes, "Retain the payoff.");
+	assert.deepEqual(rows[0].tags, ["Story"]);
+	assert.equal(rows[0].status, "used");
+	assert.deepEqual(rows[0].evidence, ["s1", "s2", "s3"]);
+	assert.match(exportSaved(p.id, "csv"), /"0","36000"/);
+	assert.deepEqual(listProjects()[0].moments[0], original);
 });

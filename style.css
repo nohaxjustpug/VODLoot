@@ -1514,3 +1514,43 @@ h3,
 	}
 	@keyframes opening-checkout { to { transform: rotate(360deg); } }
 }
+
+.compare-options {
+	display: grid;
+	gap: 12px;
+	border: 0;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+}
+.compare-options legend {
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+.compare-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 12px;
+	border: 1px solid var(--edge);
+	border-radius: 6px;
+	cursor: pointer;
+}
+.compare-option:has(input:checked) {
+	border-color: var(--accent);
+	background: var(--selection);
+}
+.compare-option:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.compare-option input {
+	flex: none;
+	accent-color: var(--accent);
+}
+.compare-option > span {
+	display: grid;
+	gap: 7px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
