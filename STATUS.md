@@ -2,6 +2,13 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Published marketing update · 28 December 2026
+
+- Synced the tested tree to GitHub main at `29056c7`. The existing Netlify project is linked to that repository. Contributor verification blocked the Git-triggered build and a second remote build. No access controls were changed. The next Git-triggered publication still needs verification.
+- With the owner's Netlify CLI authorization, linked the existing vodloot project and published only the 20 reviewed marketing files via [production deploy 6b31f74c7ada9ff3feebaf15](https://app.netlify.com/projects/vodloot/deploys/6b31f74c7ada9ff3feebaf15). A fresh build from the tracked tree matched the output. Local connection state stays in ignored `.netlify/`.
+- Live Chrome checks passed for vodloot.com, www and the Netlify address. All eight pages returned 200. Four scripts and the stylesheet matched local bytes. Verified interactive cut selection, dialog, scroll entrances, reduced motion on a narrow viewport, security policy and both recognized forms. No submissions were made. Email delivery remains untested here.
+- The first local hosting rehearsal rejected an in-project temporary TLS directory. Repeated `npm run verify:host -- --mac-rehearsal` with private temporary storage outside the checkout. All 43 initial tests and the subsequent offline billing, account, queue, transcription and restore checks passed. Two sets of six synthetic jobs finished with zero failed jobs or requests. No new purchase, live charge, invitation or private-app publication. Next, review the InterServer checkout before purchasing. Linux load, security and off-device recovery checks remain open.
+
 ## Motion across both sites · 28 December 2026
 
 Local main based on `a271493`. The eight marketing pages and app now share optional entrances. The sample uses its original timed intervals. Workspace navigation, dialog opening, sequence changes, saving, plans, Intel and owner reports give visual feedback. Long articles can show reading position in supported browsers. See [motion guidance](DESIGN.md) and [test instructions](README.md).

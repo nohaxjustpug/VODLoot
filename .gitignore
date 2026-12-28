@@ -17,3 +17,6 @@ dist/
 
 # Unpacked copy of the manual Netlify upload
 /VODLoot-website/
+
+# Local Netlify folder
+.netlify
