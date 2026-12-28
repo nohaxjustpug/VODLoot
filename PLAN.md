@@ -86,7 +86,7 @@ Implemented a loopback host with bounded PCM uploads, protected storage checks a
 
 ## Sandbox, Linux readiness and subscription limits
 
-Keep a single $14.99 monthly Starter offer for beta with 600 minutes per UTC month and extend individual recordings to 90 minutes. Trial stays at 30 per file and 120 per month. Verify limits on the server and in both browser pipelines, including refund, expiry, cancellation and restart. Rehearse the full billing lifecycle with signed test fixtures, check for authorized Stripe and Linux access, and keep hosted verification separate from local results. Repeat security, backup and recovery checks before any invitation decision.
+The first subscription rehearsal used a $14.99 monthly Starter offer with 600 minutes per UTC month and a 90-minute limit per recording. Pro was added in the pre-hosting milestone below. Trial stays at 30 per file and 120 per month. Verify limits on the server and in both browser pipelines, including refund, expiry, cancellation and restart. Rehearse the full billing lifecycle with signed test fixtures, check for authorized Stripe and Linux access, and keep hosted verification separate from local results. Repeat security, backup and recovery checks before any invitation decision.
 
 The beta plan limits, local host runner, encrypted recovery rehearsal and initial sandbox exercise are implemented. [Results and outstanding checks](STATUS.md)
 
@@ -125,3 +125,18 @@ The plans page and Stripe test handoff are implemented locally. The ordinary pri
 1. Verify the original private repository by ID and compare main with the last synchronized tree. Keep the original history and local data.
 2. Update only the approved Stripe test product and presentation. Preserve the monthly price, tax settings, webhook processing and test subscriptions. Check an unpaid test Checkout and expire it.
 3. Sync the verified source tree to the renamed private repository and check the result. Review hosting separately before deployment.
+
+## Before hosting · Intel Lite, Pro and free tester access
+Implemented locally. See [verification and remaining launch gates](STATUS.md).
+
+1. Add Pro beside Starter at the proposed $29.99 monthly price with 1,200 transcription minutes, retaining the tested 90-minute recording ceiling. Use Stripe test mode and the local simulator only.
+2. Bind expiring single-use tester links to an email. Give registered testers all customer features without checkout or renewal. Keep ordinary trial invitations, operator access and account recovery separate.
+3. Launch manual Intel Lite for Pro and testers. Track published Vault clips, links and performance with per-account persistence, export and deletion. Verify plan enforcement, old database upgrades, recovery and mobile workflows before admitting anyone.
+4. During beta, evaluate analytics CSV imports and mapping each row to a saved moment. Later, evaluate authorized TikTok, YouTube Shorts and Instagram Reels synchronization, views and engagement trends, creator, hook, format, topic and duration comparisons with sample thresholds, campaign performance and approved earnings, and opt-in personalized Radar ranking with enough data. Require platform approval and a privacy review before social connections. Report uncertainty and test suggestions against a baseline.
+
+## Hosting decision after Pro checkout
+
+1. Keep the app private. Recheck inventory for OVHcloud US VPS-2 with Linux and confirm monthly pricing before any purchase. Verify the host supports the required storage design. Get founder approval for the final order.
+2. Prepare the first approved server from a reviewed private GitHub revision. Run the long Linux rehearsal and test the private HTTPS address, backup restore to a second machine and owner verification. Keep billing off during the benchmark.
+3. Prepare a separately accessible business page for Stripe review with the correct business name, service description, contact, pricing and policies. Confirm the details and authorization before publication. The private workspace can remain invitation-only.
+4. Complete Stripe identity and payout verification in the owner dashboard. Before live billing, implement a separately reviewed live configuration with verified product and price IDs, event delivery, risk handling, refunds, registration and tax review. Require explicit launch approval.

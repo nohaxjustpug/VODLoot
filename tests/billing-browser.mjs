@@ -238,6 +238,34 @@ try {
 	assert.deepEqual(await first.check("refunded", false), refunded);
 	await other.check("trial", false);
 	await accessibility(page, "320 px refund");
+
+	await button(panel, "Review Pro").click();
+	await dialog.getByText(/1200 transcription minutes.*Intel Lite/).waitFor();
+	assert.match(
+		await dialog.innerText(),
+		/\$29\.99 USD \/ month plus applicable tax/,
+	);
+	await accessibility(page, "320 px Pro checkout");
+	await submit("Confirm test payment", "checkout");
+	await panel.getByRole("heading", { name: "Pro", exact: true }).waitFor();
+	assert.equal((await first.read()).body.plan, "pro");
+	await page.locator("#account-usage").filter({ hasText: "/ 1200" }).waitFor();
+	await checkImport(90);
+	await accessibility(page, "320 px Pro");
+	await button(panel, "Cancel subscription").click();
+	await dialog.getByText(/Keep Pro until/).waitFor();
+	await submit("Confirm cancellation", "cancel");
+	assert.equal((await first.read()).body.plan, "pro");
+	await button(panel, "Resume subscription").click();
+	await submit("Confirm renewal", "resume");
+	await button(panel, "Test refund").click();
+	await dialog.getByText(/full \$29\.99 refund and end Pro/).waitFor();
+	await submit("Confirm refund", "refund");
+	await first.check("refunded", false);
+	await other.check("trial", false);
+	console.log(
+		"PASS Pro simulation, 1200 minute allowance, cancellation, resume and refund",
+	);
 	assert.deepEqual(blocked, []);
 	assert.deepEqual(errors, []);
 	console.log(

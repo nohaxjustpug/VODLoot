@@ -1,4 +1,5 @@
-import { comparePlans, plansIntro } from "./plans.ts";
+import { mountIntel } from "./intel.ts";
+import { comparePlans, plansIntro, testerAccess } from "./plans.ts";
 import { mountBillingPanel } from "./billing-panel.ts";
 import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
@@ -20,6 +21,7 @@ import {
 	exportWorkspace,
 	deleteAccount,
 	verifySession,
+	listPublications,
 	recentRecordingJobs,
 	accountHeaders,
 	checkAccountResponse,
@@ -70,19 +72,34 @@ const sampleName = "The midnight repair club";
 let ready = false;
 let bootError = "";
 let closeBillingPanel: (() => void) | undefined;
+let closeIntel: (() => void) | undefined;
+let intelClip: { projectId: string; momentId: string } | undefined;
+let testerCode: string | undefined;
+function captureInvitation() {
+	// A fragment never goes into the HTTP request. Scrub it before rendering,
+	// and keep the single-use credential in memory only.
+	if (!location.hash.startsWith("#tester/")) return;
+	testerCode = /^#tester\/([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1];
+	history.replaceState(null, "", "#register");
+}
+captureInvitation();
 let closeOwnerPanel: (() => void) | undefined;
 type AuthAction = "login" | "register" | "recover";
 function authRoute(): AuthAction | null {
 	switch (location.hash) {
+		case "#plans/pro/register":
 		case "#plans/register":
 		case "#register":
 			return "register";
+		case "#plans/pro/recover":
 		case "#plans/recover":
 		case "#recover":
 			return "recover";
+		case "#plans/pro/login":
 		case "#plans/login":
 		case "#login":
 		case "#radar":
+		case "#intel":
 		case "#vault":
 		case "#settings":
 			return "login";
@@ -162,6 +179,14 @@ function say(message: string, error = false) {
 function navItem(key: string, label: string, page: string) {
 	return `<a href="#${key}" ${page === key ? 'aria-current="page"' : ""}>${icon(key)}<span>${label}</span></a>`;
 }
+function includedAccess() {
+	return !!account?.owner || !!usage?.tester;
+}
+function freePlan() {
+	return account?.owner
+		? '<div class="plan-info"><p>Pro · Free owner access</p><p>All Pro features are included with your owner account. No payment required.</p><a href="#intel">Open Intel Lite</a></div>'
+		: testerAccess();
+}
 function planLink() {
 	return recordingMinutes() === starterRecordingMinutes ? "My plan" : "Upgrade";
 }
@@ -173,15 +198,16 @@ function shell(page: string, body: string) {
 		workspace: "Overview",
 		radar: "Radar",
 		vault: "Vault",
+		intel: "Intel",
 		plans: "Plans",
 		settings: "Settings",
 		owner: "Owner dashboard",
 	};
 	return `<aside>${privateAccounts ? brand("radar", "Radar") : brand("workspace", "overview")}
  <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
- <span class="planned">${icon("intel")}<span>Intel</span><em>PLANNED</em></span><div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
+ ${navItem("intel", "Intel", page)}<div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
- <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><div class="workspace-actions"><span class="local"><b></b>${privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span>${(billingEnabled || !privateAccounts) && page !== "plans" ? `<a class="btn plan-link" href="#plans">${privateAccounts ? planLink() : "Plans"}</a>` : ""}</div></header>
+ <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><div class="workspace-actions"><span class="local"><b></b>${account?.owner ? "PRO · OWNER" : usage?.tester ? "PRO · TESTER" : privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span>${!includedAccess() && (billingEnabled || !privateAccounts) && page !== "plans" ? `<a class="btn plan-link" href="#plans">${privateAccounts ? planLink() : "Plans"}</a>` : ""}</div></header>
  <main id="main" tabindex="-1">${account && page !== "radar" ? '<div id="queue-link" hidden></div>' : ""}${body}</main></div>`;
 }
 function activeProject() {
@@ -191,9 +217,13 @@ function activeProject() {
 function pageName() {
 	const page = location.hash.slice(1);
 	if (
-		(billingEnabled || !privateAccounts) &&
+		(billingEnabled || !privateAccounts || includedAccess()) &&
 		[
 			"plans",
+			"plans/pro",
+			"plans/pro/register",
+			"plans/pro/login",
+			"plans/pro/recover",
 			"plans/return",
 			"plans/cancel",
 			"plans/login",
@@ -202,10 +232,14 @@ function pageName() {
 		].includes(page)
 	) {
 		if (page !== "plans" && !["plans/return", "plans/cancel"].includes(page))
-			history.replaceState(null, "", "#plans");
+			history.replaceState(
+				null,
+				"",
+				page.startsWith("plans/pro") ? "#plans/pro" : "#plans",
+			);
 		return "plans";
 	}
-	if (["radar", "vault", "settings"].includes(page)) return page;
+	if (["radar", "vault", "intel", "settings"].includes(page)) return page;
 	if (page === "owner" && privateAccounts && account?.owner === true)
 		return page;
 	if (privateAccounts && account) {
@@ -251,11 +285,16 @@ const studyMessages = new Map([
 // The ruler shows actual transcript intervals, including gaps between cues.
 function sampleProof(visitor: boolean) {
 	const pick = preview[0];
-	const cue = sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ?? sampleSegments[0];
+	const cue =
+		sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ??
+		sampleSegments[0];
 	const total = sampleSegments[sampleSegments.length - 1].end_ms;
-	const blocks = sampleSegments.map((segment) =>
-		`<i class="${segment === cue ? "selected" : ""}" style="left:${segment.start_ms / total * 100}%;width:${(segment.end_ms - segment.start_ms) / total * 100}%"></i>`
-	).join("");
+	const blocks = sampleSegments
+		.map(
+			(segment) =>
+				`<i class="${segment === cue ? "selected" : ""}" style="left:${(segment.start_ms / total) * 100}%;width:${((segment.end_ms - segment.start_ms) / total) * 100}%"></i>`,
+		)
+		.join("");
 	return `<figure class="sourceproof">
 		<figcaption>Sample transcript<span>WebVTT</span></figcaption>
 		<h2>${sampleName}</h2>
@@ -371,6 +410,23 @@ function radar() {
 function empty(symbol: string, title: string, desc: string, action: string) {
 	return `<section class="empty">${icon(symbol)}<h3>${title}</h3><p>${desc}</p>${action}</section>`;
 }
+const published = new Map<string, string[]>();
+function showPublished(rows: Element) {
+	for (const node of rows.querySelectorAll<HTMLElement>("[data-published]")) {
+		const platforms = published.get(node.dataset.published ?? "");
+		node.textContent = platforms ? `Posted · ${platforms.join(", ")}` : "";
+		node.hidden = !platforms;
+	}
+}
+async function loadPublished(rows: Element) {
+	const posts = await listPublications();
+	if (!rows.isConnected || usage?.plan !== "pro") return;
+	for (const post of posts) {
+		const key = `${post.projectId}/${post.momentId}`;
+		published.set(key, [...(published.get(key) ?? []), post.platform]);
+	}
+	showPublished(rows);
+}
 function vaultRows() {
 	const projects = listProjects();
 	const saved = listSaved(vaultScope || undefined);
@@ -392,7 +448,7 @@ function vaultRows() {
 	return filtered
 		.map((s) => {
 			const attrs = `data-pid="${h(s.projectId)}" data-mid="${h(s.momentId)}"`;
-			return `<article class="moment"><div class="momenttop"><span class="eyebrow">${h(projects.find((p) => p.id === s.projectId)?.name)}</span><span class="time">${range(s.moment)}</span></div><h3>${h(s.moment.title)}</h3><p>${h(s.moment.excerpt)}</p><div class="tags"><span class="status">${h(s.status)}</span>${s.tags.map((t) => `<span>${h(t)}</span>`).join("")}</div>${s.notes ? `<p>Notes · ${h(s.notes)}</p>` : ""}<div class="actions">${button("clip", "Edit clip", "", "", attrs)}${button("edit", "Edit saved moment", "", "", attrs)}${button("unsave", "Remove", "", "plain", attrs)}</div></article>`;
+			return `<article class="moment"><div class="momenttop"><span class="eyebrow">${h(projects.find((p) => p.id === s.projectId)?.name)}</span><span class="time">${range(s.moment)}</span></div><h3>${h(s.moment.title)}</h3><p>${h(s.moment.excerpt)}</p><div class="tags"><span class="status">${h(s.status)}</span>${usage?.plan === "pro" ? `<span data-published="${h(`${s.projectId}/${s.momentId}`)}" hidden></span>` : ""}${s.tags.map((t) => `<span>${h(t)}</span>`).join("")}</div>${s.notes ? `<p>Notes · ${h(s.notes)}</p>` : ""}<div class="actions">${button("clip", "Edit clip", "", "", attrs)}${usage?.plan === "pro" ? button("log-post", "Log post", "intel", "", attrs) : ""}${button("edit", "Edit saved moment", "", "", attrs)}${button("unsave", "Remove", "", "plain", attrs)}</div></article>`;
 		})
 		.join("");
 }
@@ -448,10 +504,10 @@ async function showRecentImports(container: HTMLElement) {
 function settings() {
 	const projects = listProjects();
 	const details = privateAccounts
-		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
+		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${includedAccess() ? `<section class="panel"><h2>${account?.owner ? "Owner" : "Tester"} access</h2>${freePlan()}</section>` : billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
 		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>VODLoot stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	const privacy = privateAccounts
-		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
+		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, post metrics, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
 	const ownerLink =
 		privateAccounts && account?.owner === true
@@ -487,15 +543,16 @@ function accountGate(authAction: AuthAction = "login") {
 		: registering
 			? "Use the invitation code issued for your email address."
 			: "Ask your workspace operator for a recovery code, then choose a new password.";
+	const linked = registering && testerCode;
 	const tokenLabel = registering ? "Invitation code" : "Recovery code";
 	const actions = signingIn
 		? button("auth-register", "Create account", "", "plain") +
 			button("auth-recover", "Reset password", "", "plain")
 		: button("auth-login", "Sign in", "", "plain");
 	const content = ready
-		? `<h1>${title}</h1><p>${detail}</p><form id="account-auth">
+		? `<h1>${linked ? "Join the private beta" : title}</h1><p>${linked ? "Use the email this link was issued for. You’ll have Pro and Intel Lite for free during testing. No card or automatic renewal." : detail}</p><form id="account-auth">
 			<label class="field">Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
-			${signingIn ? "" : `<label class="field">${tokenLabel}<input type="text" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label>`}
+			${signingIn || linked ? "" : `<label class="field">${tokenLabel}<input type="text" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label>`}
 			<label class="field">${authAction === "recover" ? "New password" : "Password"}<input type="password" name="password" autocomplete="${signingIn ? "current-password" : "new-password"}" ${signingIn ? "" : 'minlength="12" aria-describedby="password-hint"'} maxlength="128" required></label>
 			${signingIn ? "" : '<small id="password-hint">Use 12 to 128 characters.</small>'}
 			<p id="auth-error" role="alert"></p><div class="actions"><button class="btn primary" type="submit">${title}</button>${actions}</div></form>`
@@ -504,7 +561,18 @@ function accountGate(authAction: AuthAction = "login") {
 			: "<h1>Opening workspace…</h1>";
 	return `<main class="account-gate" id="main" tabindex="-1">${brand()}<section>${content}</section></main>`;
 }
+function intel() {
+	if (usage?.plan === "pro") return '<div id="intel-root"></div>';
+	const link =
+		billingEnabled || !privateAccounts
+			? '<a class="btn primary" href="#plans/pro">View Pro</a>'
+			: '<a class="btn" href="#radar">Back to Radar</a>';
+	return `${heading("Intel Lite", "Available with Pro and free tester access.")}<section class="panel"><h2>Compare your published clips</h2><p>Save a clip in Vault, then log its post link, views, likes, comments, shares and retention. Rank your clips or compare two posts side by side.</p><div class="actions">${link}</div></section>`;
+}
 function render() {
+	published.clear();
+	closeIntel?.();
+	closeIntel = undefined;
 	closeBillingPanel?.();
 	closeBillingPanel = undefined;
 	closeOwnerPanel?.();
@@ -517,7 +585,9 @@ function render() {
 		const route = authRoute();
 		const plans =
 			billingEnabled &&
-			["#plans", "#plans/return", "#plans/cancel"].includes(location.hash);
+			["#plans", "#plans/pro", "#plans/return", "#plans/cancel"].includes(
+				location.hash,
+			);
 		app.innerHTML = route
 			? accountGate(route)
 			: `<div class="visitor"><header>${brand()}${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
@@ -526,8 +596,11 @@ function render() {
 	const page = pageName();
 	const pages: Record<string, () => string> = {
 		workspace: landing,
+		intel,
 		plans: () =>
-			`<div class="plans">${plansIntro()}${privateAccounts ? '<div id="billing-content" role="status">Checking your plan…</div>' : comparePlans(undefined, true)}</div>`,
+			includedAccess()
+				? `<section class="panel"><h1>${account?.owner ? "Owner" : "Tester"} access</h1>${freePlan()}</section>`
+				: `<div class="plans">${plansIntro()}${privateAccounts ? '<div id="billing-content" role="status">Checking your plan…</div>' : comparePlans(undefined, true)}</div>`,
 		owner: () =>
 			`${heading("Owner dashboard", "Service health and activity across your private workspace.", '<a class="btn" href="#settings">Back to Settings</a>')}<div id="owner-panel"></div>`,
 		radar,
@@ -536,13 +609,23 @@ function render() {
 	};
 	app.innerHTML = shell(page, pages[page]());
 	if (account) paintQueue();
+	if (page === "vault" && usage?.plan === "pro") {
+		const rows = required("#rows");
+		void loadPublished(rows).catch(() => {
+			if (rows.isConnected)
+				say("Post labels are unavailable. Open Intel to retry.");
+		});
+	}
+	if (page === "intel" && usage?.plan === "pro")
+		closeIntel = mountIntel(required("#intel-root"), intelClip);
+	intelClip = undefined;
 	if (page === "owner") {
 		closeOwnerPanel = mountOwnerPanel(required("#owner-panel"), () => {
 			history.replaceState(null, "", "#settings");
 			location.reload();
 		});
 	}
-	if (page === "plans" && billingEnabled)
+	if (page === "plans" && billingEnabled && !includedAccess())
 		closeBillingPanel = mountBillingPanel(
 			required("#billing-content"),
 			dialog,
@@ -550,7 +633,7 @@ function render() {
 			true,
 		);
 	if (page === "settings" && privateAccounts) {
-		if (billingEnabled)
+		if (billingEnabled && !includedAccess())
 			closeBillingPanel = mountBillingPanel(
 				required("#billing-content"),
 				dialog,
@@ -1086,7 +1169,11 @@ document.addEventListener("click", async (event) => {
 			act === "auth-register" ||
 			act === "auth-recover"
 		) {
-			const prefix = /^#plans(?:\/|$)/.test(location.hash) ? "plans/" : "";
+			const prefix = location.hash.startsWith("#plans/pro")
+				? "plans/pro/"
+				: /^#plans(?:\/|$)/.test(location.hash)
+					? "plans/"
+					: "";
 			go(prefix + act.slice("auth-".length));
 			app.querySelector<HTMLInputElement>("input")?.focus();
 		} else if (act === "sample-preview") {
@@ -1272,8 +1359,21 @@ document.addEventListener("click", async (event) => {
 				if (s) edit(s);
 				break;
 			}
+			case "log-post":
+				if (pid && mid && usage?.plan === "pro") {
+					intelClip = { projectId: pid, momentId: mid };
+					go("intel");
+				}
+				break;
 			case "unsave":
 				if (pid && mid) {
+					if (
+						privateAccounts &&
+						!confirm(
+							"Remove this saved clip and any linked Intel posts? This cannot be undone.",
+						)
+					)
+						break;
 					await unsaveMoment(pid, mid);
 					render();
 					document.getElementById("search")?.focus();
@@ -1310,7 +1410,7 @@ document.addEventListener("click", async (event) => {
 			case "delete":
 				modal(
 					"Delete project?",
-					`<p>This removes the transcript, moments and feedback for <strong>${h(listProjects().find((v) => v.id === pid)?.name)}</strong> from this ${privateAccounts ? "account" : "browser"}.</p>${button("confirm-delete", "Delete permanently", "", "danger", `data-pid="${h(pid)}"`)} ${button("close", "Cancel")}`,
+					`<p>This removes the transcript, moments, linked Intel posts and feedback for <strong>${h(listProjects().find((v) => v.id === pid)?.name)}</strong> from this ${privateAccounts ? "account" : "browser"}.</p>${button("confirm-delete", "Delete permanently", "", "danger", `data-pid="${h(pid)}"`)} ${button("close", "Cancel")}`,
 				);
 				break;
 			case "confirm-delete":
@@ -1349,10 +1449,20 @@ document.addEventListener("submit", async (event) => {
 					mode,
 					val("email"),
 					val("password"),
-					mode === "login" ? undefined : val("code").trim(),
+					mode === "login"
+						? undefined
+						: mode === "register" && testerCode
+							? testerCode
+							: val("code").trim(),
 				);
 				if (mode === "recover") {
-					go(location.hash === "#plans/recover" ? "plans/login" : "login");
+					go(
+						location.hash === "#plans/pro/recover"
+							? "plans/pro/login"
+							: location.hash === "#plans/recover"
+								? "plans/login"
+								: "login",
+					);
 					const email = required<HTMLInputElement>('[name="email"]', app);
 					email.value = val("email");
 					required<HTMLInputElement>('[name="password"]', app).focus();
@@ -1502,10 +1612,13 @@ document.addEventListener("input", (event) => {
 	const field = event.target as HTMLInputElement;
 	if (field.id === "search") {
 		query = field.value;
-		required("#rows").innerHTML = vaultRows();
+		const rows = required("#rows");
+		rows.innerHTML = vaultRows();
+		showPublished(rows);
 	}
 });
 window.addEventListener("hashchange", () => {
+	captureInvitation();
 	if (privateAccounts && !account && dialog.open) dialog.close();
 	render();
 	window.scrollTo(0, 0);
@@ -1536,6 +1649,12 @@ window.addEventListener("firstcut-project-conflict", () => {
 	void verifySession().catch(() => {});
 });
 window.addEventListener("firstcut-usage", () => {
+	if (
+		ready &&
+		location.hash === "#intel" &&
+		!!closeIntel !== (usage?.plan === "pro")
+	)
+		render();
 	const link = document.querySelector(".plan-link");
 	if (link && account) link.textContent = planLink();
 	const view = document.getElementById("account-usage");

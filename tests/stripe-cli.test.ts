@@ -52,12 +52,32 @@ test("only transfer Stripe SDK data, version and idempotency through CLI argumen
 test("normal server cannot run cleanup, clocks, arbitrary endpoints or other hosts", () => {
 	for (const [scope, method, path] of [
 		["clock", "DELETE", "test_helpers/test_clocks/clock_example"],
-		["probe", "POST", "checkout/sessions/cs_test_example/expire"],
 		["checkout", "DELETE", "subscriptions/sub_example"],
 		["checkout", "POST", "refunds"],
 	] as const) {
 		assert.throws(() => cliArguments(api + path, { method }, "app"));
 		assert.doesNotThrow(() => cliArguments(api + path, { method }, scope));
+	}
+	for (const scope of ["app", "probe", "checkout"] as const) {
+		assert.doesNotThrow(() =>
+			cliArguments(
+				`${api}checkout/sessions/cs_test_example/expire`,
+				{ method: "POST" },
+				scope,
+			),
+		);
+		for (const endpoint of [
+			"cs_live_example/expire",
+			"cs_test_example/refund",
+		]) {
+			assert.throws(() =>
+				cliArguments(
+					`${api}checkout/sessions/${endpoint}`,
+					{ method: "POST" },
+					scope,
+				),
+			);
+		}
 	}
 	for (const target of [
 		`${api}checkout/sessions/cs_live_example`,

@@ -39,3 +39,7 @@ Interrupted backup commands can leave `.firstcut-backup-*` inside the live `reco
 ## Host and billing changes
 
 The private Mac preview still uses FileVault. The separate [host rehearsal](HOSTING.md) supports a directly mounted Linux LUKS filesystem with a dedicated private temporary directory. Do not reuse the Mac workspace for host rehearsals. Schema 5 snapshots preserve local subscription tests and suspend active or unresolved Stripe sandbox subscriptions in the copy. After restore compare current provider records and intervening changes before enabling access. Follow the [stale-stage and recovery checklist](HOST-REVIEW.md) before handling interrupted operations.
+
+## Pro recovery
+
+Version 6 adds subscription tiers, tester grants and Intel posts. An older version 5 snapshot restores existing subscriptions as Starter. Redeemed grants and posts are part of new backups. Pending tester links are stripped. Before returning a recovered workspace to use, reapply tester revocations made since the snapshot, reconcile Stripe state, and reissue any still-needed links through the [operator workflow](README.md#free-pro-tester-links).

@@ -14,7 +14,9 @@ See the [community pilot and referral proposal](community-pilot.md) for moderato
 
 ## Tester instructions
 
-Open the private beta address supplied with your invitation. Select a row in **Sample cut list** to see the passage and surrounding words before creating an account. Select **Create account**, enter the email address tied to the invitation, paste the invitation code and choose your password. After sign-in, Radar opens directly. An expired code can be replaced by the person who invited you.
+Open your private tester link within 24 hours while signed out. Enter the email address tied to the invitation and choose your password. If you refresh before registering, reopen the original link. Ask your inviter to replace an expired link. Radar opens directly after signup. Your account includes all Pro features free during testing, with up to 90 minutes per recording and 1,200 minutes per UTC month. No payment or automatic renewal.
+
+To try Intel Lite, choose **Log post** on a saved clip in Vault. Enter your own results or use clearly labeled practice data for the sample. VODLoot never publishes the clip. With two posts recorded, open **Intel → Compare posts**. Check the results against your entries and tell the facilitator what helped you decide what to clip next. Exclude practice numbers from the study.
 
 **Your first task:** find one moment you would put in front of an editor, explain where you would start it, and take the cut list with you. Passing on every candidate is a valid result.
 

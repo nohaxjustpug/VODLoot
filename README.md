@@ -8,7 +8,7 @@ Find the moments worth clipping in an authorized stream, podcast or recording. R
 
 ## Returning to your workspace
 
-VODLoot uses the same accounts, projects and subscriptions as the previous local build. Restart the launcher you used before and reopen the same address in the same browser profile. Keep your existing project folder, `.firstcut-*` directories and `FIRSTCUT_*` settings in place. You don’t need to move data or create a new account. The [design guide](DESIGN.md) covers the V-shaped thunderbolt and darker Ultraviolet palette. New [Stripe test checkouts](BILLING.md) use VODLoot and VODLoot Starter. The local Stripe profile name stays the same.
+VODLoot uses the same accounts, projects and subscriptions as the previous local build. Restart the launcher you used before and reopen the same address in the same browser profile. Keep your existing project folder, `.firstcut-*` directories and `FIRSTCUT_*` settings in place. You don’t need to move data or create a new account. The [design guide](DESIGN.md) covers the V-shaped thunderbolt and darker Ultraviolet palette. New [Stripe test checkouts](BILLING.md) show VODLoot and the selected Starter or Pro plan. The local Stripe profile name stays the same.
 
 ## Try the new Radar model
 
@@ -16,7 +16,7 @@ Import an authorized recording or transcript. Open **Radar → View context** to
 
 ## Test subscriptions and hosting
 
-On this prepared Mac open [Plans](https://127.0.0.1:44174/#plans) or choose **Upgrade** in the signed-in workspace. Compare Trial (30 minutes per recording, 120 per UTC month) and Starter (90 and 600 minutes, $14.99 USD per month plus applicable tax). Choose **Continue to Stripe** and use [Stripe test details](https://docs.stripe.com/testing) only. Billing is in test mode. Settings manages the test subscription.
+On this prepared Mac open [Plans](https://127.0.0.1:44174/#plans) or choose **Upgrade** in the signed-in workspace. Compare Trial (30 minutes per recording, 120 per UTC month), Starter (90 and 600 minutes, $14.99 USD per month) and [Pro](https://127.0.0.1:44174/#plans/pro) (90 and 1,200 minutes, $29.99 USD per month with Intel Lite). Applicable tax is additional. Choose **Continue to Stripe** for Starter or **Get Pro with Stripe** for Pro and use [Stripe test details](https://docs.stripe.com/testing) only. Billing is in test mode. Settings manages the test subscription.
 
 The regular launcher uses the approved Stripe test profile when the local Stripe executable is installed. If the executable is absent, billing defaults to off. The simulator is available explicitly with `npm run beta:local`. Stop any earlier preview before changing modes. Simulated plans do not transfer to Stripe. The same projects and used minutes stay available. [Setup and test instructions](BILLING.md)
 
@@ -28,9 +28,36 @@ Open [the local product](http://127.0.0.1:44173). To restart it, double-click `s
 
 ## Try the private account workspace
 
-Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](https://127.0.0.1:44174). Visitors can inspect an original sample cut and its transcript before choosing **Create account** or **Sign in**. New accounts need an invitation code for their email address. Once signed in, the home address opens Radar, where you can import a source or pick up an existing project. Sign out in Settings to return to the visitor page.
+Double-click `start-private.command` or run `./start-private.command`, then open [the private workspace](https://127.0.0.1:44174). Visitors can inspect an original sample cut and its transcript before choosing **Create account** or **Sign in**. New accounts need a tester link or ordinary invitation code issued for their email address. Once signed in, the home address opens Radar, where you can import a source or pick up an existing project. Sign out in Settings to return to the visitor page.
 
-As the local operator, open a terminal in this checkout using Node 24. On this prepared Mac you can first run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. To create a code for your own test, replace the example email with the address you will enter in the form.
+As the local operator, open a terminal in this checkout using Node 24. On this prepared Mac you can first run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. Use a different, unused email for each rehearsal. The example addresses below are placeholders.
+
+### Owner access and choosing Pro
+
+The designated owner account has free Pro automatically in the private workspace. Reload and open **Settings → Owner access → Open Intel Lite**. The server checks the existing owner binding. Owner dashboard verification is still required for administrative data. Revoking the designation removes the owner benefit. During recovery, restore the operator binding separately after verifying identity.
+
+To rehearse a paid plan use an ordinary invitation and a different account. In **Plans** choose **Get Pro with Stripe**. To switch away from a pending checkout choose **Change plan → Close checkout**. If a charge has completed, the app checks what Stripe recorded before offering a new checkout. A paid subscription must end before opening another tier.
+
+### Free Pro tester links
+
+Run the first command to print a private, single-use link. Use the second only when you want to revoke a pending link or end free access.
+
+```sh
+npm run access -- tester tester@example.invalid
+npm run access -- end-test tester@example.invalid
+```
+
+Open the link while signed out, enter the matching email and choose a password. The link expires in 24 hours. Reissuing an invitation invalidates the previous one for that email. If you refresh before signing up, reopen the original link. The app clears the secret from the address bar and sends no email. Keep the link private. The default address works on this Mac only. For a future approved private host, set `VODLOOT_PRIVATE_ORIGIN` to its trusted HTTPS origin on both server and operator shells and point `FIRSTCUT_ACCOUNT_DIR` at the same private workspace as the server. External invitations remain on hold.
+
+Testers get all customer features with Pro limits even when billing is off. No card, renewal or owner access. Ending access returns the account to Trial with its usage, projects and workspace download intact. The link expiry governs signup only. End each grant explicitly when testing ends.
+
+### Track results in Intel Lite
+
+With Pro or a tester account, save a clip and choose **Vault → Log post**. Select a platform and enter the published date, views, likes, comments and shares. Retention and an HTTPS post link are optional. Use **Intel → Compare posts** to compare two results. Each clip has one editable record per platform. VODLoot does not fetch, publish or sync social posts. Removing a saved clip deletes its linked records. **Settings → Export workspace** includes these records even after a downgrade. The Vault CSV and JSON remain clip exports.
+
+### Trial signup and payment testing
+
+Use an ordinary invitation for a separate account to rehearse checkout.
 
 ```sh
 npm run access -- invite founder@example.invalid
@@ -53,7 +80,7 @@ After pulling this update, run `npm ci` in the checkout for the new audio depend
 
 Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. On restart, VODLoot requeues accepted work from the same private directory and retries an interrupted worker up to twice. A partial upload needs to be selected again. Check Radar before retrying if the connection broke. Saving the analyzed project and counting its seconds happen in one transaction. Failed and canceled jobs release reservations. Restoring a separate backup requires resubmitting any unfinished imports.
 
-**Settings → Export workspace** downloads `vodloot-workspace.json` with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
+**Settings → Export workspace** downloads `vodloot-workspace.json` with your saved project records, transcripts, cuts, notes, feedback, Intel posts and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
 
 ### Owner dashboard and secure setup
 
@@ -152,7 +179,9 @@ npm run test:editor
 npm run test:recording
 npm run test:billing
 npm run test:plans
+npm run test:intel
 npm run test:stripe-lifecycle
+npm run test:stripe-lifecycle -- pro
 npm run test:starter
 # Optional complete 90-minute recognition run
 FIRSTCUT_TEST_LONG=1 npm run test:starter
@@ -181,4 +210,4 @@ Open [the production preview](http://127.0.0.1:44173). Development and preview u
 - `src/ui.ts` renders the local workspace and its import, context, review and export controls. The sample is original synthetic material. New projects use local transcript ranking. Imported transcript evidence, saved edits and downloaded files are real.
 - `RESEARCH.md`, `PLAN.md`, `DECISIONS.md` and `STATUS.md` cover the evidence, acceptance criteria, architecture and readiness gate.
 
-Public video URL ingestion, hosted transcription, visual and audio highlight scoring, hosted accounts and storage, live payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.
+Public video URL ingestion, hosted transcription, visual and audio highlight scoring, hosted accounts and storage, live payments, automatic social analytics and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.

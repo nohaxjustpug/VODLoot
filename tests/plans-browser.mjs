@@ -21,19 +21,32 @@ const url = `https://checkout.stripe.com/g/pay/${id}#example`;
 let state = "pending",
 	creations = 0;
 const fake = {
-	async checkout() {
+	async checkout(_owner, _attempt, _origin, tier = "starter") {
 		creations++;
-		return { id, url };
+		const session = tier === "pro" ? `${id}Pro` : id;
+		return { id: session, url: url.replace(id, session) };
 	},
-	async read() {
+	async read(session, _owner, _attempt, tier = "starter") {
+		assert.equal(session, tier === "pro" ? `${id}Pro` : id);
 		return state === "pending"
-			? { status: state, customer: null, subscription: null, endsAt: null, url }
+			? {
+					status: state,
+					customer: null,
+					subscription: null,
+					endsAt: null,
+					url: url.replace(id, session),
+				}
 			: {
 					status: state,
-					customer: "cus_demo",
-					subscription: "sub_demo",
+					customer: `cus_${tier}`,
+					subscription: `sub_${tier}`,
 					endsAt: Date.now() + 86400000,
 				};
+	},
+	async expireCheckout(session) {
+		assert.equal(session, id);
+		assert.equal(state, "pending");
+		state = "expired";
 	},
 	event() {
 		throw Error("Unexpected event");
@@ -58,6 +71,7 @@ try {
 				client.stripe,
 				client.price,
 				`whsec_${randomBytes(24).toString("hex")}`,
+				client.proPrice,
 			)
 		: fake;
 	const tracked = {
@@ -142,10 +156,24 @@ try {
 	await page.goto(base);
 	await link("View plans").waitFor();
 	if (process.env.FIRSTCUT_SCREENSHOTS === "1")
-		await page.screenshot({ path: "evidence/visitor-home.png", fullPage: true });
+		await page.screenshot({
+			path: "evidence/visitor-home.png",
+			fullPage: true,
+		});
 	await link("View plans").click();
 	await link("Choose Starter").waitFor();
+	await link("Choose Pro").waitFor();
+	const crown = page.locator(".pro-plan .pro-crown img");
+	assert.equal(await crown.getAttribute("src"), "/vodloot.svg");
+	await crown.evaluate((img) => img.decode());
+	assert.ok(await crown.isVisible());
+	assert.match(await page.locator(".pro-plan").innerText(), /Intel Lite/);
 	await inspect(390);
+	assert.equal(
+		await page.locator(".plan-comparison h2").first().innerText(),
+		"Pro",
+	);
+	assert.ok((await crown.boundingBox()).y < page.viewportSize().height);
 	await link("Choose Starter").click();
 	const email = "plans@example.invalid",
 		password = "New plans fixture password!";
@@ -210,6 +238,21 @@ try {
 	assert.equal(posts, 2);
 	if (!client) {
 		assert.equal(creations, 1);
+		await page.goto(`${base}/#plans/cancel`);
+		await button("Change plan").click();
+		await button("Back").click();
+		assert.equal(state, "pending");
+		await button("Change plan").press("Enter");
+		await button("Close checkout").press("Enter");
+		await button("Get Pro with Stripe").waitFor();
+		assert.equal(state, "expired");
+		state = "pending";
+		await button("Continue to Stripe").click();
+		await page.getByText("Navigation intercepted").waitFor();
+		assert.equal(creations, 2);
+		console.log(
+			"PASS closed pending Starter checkout after confirmation and restored both choices",
+		);
 		state = "active";
 		await page.goto(`${base}/#plans/return`);
 		await page.getByText(/Starter is active/).waitFor();
@@ -219,6 +262,45 @@ try {
 		await link("My plan").waitFor();
 		console.log(
 			"PASS simulated confirmed return, Starter controls and duplicate checkout prevention",
+		);
+		await button("Sign out").click();
+		await link("View plans").click();
+		await link("Choose Pro").click();
+		const proEmail = "plans-pro@example.invalid";
+		await page.getByLabel("Email", { exact: true }).fill(proEmail);
+		await page.getByLabel("Password", { exact: true }).fill(password);
+		await page
+			.getByLabel("Invitation code")
+			.fill(operator.issueCode("invite", proEmail));
+		await button("Create account").click();
+		await button("Get Pro with Stripe").waitFor();
+		assert.equal(new URL(page.url()).hash, "#plans/pro");
+		assert.equal(posts, 3);
+		await inspect(320);
+		await inspect(1280);
+		state = "pending";
+		await button("Get Pro with Stripe").press("Enter");
+		await page.getByText("Navigation intercepted").waitFor();
+		assert.ok(navigations.at(-1).endsWith(`${id}Pro`));
+		await page.goto(`${base}/#plans/cancel`);
+		await page.getByText(/Checkout closed/).waitFor();
+		assert.equal(await button("Continue to Stripe").count(), 0);
+		await button("Resume Stripe checkout").click();
+		await page.getByText("Navigation intercepted").waitFor();
+		assert.equal(navigations.length, 5);
+		assert.equal(navigations[3], navigations[4]);
+		assert.equal(creations, 3);
+		state = "active";
+		await page.goto(`${base}/#plans/return`);
+		await page.getByText(/Pro is active/).waitFor();
+		await link("Manage subscription").click();
+		await button("Cancel subscription").waitFor();
+		await page
+			.locator("#billing-content")
+			.getByText(/1200 transcription minutes.*Intel Lite/)
+			.waitFor();
+		console.log(
+			"PASS Pro intent after sign-up, correct pending and active tier, checkout resume and plan management",
 		);
 	}
 	assert.deepEqual(errors, []);

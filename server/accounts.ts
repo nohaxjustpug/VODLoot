@@ -1,4 +1,9 @@
 import {
+	proSchema,
+	publicationStore,
+	PublicationError,
+} from "./publications.ts";
+import {
 	createHash,
 	randomBytes,
 	randomUUID,
@@ -46,7 +51,8 @@ const attemptWindow = 15 * 60 * 1000;
 function cookieName() {
 	return process.env.FIRSTCUT_BILLING === "stripe-test" &&
 		process.env.FIRSTCUT_PRIMARY_PREVIEW !== "1"
-		? "firstcut_test_session" : "firstcut_session";
+		? "firstcut_test_session"
+		: "firstcut_session";
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type TranscriptionEnd = "succeeded" | "failed" | "canceled";
@@ -254,19 +260,8 @@ export function createAccounts(
 	}
 	transaction(() => {
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version === 5) return;
-		if (version === 4) {
-			db.exec(billingSchema);
-			db.exec("PRAGMA user_version=5");
-			return;
-		}
-		if (version === 3) {
-			db.exec(queueSchema);
-			db.exec(billingSchema);
-			db.exec("PRAGMA user_version=5");
-			return;
-		}
-		if (version !== 0 && version !== 1 && version !== 2)
+		if (version === 6) return;
+		if (typeof version !== "number" || version < 0 || version > 5)
 			throw Error("Unsupported private workspace database version.");
 		if (version === 0)
 			db.exec(`
@@ -277,17 +272,26 @@ export function createAccounts(
     CREATE TABLE usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL CHECK(seconds>=0),PRIMARY KEY(user_id,month));
     CREATE TABLE attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL);
    `);
-		if (version !== 2)
+		if (version < 2)
 			db.exec(`
 			CREATE TABLE access_codes(kind TEXT NOT NULL CHECK(kind IN ('invite','recover')), email TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(kind,email));
 		`);
-		db.exec(transcriptionJobsSchema);
-		db.exec(queueSchema);
-		db.exec(billingSchema);
-		db.exec("PRAGMA user_version=5");
+		if (version < 3) db.exec(transcriptionJobsSchema);
+		if (version < 4) db.exec(queueSchema);
+		if (version < 5) db.exec(billingSchema);
+		db.exec(proSchema);
+		db.exec("PRAGMA user_version=6");
 	});
 	const owner = ownerAuth(db, directory, now);
-	const billing = billingStore(db, transaction, now, undefined, provider);
+	const billing = billingStore(
+		db,
+		transaction,
+		now,
+		undefined,
+		provider,
+		owner.isOwner,
+	);
+	const publications = publicationStore(db, now);
 	const queue = queueStore(db, transaction, now);
 	let protectedStorage = false;
 	function requireProtectedStorage() {
@@ -317,8 +321,11 @@ export function createAccounts(
 			)
 			.get(id);
 		const usedSeconds = monthSeconds(id, month());
+		const entitlement = billing.view(id);
 		return {
 			...limits,
+			plan: entitlement.plan,
+			tester: !!entitlement.tester,
 			maxSeconds: billing.maxSeconds(id),
 			maxRecordingMinutes: billing.recordingMinutes(id),
 			projects: Number(row?.projects),
@@ -636,11 +643,12 @@ export function createAccounts(
 	}
 	// Issuance is operator-only. There is no HTTP route for minting codes.
 	function issueCode(
-		kind: CodeKind,
+		requested: CodeKind | "tester",
 		rawEmail: string,
 		macVerifiedOwner = false,
 	) {
 		const email = normalizeEmail(rawEmail);
+		const kind = requested === "tester" ? "invite" : requested;
 		return transaction(() => {
 			const existing = db
 				.prepare("SELECT id FROM users WHERE email=?")
@@ -662,15 +670,18 @@ export function createAccounts(
 					"An account already exists for this email.",
 				);
 			const code = randomBytes(32).toString("base64url");
-			db.prepare("DELETE FROM access_codes WHERE expires<=?").run(now());
+			db.prepare(
+				"DELETE FROM access_codes WHERE expires<=? OR (kind=? AND email=?)",
+			).run(now(), kind, email);
+			const digest = createHash("sha256").update(code).digest("hex");
 			db.prepare(
 				"INSERT INTO access_codes VALUES (?,?,?,?) ON CONFLICT(kind,email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires",
-			).run(
-				kind,
-				email,
-				createHash("sha256").update(code).digest("hex"),
-				now() + codeLifetime[kind],
-			);
+			).run(kind, email, digest, now() + codeLifetime[kind]);
+			if (requested === "tester")
+				db.prepare("INSERT INTO tester_codes VALUES('invite',?,?)").run(
+					email,
+					digest,
+				);
 			return code;
 		});
 	}
@@ -736,6 +747,12 @@ export function createAccounts(
 			const token = action === "recover" ? "" : randomBytes(32).toString("hex");
 			const id = action === "invite" ? randomUUID() : String(user?.id);
 			transaction(() => {
+				// Read the grant before consuming its parent code in the same transaction.
+				const tester =
+					action === "invite" &&
+					db
+						.prepare("SELECT 1 FROM tester_codes WHERE email=? AND digest=?")
+						.get(email, codeDigest);
 				if (
 					action !== "login" &&
 					!db
@@ -752,6 +769,7 @@ export function createAccounts(
 						)
 						.run(id, email, salt, hash.toString("hex"));
 					if (!added.changes) throw invalidCode();
+					if (tester) db.prepare("INSERT INTO tester_grants VALUES(?)").run(id);
 				} else if (action === "recover") {
 					const updated = db
 						.prepare(
@@ -999,6 +1017,24 @@ export function createAccounts(
 			throw new AccountError(404, "Unknown workspace operation.");
 		}
 		const account = guardUser(req);
+		if (route === "/api/account/intel") {
+			const check = () => {
+				if (guardUser(req) !== account || billing.view(account).plan !== "pro")
+					throw new AccountError(
+						403,
+						"Intel Lite requires Pro or a tester invitation.",
+					);
+			};
+			check();
+			if (req.method === "GET") return publications.list(account);
+			if (req.method !== "PUT" && req.method !== "DELETE")
+				throw new AccountError(405, "Unsupported operation.");
+			const input = await body(req, 8192);
+			return transaction(() => {
+				check();
+				return publications.change(account, input, req.method === "DELETE");
+			});
+		}
 		if (route === "/api/account/billing" && billing.enabled && isTls(req)) {
 			if (req.method === "GET") return billing.view(account);
 			if (req.method === "POST") {
@@ -1035,6 +1071,7 @@ export function createAccounts(
 					...view(account),
 					...(billing.enabled ? { billing: billing.view(account) } : {}),
 					projects: projectRecords(account),
+					publications: publications.list(account),
 					monthlyUsage: db
 						.prepare(
 							"SELECT month,seconds FROM usage WHERE user_id=? ORDER BY month",
@@ -1101,6 +1138,7 @@ export function createAccounts(
 			db.prepare(
 				"INSERT INTO projects VALUES(?,?,?,?,?) ON CONFLICT(user_id,id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,bytes=excluded.bytes",
 			).run(account, id, revision + 1, payload, bytes);
+			publications.prune(account, id, payload);
 			return { revision: revision + 1 };
 		});
 	}
@@ -1113,7 +1151,9 @@ export function createAccounts(
 			res.end(JSON.stringify(result));
 		} catch (error) {
 			const expected =
-				error instanceof AccountError || error instanceof BillingError;
+				error instanceof AccountError ||
+				error instanceof BillingError ||
+				error instanceof PublicationError;
 			res.statusCode = expected ? error.status : 500;
 			res.end(
 				JSON.stringify({
@@ -1133,6 +1173,16 @@ export function createAccounts(
 					.get(normalizeEmail(rawEmail));
 				if (!user)
 					throw Error("The selected workspace account does not exist.");
+				if (
+					db
+						.prepare(
+							"SELECT 1 FROM subscriptions WHERE user_id=? AND mode='stripe-test' AND status NOT IN ('canceled','expired')",
+						)
+						.get(user.id)
+				)
+					throw Error(
+						"Close any test checkout or end the test subscription and refresh its status before designating the owner.",
+					);
 				owner.designate(String(user.id));
 				db.prepare("DELETE FROM access_codes WHERE email=?").run(
 					normalizeEmail(rawEmail),
@@ -1170,6 +1220,22 @@ export function createAccounts(
 		},
 		transcriptionStatus,
 		recoverTranscriptions,
+		endTest(rawEmail: string) {
+			const email = normalizeEmail(rawEmail);
+			return transaction(() => {
+				const pending = db
+					.prepare(
+						"DELETE FROM access_codes WHERE kind='invite' AND email=? AND digest IN (SELECT digest FROM tester_codes)",
+					)
+					.run(email);
+				const ended = db
+					.prepare(
+						"DELETE FROM tester_grants WHERE user_id=(SELECT id FROM users WHERE email=?)",
+					)
+					.run(email);
+				return !!(pending.changes || ended.changes);
+			});
+		},
 		issueCode,
 		close,
 	};

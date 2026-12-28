@@ -30,7 +30,7 @@ npm run host
 The default local certificate is generated in `.firstcut-tls` beside the checkout. If that parent directory is outside verified storage, configure both FIRSTCUT_TLS_CERT and FIRSTCUT_TLS_KEY with a dedicated local pair. The unshared private key must belong to the operator and have mode 0600. The operator needs to verify and trust the local certificate separately. Keep a minimum of 4 GiB free at startup and monitor disk space. The host intentionally binds only to loopback. Check the root page and `/api/workspace-mode` for private accounts and portable audio. A signed-out queue request must return 401. Stop with Ctrl+C. Wait for graceful shutdown before restarting. Never point two releases with different worker limits or media formats at the same live workspace.
 
 1. Set a limit of one or two workers with one to four CPU threads each. Start with one worker on two virtual cores. Compare two workers on four cores and 8 GB of RAM. [Candidate costs and assumptions](HOST-COSTS.md)
-2. Keep the original video local. The browser decodes supported audio to a single 16 kHz mono PCM track. Trial accepts 30 minutes and 57,600,044 bytes per upload including the header. Starter accepts 90 minutes and 172,800,044 bytes. Up to 16 admissions total and four per user bound concurrent prepared input to about 2.58 GiB, excluding project storage, backup scratch, and abandoned files. The server rejects noncanonical uploads. Browser codec support varies. No video fallback is offered on this host.
+2. Keep the original video local. The browser decodes supported audio to a single 16 kHz mono PCM track. Trial accepts 30 minutes and 57,600,044 bytes per upload including the header. Starter and Pro accept 90 minutes and 172,800,044 bytes. Up to 16 admissions total and four per user bound concurrent prepared input to about 2.58 GiB, excluding project storage, backup scratch, and abandoned files. The server rejects noncanonical uploads. Browser codec support varies. No video fallback is offered on this host.
 3. Use an isolated workspace, no real media, and synthetic sessions for the drills. The benchmark runs its own server on an ephemeral port and removes its own fixtures. The speech tools and the compiled build must be available. The browser suite requires Chrome. The encrypted backup drill requires the same private storage layout.
 
 ```sh
@@ -55,6 +55,14 @@ npm run verify:host -- --mac-rehearsal
 ```
 
 The runner uses temporary HTTPS servers and discards their data. It checks private paths, cookie flags, origin and owner restrictions, replayed payment states, concurrent uploads with one and two workers, cancellation and restoration through a fresh login. Long mode adds two overlapping 30-minute inputs alongside shorter sources and a separate full 90-minute Starter job. Record the Git commit, machine size, region, actual fee, output, host CPU throttling, free disk and recovery time in the private deployment log. Repeat under load before choosing capacity. A local pass cannot satisfy the Linux or external release gate.
+
+## Private HTTPS address
+
+The default service accepts only loopback hosts. For a future approved private host set `VODLOOT_PRIVATE_ORIGIN=https://beta.example.invalid` with the actual lowercase DNS host in the service and operator environment. Use a single HTTPS origin without a port, path or trailing slash. This setting also determines the URLs for test Checkout returns and tester invitations. A conflicting invitation origin is rejected. Leave this setting unset for the Mac preview, isolated drills and the CLI relay.
+
+Keep Node on 127.0.0.1:44175. Configure an access-controlled reverse proxy with a trusted client-facing certificate. Verify the upstream server certificate against its own trusted CA and name. Connect over TLS on loopback, preserve the exact external Host and browser Origin, reject unknown hosts, avoid logging private links, and restrict network access and rate limits at the proxy. Forwarded host, IP and protocol headers never select an origin. The configured hostname must be used even for health probes. Ensure the proxy can stream the 172,800,044-byte audio body without writing unencrypted temporary files. Test cross-origin refusal, a missing session, login and large uploads.
+
+Keep billing off during the private synthetic benchmark. If testing remote Stripe delivery later, use an approved test endpoint and signing secret. Only the exact POST path `/api/billing/webhook` needs to receive Stripe events without a browser login. Preserve the signed raw body and signature header. Verify activation, renewal failure, refund and cancellation in that environment. This remains a test-only integration.
 
 ## Before a remote release
 

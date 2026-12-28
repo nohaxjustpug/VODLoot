@@ -1,3 +1,4 @@
+import { billingSchema } from "./billing.ts";
 import {
 	closeSync,
 	fsyncSync,
@@ -77,7 +78,31 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 	const sourceVersion = version(db);
 	if (sourceVersion < 1 || sourceVersion > version(reference))
 		throw new Error("Unsupported VODLoot database version.");
-	const expected = schema(reference).filter((row) => {
+	// A v5 backup must match the original subscriptions table exactly, before
+	// the Pro migration added its tier column. Never relax the schema check.
+	let baseline = schema(reference);
+	if (sourceVersion === 5) {
+		const previous = new DatabaseSync(":memory:");
+		try {
+			previous.exec(billingSchema);
+			const original = schema(previous).find(
+				(row) => row.tbl_name === "subscriptions",
+			);
+			if (!original) throw Error("Missing v5 subscription schema.");
+			baseline = baseline.map((row) =>
+				row.tbl_name === "subscriptions" ? original : row,
+			);
+		} finally {
+			previous.close();
+		}
+	}
+	const expected = baseline.filter((row) => {
+		if (
+			["tester_grants", "tester_codes", "publications"].includes(
+				String(row.tbl_name),
+			)
+		)
+			return sourceVersion >= 6;
 		if (row.tbl_name === "subscriptions" || row.tbl_name === "billing_events")
 			return sourceVersion >= 5;
 		if (row.tbl_name === "access_codes") return sourceVersion >= 2;
