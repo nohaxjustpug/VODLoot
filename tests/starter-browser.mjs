@@ -101,7 +101,7 @@ try {
 			FIRSTCUT_BILLING: "local",
 		});
 		// Do not weaken encrypted-volume, disk or speech-tool preflight.
-		host = await startHost(44175);
+		host = await startHost(44175, undefined, "portable");
 		operator = createAccounts(directory);
 		base = "https://127.0.0.1:44175";
 	}
@@ -184,14 +184,24 @@ try {
 					).json(),
 				{ path, owner },
 			);
-		await page.getByRole("link", { name: "Settings", exact: true }).click();
-		await button("Review Starter").click();
+		await page.goto(`${base}/#plans`);
+		await page.getByText("Local simulation · No payment form or charge.").waitFor();
+		await button("Simulate upgrade").click();
 		await button("Confirm test payment").click();
+		await page.getByRole("heading", { name: "Choose a plan" }).waitFor();
+		await page.getByText("Current plan", { exact: true }).waitFor();
+		await page.goto(`${base}/#settings`);
 		await page
 			.locator("#account-usage")
 			.filter({ hasText: "90 minutes per recording" })
 			.waitFor();
-		assert.equal((await session()).usage.maxSeconds, 36000);
+		const { usage: starterUsage } = await session();
+		assert.equal(starterUsage.maxSeconds, 36000);
+		assert.equal(starterUsage.maxRecordingMinutes, 90);
+		const billing = await read("/api/account/billing");
+		assert.equal(billing.mode, "local");
+		assert.equal(billing.plan, "starter");
+		assert.equal(billing.status, "active");
 		await page.getByRole("link", { name: "Radar", exact: true }).click();
 		const dialog = page.getByRole("dialog");
 		const cdp = await page.context().newCDPSession(page);
@@ -270,11 +280,24 @@ try {
 		);
 		console.log("PASS interrupted upload cleanup and zero usage");
 		await throttle(slowMbps);
+		const progressSamples = [];
+		page.on("response", async (r) => {
+			if (new URL(r.url()).pathname !== "/api/transcribe/progress" || !r.ok()) return;
+			const time = performance.now();
+			try {
+				const progress = await r.json();
+				if (progress.stage === "uploading" && Number.isFinite(progress.percent)) {
+					progressSamples.push({ time, percent: progress.percent, id: new URL(r.url()).searchParams.get("job") });
+				}
+			} catch {
+				// A progress response may disappear when the upload finishes.
+			}
+		});
 		const accepted = page.waitForResponse((r) => isUpload(r.request()), {
 			timeout: 900000,
 		});
 		const resumed = await submit();
-		const uploadStart = Date.now();
+		const uploadStart = performance.now();
 		const response = await accepted;
 		assert.equal(
 			response.status(),
@@ -282,10 +305,27 @@ try {
 			"Slow upload not admitted; measure failure and investigate before claiming support",
 		);
 		assert.equal((await response.json()).id, resumed.id);
-		console.log("PASS throttled upload accepted", {
-			ms: Date.now() - uploadStart,
-			slowMbps,
+		const admissionMs = performance.now() - uploadStart;
+		const headers = await resumed.request.allHeaders();
+		const declaredBytes = Number(headers["content-length"]);
+		assert.equal(declaredBytes, maxBytes, "Cannot verify upload rate without exact payload size");
+		const samples = progressSamples
+			.filter((sample) => sample.id === resumed.id && sample.percent > 0 && sample.percent < 100)
+			.sort((a, b) => a.time - b.time);
+		const first = samples[0];
+		const last = samples.at(-1);
+		assert.ok(first && last && last.percent - first.percent >= 30 && last.time > first.time,
+			"Upload accepted but rate cannot be verified: insufficient server byte-progress samples");
+		const measuredMbps = declaredBytes * (last.percent - first.percent) / 100 * 8 / ((last.time - first.time) / 1000) / 1_000_000;
+		const admissionMbps = declaredBytes * 8 / (admissionMs / 1000) / 1_000_000;
+		console.log("Upload admitted and rate measured", {
+			configuredMbps: slowMbps, measuredMbps, admissionMbps, admissionMs,
+			firstPercent: first.percent, lastPercent: last.percent,
 		});
+		assert.ok(measuredMbps <= slowMbps * 1.25,
+			"Effective upload rate exceeded configured throttle; slow-network test is not valid");
+		assert.ok(measuredMbps >= slowMbps * 0.5,
+			"Effective upload rate fell below configured scenario; investigate actual connection");
 		await dialog.waitFor({ state: "hidden" });
 		let prior;
 		const queuedAt = Date.now();
