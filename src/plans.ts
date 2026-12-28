@@ -30,6 +30,27 @@ export const offers = {
 	},
 };
 
+export function planSummary(href?: "/pricing.html" | "#plans") {
+	const plans = [
+		{ name: "Trial", price: "$0", monthly: trialMonthlyMinutes },
+		offers.starter,
+		offers.pro,
+	];
+	return `<section class="plan-summary" aria-labelledby="membership-heading">
+   <div class="summary-title"><h2 id="membership-heading">Memberships</h2>
+    ${href ? `<a href="${href}">View plans</a>` : ""}</div>
+   ${plans
+			.map(
+				({ name, price, monthly }) => `<article><h3>${name}</h3>
+    <span class="summary-price">${price}${price === "$0" ? "" : " / mo"}</span>
+    <small>${monthly / 60} hours of transcription${name === "Pro" ? " + Intel Lite" : ""}</small>
+   </article>`,
+			)
+			.join("")}
+   <p class="summary-note">Invited testers get Pro free. Planned monthly prices in USD, plus applicable tax. Transcription hours reset monthly.</p>
+ </section>`;
+}
+
 export function paidTier(plan: Subscription): PaidTier {
 	return plan.plan === "pro" || plan.tier === "pro" ? "pro" : "starter";
 }

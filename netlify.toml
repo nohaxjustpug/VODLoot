@@ -1,0 +1,10 @@
+# Only the standalone marketing site belongs on Netlify.
+[build]
+  command = "npm run build:site"
+  publish = "marketing-dist"
+  ignore = "sh scripts/skip-marketing-build.sh"
+
+[build.environment]
+  NODE_VERSION = "24.12.0"
+  VODLOOT_SUPPORT_EMAIL = "support@vodloot.com"
+  VODLOOT_POLICY_DATE = "2026-12-27"

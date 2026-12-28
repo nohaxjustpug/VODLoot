@@ -22,7 +22,9 @@ const mime: Record<string, string> = {
 	".svg": "image/svg+xml",
 };
 export function publicDetails(env: NodeJS.ProcessEnv): PublicDetails {
-	const origin = env.VODLOOT_SITE_ORIGIN ?? "";
+	// Netlify supplies the primary URL, including after the custom domain is assigned.
+	const origin =
+		env.VODLOOT_SITE_ORIGIN || (env.NETLIFY === "true" ? env.URL : "") || "";
 	const email = env.VODLOOT_SUPPORT_EMAIL ?? "";
 	const reviewed = env.VODLOOT_POLICY_DATE ?? "";
 	const address = /^[a-z0-9._%+-]+@([a-z0-9.-]+)$/i.exec(email);
@@ -76,7 +78,7 @@ export function publicFiles(details?: PublicDetails) {
 	if (!tokens) throw Error("VODLoot design tokens missing.");
 	files.set(
 		"site.css",
-		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}`,
+		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}\n${readFileSync("src/plan-summary.css", "utf8")}`,
 	);
 	files.set("demo.js", readFileSync("marketing/demo.js"));
 	files.set("sample.vtt", SAMPLE);

@@ -1,6 +1,6 @@
 import { programPage } from "./programs.ts";
 import { analyze, parseTranscript, SAMPLE } from "../src/engine.ts";
-import { offers, proCrown } from "../src/plans.ts";
+import { offers, planSummary, proCrown } from "../src/plans.ts";
 import {
 	trialMonthlyMinutes,
 	maxRecordingMinutes,
@@ -108,7 +108,8 @@ const home = (app = false) => `<div class="hero">
 		.join("")}</ol></section>
  <section class="paths"><h2>Get involved.</h2>
  <a href="/testers.html"><span>Test VODLoot</span><span>Try a real edit with free Pro access and tell us what you’d change.</span>${arrow}</a>
- <a href="/affiliates.html"><span>Future affiliates</span><span>Share editing tips with an audience? Get the referral details when they’re ready.</span>${arrow}</a></section>`;
+ <a href="/affiliates.html"><span>Future affiliates</span><span>Share editing tips with an audience? Get the referral details when they’re ready.</span>${arrow}</a></section>
+ ${planSummary("/pricing.html")}`;
 
 const pricing = (
 	app = false,

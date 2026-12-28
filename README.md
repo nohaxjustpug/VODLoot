@@ -6,16 +6,26 @@
 
 Find the moments worth clipping in an authorized stream, podcast or recording. Radar suggests passages with timestamps and the surrounding transcript. Save a shortlist in Vault, then trim and export one clip or a sequence from the original video.
 
+## Automatic marketing updates
+
+The first upload is at [vodloot.netlify.app](https://vodloot.netlify.app/). To connect the existing project, use the owner's Netlify and GitHub accounts. Linking can publish immediately. For a review first, lock public publishing in Deploys before linking and unlock only after checking the build.
+
+1. In the existing [vodloot project](https://app.netlify.com/projects/vodloot), open **Forms**. Enable form detection before the next deployment.
+2. Go to **Project configuration → Developer settings → Continuous deployment → Repository → Link repository**. Choose GitHub and grant Netlify access to **only nohaxjustpug/VODLoot**. Keep the repository private. [Linking instructions](https://docs.netlify.com/build/git-workflows/repo-permissions-linking/)
+3. Select **main**, leave the base directory at the repository root, and verify the settings from [netlify.toml](netlify.toml). The command is `npm run build:site` and the only publish directory is `marketing-dist`. The default Vite build targets the private product. Keep secrets and private app configuration out of this project. No DNS changes are required for the Git connection.
+4. Check the first build’s Git commit and the membership summary on the published domain. Confirm both **testers** and **affiliates** appear in Forms, set submission notifications to the verified support inbox and try each form using an address you control. Confirm both dashboard and inbox delivery. If detection was enabled late, trigger a fresh deploy. Check HTTPS and the primary URL after any domain change and rebuild to refresh canonical links.
+5. Future pushes that affect the site rebuild it. The [skip script](scripts/skip-marketing-build.sh) skips unrelated changes when a prior commit is available. Keep its path list current when adding shared inputs. Watch Free plan usage. To roll back, pause automatic publishing, republish a known working deployment and correct main before resuming.
+
 ## Review the marketing site and Stripe checklist
 
-Use the [two-page publication guide](WEBSITE-LAUNCH.pdf) or [editable HTML](WEBSITE-LAUNCH.html) for Zoho aliases, Netlify, form notifications, DNS and rollback. Review [tester requests](http://127.0.0.1:44177/testers.html) and [affiliate interest](http://127.0.0.1:44177/affiliates.html) as separate lists. The local preview validates entries without sending anything.
+For the original manual setup and recovery, use the [two-page publication guide](WEBSITE-LAUNCH.pdf) or [editable HTML](WEBSITE-LAUNCH.html) for Zoho aliases, Netlify, form notifications, DNS and rollback. Review [tester requests](http://127.0.0.1:44177/testers.html) and [affiliate interest](http://127.0.0.1:44177/affiliates.html) as separate lists. The local preview validates entries without sending anything.
 
 Open the [local site](http://127.0.0.1:44177/), [pricing](http://127.0.0.1:44177/pricing.html) or [support](http://127.0.0.1:44177/support.html). The sample needs no account, recording, keys or backend. For the owner, open [the printable Stripe checklist](STRIPE-VERIFICATION.pdf) or open [the HTML guide](STRIPE-VERIFICATION.html) in a browser to copy the suggested business description. Keep both guides private.
 
 From the repository root use Node 24.12 or later in the 24 series. On the prepared Mac you can run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. On a fresh checkout run `npm ci` first. Start with `npm run site` and stop with Ctrl+C. Restart after edits. For automated checks use `npm run test:site` with Chrome installed or set `CHROME_PATH` to its executable. Run `npm run print:verification` to regenerate the guide from HTML.
 
 - `npm run build:site -- --preview` writes 15 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
-- `npm run build:site` prepares the free beta site in `marketing-dist/` only after you export three public values in your shell. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, the intended public inbox for `VODLOOT_SUPPORT_EMAIL` and the actual policy copy revision date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
+- `npm run build:site` prepares the free beta site in `marketing-dist/` using three public values for a local release build. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, the intended public inbox for `VODLOOT_SUPPORT_EMAIL` and the actual policy copy revision date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
 - Before release review [the business and policy checklist](BILLING.md). With separate approval, serve only the contents of a fresh `marketing-dist/` at the public origin root. Configure HTTPS and the response headers from `scripts/marketing.ts`. Keep the private app, source repository and operator files separate. Verify every link and download on the actual host, email delivery, privacy disclosures and the absence of account or upload routes.
 
 ### Rebuild the Netlify folder
@@ -24,7 +34,7 @@ For the current copy, run the following from the repository root. Update the dat
 
 ```sh
 unset VODLOOT_PUBLIC_APP
-VODLOOT_SITE_ORIGIN=https://vodloot.com VODLOOT_SUPPORT_EMAIL=support@vodloot.com VODLOOT_POLICY_DATE=2026-12-27 npm run build:site
+VODLOOT_SITE_ORIGIN=https://vodloot.netlify.app VODLOOT_SUPPORT_EMAIL=support@vodloot.com VODLOOT_POLICY_DATE=2026-12-27 npm run build:site
 ```
 
 The 18 files include eight HTML pages, security headers, a sitemap and robots.txt. To recreate the optional transfer ZIP use `(cd marketing-dist && zip -X ../VODLoot-website.zip *)` with a fresh archive. Unzip before using Netlify Drop. Never include the release archive, guides or other files in the upload folder. Confirm the alias works both ways before release. Policy dates denote content updates. Obtain approval separately. The upload makes the site public immediately.

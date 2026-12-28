@@ -72,6 +72,8 @@ try {
 	});
 	async function checkVisitor() {
 		await hero.waitFor();
+		assert.equal(await page.locator(".plan-summary").count(), 1);
+		assert.equal(await page.locator(".plan-summary a").count(), 0);
 		await button("Create account").waitFor();
 		await button("Sign in").waitFor();
 		assert.equal(
@@ -81,6 +83,7 @@ try {
 	}
 	async function checkRadar() {
 		await radar.waitFor();
+		assert.equal(await page.locator(".plan-summary").count(), 0);
 		assert.equal(await hero.count(), 0);
 		assert.equal(
 			await page.getByRole("link", { name: "Overview", exact: true }).count(),
@@ -112,7 +115,10 @@ try {
 		await page.goto(`${base}/?message=${variant}`);
 		await page.getByRole("heading", { name: title, exact: true }).waitFor();
 		if (variant === "time-saved" && process.env.FIRSTCUT_SCREENSHOTS === "1")
-			await page.screenshot({ path: "evidence/study-visitor.png", fullPage: true });
+			await page.screenshot({
+				path: "evidence/study-visitor.png",
+				fullPage: true,
+			});
 		await button("Create account").waitFor();
 		await page.locator(".samplepick").first().click();
 		await page.getByRole("dialog").waitFor();
@@ -130,7 +136,11 @@ try {
 	await proof.focus();
 	await page.keyboard.press("Enter");
 	const excerpt = await page.locator(".proofquote blockquote").innerText();
-	await page.getByRole("dialog").getByText(excerpt, { exact: true }).first().waitFor();
+	await page
+		.getByRole("dialog")
+		.getByText(excerpt, { exact: true })
+		.first()
+		.waitFor();
 	await page.keyboard.press("Escape");
 	assert.ok(await proof.evaluate((el) => document.activeElement === el));
 	const projectWrites = [];

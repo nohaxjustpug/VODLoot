@@ -2,6 +2,13 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## GitHub publishing setup and memberships · 27 December 2026
+
+- The founder published the original manual upload at [vodloot.netlify.app](https://vodloot.netlify.app). Direct HTTPS reads returned 200 for the homepage, both programs and pricing. Neither form had Netlify’s injected form name. Both remain disabled on that deployment until detection and a fresh build. No form was submitted. The custom domain did not resolve from this Mac at inspection.
+- Prepared the marketing-only build and [one-time connection steps](README.md). Verified two primary URLs from a clean temporary folder with 18 files each, plus skip behavior for an unrelated change and rebuilds for new, repeated and shared pricing commits. Actual Netlify linking and hosted build remain unverified. Owner GitHub authorization is required. No publication or DNS change performed by the agent. Cost incurred $0.
+- [Marketing](evidence/marketing-home.png) and [signed-out workspace](evidence/visitor-home.png) show a compact membership summary. No checkout actions in the summary. On phones the three plans stack with the price on each row. The full comparison and signed-in workspace remain separate.
+- Node 24.12 passed lint, type checking, 136 unit tests (zero skipped), the application and marketing builds, test:site, test:plans, test:e2e and test:accounts. Chrome included 320, 390 and 1280 px accessibility and overflow checks. Browser submissions and checkout used local fixtures.
+
 ## Marketing release candidate for vodloot.com · 27 December 2026
 
 Local main based on bd03294. [Setup](WEBSITE-LAUNCH.pdf) · [Home](evidence/marketing-home.png) · [Testers](evidence/marketing-testers.png) · [Affiliate interest](evidence/marketing-affiliates.png)

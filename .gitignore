@@ -14,3 +14,6 @@ dist/
 /marketing-dist/
 
 /VODLoot-website.zip
+
+# Unpacked copy of the manual Netlify upload
+/VODLoot-website/

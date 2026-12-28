@@ -133,3 +133,31 @@ test("static builds reject stale files and linked outputs without overwriting th
 	assert.throws(() => writeSite(linked, files), /Unexpected file/);
 	assert.equal(readFileSync(extra, "utf8"), "keep");
 });
+
+test("Netlify builds use the primary address and shared membership prices without publishing app files", () => {
+	const env = {
+		NETLIFY: "true",
+		URL: "https://vodloot.netlify.app",
+		VODLOOT_SUPPORT_EMAIL: "support@vodloot.com",
+		VODLOOT_POLICY_DATE: "2026-01-01",
+	};
+	assert.throws(() => publicDetails({ ...env, NETLIFY: "false" }));
+	assert.throws(() => publicDetails({ ...env, URL: "http://localhost" }));
+	for (const URL of [env.URL, "https://vodloot.com"]) {
+		const site = publicFiles(publicDetails({ ...env, URL }));
+		const page = String(site.get("index.html"));
+		assert.ok(page.includes(`rel="canonical" href="${URL}/"`));
+		assert.ok(
+			String(site.get("sitemap.xml")).includes(`<loc>${URL}/pricing.html`),
+		);
+		for (const plan of Object.values(offers)) {
+			assert.ok(page.includes(plan.price));
+			assert.ok(page.includes(`${plan.monthly / 60} hours of transcription`));
+		}
+		assert.match(String(site.get("site.css")), /\.plan-summary/);
+		assert.doesNotMatch(
+			page,
+			/checkout\.stripe|#plans|127\.0\.0\.1|data-billing/,
+		);
+	}
+});

@@ -139,3 +139,9 @@ Rename the existing test product in place. Keep the Price, tax code, lookup key,
 Use a Netlify Drop folder with external Spaceship DNS to preserve Zoho and avoid granting the host private repository access. Support is the only intended public alias. Its creation and delivery remain unverified. Display the copy revision date and handle owner approval as a separate publication decision.
 
 Keep program consent separate. Each form collects an email, one relevant selection and permission to follow up. Netlify stores submissions and filters spam. The owner must monitor Zoho and remove withdrawn or expired requests in both systems. No affiliate tracking, payment promise, shared mailing list or automatic tester account. On small screens keep the form directly below the description and move the full program steps underneath. Keep app links off until the app is ready at the fixed approved host.
+
+## Continuous delivery and membership visibility · 27 December 2026
+
+The public website and application share plan names, allowances and prices. Show the summary beneath the sample or program links. Provide a single comparison link where available and keep it off signed-in screens. Reserve checkout actions and the Pro crown for the detailed comparison.
+
+Use the existing Netlify project and the private repository’s main branch. Only marketing-dist is public. Netlify will need read access to this repository to build it. It needs no Stripe keys, account data or private server configuration. Use the project’s primary URL for canonical links. Skip unrelated pushes to conserve build credits. Build if the comparison is unavailable. The owner must connect Netlify and authorize automatic publication.

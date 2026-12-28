@@ -116,6 +116,21 @@ try {
 				);
 			}
 			if (path !== "/") continue;
+			const membership = page.getByRole("region", { name: "Memberships" });
+			assert.deepEqual(await membership.locator("h3").allTextContents(), [
+				"Trial",
+				"Starter",
+				"Pro",
+			]);
+			assert.equal(
+				await membership.locator("a").getAttribute("href"),
+				"/pricing.html",
+			);
+			assert.equal(await membership.locator("button").count(), 0);
+			assert.ok(
+				(await membership.boundingBox()).y >
+					(await page.locator(".paths").boundingBox()).y,
+			);
 			const picks = page.locator("[data-pick]");
 			assert.ok((await picks.count()) >= 2);
 			const active = page.locator('[data-pick][aria-pressed="true"]');

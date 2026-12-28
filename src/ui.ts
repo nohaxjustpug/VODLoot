@@ -1,5 +1,6 @@
+import "./plan-summary.css";
 import { mountIntel } from "./intel.ts";
-import { comparePlans, plansIntro, testerAccess } from "./plans.ts";
+import { comparePlans, planSummary, plansIntro, testerAccess } from "./plans.ts";
 import { mountBillingPanel } from "./billing-panel.ts";
 import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
@@ -320,10 +321,11 @@ function landing(visitor = false) {
 			: "VODLoot transcribes your recording on this Mac and suggests highlights. Review each one, trim it, and export your cut.");
 	return `<section class="hero"><div class="herocopy"><p class="tagline">The stream ended. The hunt starts now.</p><h1>${title}</h1>
   <p>${body}</p>
-  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") + (billingEnabled ? '<a class="btn" href="#plans">View plans</a>' : "") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
+  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
   ${sampleProof(visitor)}</section>
   <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Local model · ${preview.length} candidates</span></div>
-  <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>`;
+  <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>
+  ${planSummary(!visitor || billingEnabled ? "#plans" : undefined)}`;
 }
 function sourceDuration(p: Project) {
 	return p.segments.reduce((end, cue) => Math.max(end, cue.end_ms), 0);

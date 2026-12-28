@@ -152,3 +152,9 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 1. Verify public DNS and hosting setup, preserving Spaceship and Zoho. Keep deployment, messaging, payments and invitations on hold.
 2. Give testers and prospective affiliates distinct, accessible paths. Request only relevant details and consent, with a contact fallback. Add an explicit switch for the future app link.
 3. Build a standalone Netlify package, review disclosures, test local form behavior and release isolation, and document DNS, operator checks, rollback and launch steps.
+
+## Linked marketing builds and low-pressure pricing
+
+1. Check the existing vodloot.netlify.app deployment and form detection without sending submissions. Preserve the existing project and domain settings.
+2. Add one shared membership summary after the sample or program links on both visitor pages. Keep detailed comparisons optional and the signed-in workspace unchanged.
+3. Configure Git-triggered marketing builds only, verify the public output in a fresh directory and exercise both landing pages. Sync the reviewed project to private GitHub main and document the one-time owner connection in Netlify.
