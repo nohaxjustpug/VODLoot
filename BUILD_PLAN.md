@@ -1,4 +1,4 @@
-# FIRSTCUT | Engineering and launch plan
+# VODLoot | Engineering and launch plan
 
 ## Phase 0 — Validate and scaffold
 Lead: inspect files, create PLAN.md, STATUS.md, DECISIONS.md, and a private Git repository locally if appropriate. Research agent: check current competitors, customer pain and source/API rights; write RESEARCH.md with evidence and uncertainty. Product agent: map core UX and write acceptance criteria. Engineering lead: choose stack and interfaces; avoid paid integrations. Deliver a reproducible local demo plan and cost estimate. Research does not block local mock development, but blocks claims or paid integrations.

@@ -551,7 +551,7 @@ export function openCutEditor(
 				const url = URL.createObjectURL(blob);
 				const link = document.createElement("a");
 				link.href = url;
-				link.download = `${project.name.replace(/[^\p{L}\p{N}_ -]/gu, "").slice(0, 100) || "firstcut"}-${pieces.length === 1 ? "clip" : "sequence"}.mp4`;
+				link.download = `${project.name.replace(/[^\p{L}\p{N}_ -]/gu, "").slice(0, 100) || "vodloot"}-${pieces.length === 1 ? "clip" : "sequence"}.mp4`;
 				link.click();
 				window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 				exportStage.textContent = "MP4 download requested.";

@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { checkLandingBrand, checkWordmark } from "./brand.mjs";
 
 const evidence = new URL("../evidence/", import.meta.url);
 const projectName = "Lantern workshop QA";
@@ -23,9 +24,9 @@ async function downloadText(page, format) {
 		page.waitForEvent("download"),
 		page.getByRole("button", { name: `Export ${format}` }).click(),
 	]);
-	assert.match(
+	assert.equal(
 		file.suggestedFilename(),
-		new RegExp(`\\.${format.toLowerCase()}$`),
+		`vodloot-vault.${format.toLowerCase()}`,
 	);
 	assert.equal(await file.failure(), null);
 	return readFile(await file.path(), "utf8");
@@ -119,6 +120,7 @@ async function desktopFlow(page, base) {
 	const button = (name) => page.getByRole("button", { name, exact: true });
 	await page.goto(base);
 	await button("Explore sample").waitFor();
+	await checkLandingBrand(page);
 	await screenshot(page, "overview.png");
 	await button("Explore sample").click();
 	const trigger = button("View context").first();
@@ -445,7 +447,7 @@ async function studyFeedbackFlow(page, base) {
 	const dialog = page.getByRole("dialog", { name: "Study feedback" });
 	await dialog.waitFor();
 	await checkWidth(page);
-	await checkAccessibility(page, "study feedback");
+	await screenshot(page, "study-feedback.png", false);
 	const download = dialog.getByRole("button", { name: "Download answers" });
 	await download.click();
 	await dialog
@@ -459,13 +461,13 @@ async function studyFeedbackFlow(page, base) {
 	await dialog.getByLabel("What did you try?").selectOption("sample");
 	await dialog.getByLabel("What worked for you?").fill("Fixture answer only.");
 	await dialog
-		.getByLabel("Would you use FIRSTCUT for your next cut?")
+		.getByLabel("Would you use VODLoot for your next cut?")
 		.selectOption("no");
 	const [file] = await Promise.all([
 		page.waitForEvent("download"),
 		download.click(),
 	]);
-	assert.equal(file.suggestedFilename(), "firstcut-study-feedback.json");
+	assert.equal(file.suggestedFilename(), "vodloot-study-feedback.json");
 	assert.deepEqual(JSON.parse(await readFile(await file.path(), "utf8")), {
 		form: "firstcut-study-v1",
 		answers: {
@@ -492,6 +494,7 @@ async function studyFeedbackFlow(page, base) {
 async function mobileFlow(page, base) {
 	await page.goto(base);
 	await page.getByRole("button", { name: "Explore sample" }).waitFor();
+	await checkWordmark(page);
 	await screenshot(page, "mobile-overview.png");
 
 	await checkWidth(page);

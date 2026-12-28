@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install FIRSTCUT's offline English speech recognizer under .tools/speech.
+# Install VODLoot's offline English speech recognizer under .tools/speech.
 set -eu
 
 project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -45,4 +45,4 @@ cmake -S "$stage/whisper.cpp-$version" -B "$stage/build" \
 cmake --build "$stage/build" --target whisper-cli --parallel 4
 cp "$stage/whisper.cpp-$version/LICENSE" whisper.cpp-LICENSE
 mv "$stage/build/bin/whisper-cli" whisper-cli
-echo "FIRSTCUT English transcription is ready in $speech_dir"
+echo "VODLoot English transcription is ready in $speech_dir"

@@ -294,7 +294,7 @@ function main(args) {
 		);
 	const date = args[2] ?? new Date().toISOString().slice(0, 10);
 	const rows = readLedger(args[0], day(date, "Report date"));
-	const lines = [`FIRSTCUT demand report | UTC snapshot ${date}`];
+	const lines = [`VODLoot demand report | UTC snapshot ${date}`];
 	if (!rows.length) lines.push("No participants recorded.");
 	else {
 		lines.push("", "All cohorts", ...report(rows));

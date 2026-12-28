@@ -41,7 +41,7 @@ export async function rehearseRenewalWithClient(stripe: Stripe, price: string) {
 	const clocks = stripe.testHelpers.testClocks;
 	let outcome: { initial: string; renewal: string; retry: string } | undefined;
 	let cleanupFailed = false;
-	const name = `FIRSTCUT_renewal_${randomUUID().replaceAll("-", "")}`;
+	const name = `VODLoot_renewal_${randomUUID().replaceAll("-", "")}`;
 	let ownedClock: string | undefined;
 	let stage = "Starter price verification";
 	try {
@@ -75,7 +75,7 @@ export async function rehearseRenewalWithClient(stripe: Stripe, price: string) {
 		check(clock.status === "ready");
 		stage = "creating the synthetic customer";
 		const customer = await stripe.customers.create({
-			name: "FIRSTCUT renewal fixture",
+			name: "VODLoot renewal fixture",
 			test_clock: clock.id,
 			address: {
 				line1: "123 Test Street",

@@ -221,7 +221,7 @@ export function accountDirectory(
 		)
 	)
 		throw new Error(
-			"Use a dedicated account data directory containing only FIRSTCUT workspace files.",
+			"Use a dedicated account data directory containing only VODLoot workspace files.",
 		);
 	chmodSync(actual, 0o700);
 	return actual;

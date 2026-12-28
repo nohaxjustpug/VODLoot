@@ -140,6 +140,9 @@ try {
 			});
 	}
 	await page.goto(base);
+	await link("View plans").waitFor();
+	if (process.env.FIRSTCUT_SCREENSHOTS === "1")
+		await page.screenshot({ path: "evidence/visitor-home.png", fullPage: true });
 	await link("View plans").click();
 	await link("Choose Starter").waitFor();
 	await inspect(390);

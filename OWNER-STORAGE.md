@@ -1,10 +1,10 @@
-# Protect and recover the private workspace
+# Protect and recover the private VODLoot workspace
 
 The local private workspace uses a FileVault-protected APFS volume for the live SQLite database, its write-ahead log, and recording scratch. On the prepared Mac, the volume check uses the device that backs the actual directory. An unavailable or inconclusive system report blocks operations that require verified storage. User file permissions restrict other local users. A signed-in operator or software running as that operator can still read mounted files. The hosted deployment needs its own verified disk, temporary-storage and key-management configuration. [Apple's FileVault documentation](https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web)
 
 ## Create an encrypted snapshot
 
-Use the same terminal setup as the [workspace operator instructions](README.md). Select the active workspace with `FIRSTCUT_ACCOUNT_DIR` when using a custom directory. Create separate private folders outside the checkout for the key and the backups. On this Mac, an example from the FIRSTCUT checkout is:
+Use the same terminal setup as the [workspace operator instructions](README.md). Select the active workspace with `FIRSTCUT_ACCOUNT_DIR` when using a custom directory. Create separate private folders outside the checkout for the key and the backups. On this Mac, run the following from the project folder. Keep the original directory names and key paths when restoring an existing backup.
 
 ```sh
 umask 077

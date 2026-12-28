@@ -115,3 +115,13 @@ The plans page and Stripe test handoff are implemented locally. The ordinary pri
 1. With founder approval, confirm the month-to-month US East VPS quote and try a single encrypted Linux host. Test simultaneous 30- and 90-minute recordings, account isolation, signed Stripe delivery, off-host recovery and rollback. No public access or invitations until review.
 2. After approval, use the [community pilot](phase3/community-pilot.md) to recruit five volunteers through a moderator-approved post. Fix observed friction before expanding toward 20–30. Record outcomes separately from all test payments.
 3. After launch approval, evaluate an optional pilot with three to five creators. Confirm terms, disclosures, acquisition budget, margins, payout and refund rules before building referral attribution. No tracking or payouts today.
+
+## VODLoot identity · 27 December 2026
+1. Apply the approved V-shaped bolt and darker Ultraviolet to the visitor, plans, authentication, review, editing and account screens. Keep the original sample and its real timestamps in the preview.
+2. Update public assets, download names, service messages, product contract, operator instructions and study material together. Preserve private data, billing references, configuration and compatibility identifiers.
+3. Integrate the isolated service, documentation and QA changes. Check the build, browser workflows, accessibility, private asset serving and local startup. Keep hosted branding and external launch behind the existing approval gate.
+
+## Stripe branding and repository handoff
+1. Verify the original private repository by ID and compare main with the last synchronized tree. Keep the original history and local data.
+2. Update only the approved Stripe test product and presentation. Preserve the monthly price, tax settings, webhook processing and test subscriptions. Check an unpaid test Checkout and expire it.
+3. Sync the verified source tree to the renamed private repository and check the result. Review hosting separately before deployment.

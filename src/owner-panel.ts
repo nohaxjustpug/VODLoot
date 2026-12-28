@@ -146,7 +146,7 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			element("h2", "Verify owner access"),
 			element(
 				"p",
-				"From the FIRSTCUT project folder on your Mac, run this command. Approve the request, then enter the code it prints.",
+				"From the VODLoot project folder on your Mac, run this command. Approve the request, then enter the code it prints.",
 			),
 			element("code", `npm run owner -- authorize ${challenge}`),
 			form,

@@ -179,6 +179,7 @@ test("Stripe sandbox checkout binds an idempotent attempt to the signed-in accou
 	assert.equal(params.get("managed_payments[enabled]"), "false");
 	assert.equal(params.get("automatic_tax[enabled]"), "true");
 	assert.equal(params.get("mode"), "subscription");
+	assert.equal(params.get("branding_settings[display_name]"), "VODLoot");
 	assert.match(
 		params.get("integration_identifier") ?? "",
 		/^firstcut_starter_[a-z]{8}$/,

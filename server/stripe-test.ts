@@ -117,6 +117,8 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 			const session = await stripe.checkout.sessions.create(
 				{
 					mode: "subscription",
+					// Keep the public Checkout heading independent of the operator's test account label.
+					branding_settings: { display_name: "VODLoot" },
 					integration_identifier: `firstcut_starter_${suffix}`,
 					allowed_payment_method_types: ["card"],
 					automatic_tax: { enabled: true },
