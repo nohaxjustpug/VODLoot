@@ -1,4 +1,9 @@
 # Decisions
+
+## Automatic marketing deployment · 28 December 2026
+Keep Netlify connected to the private repository with contributor verification in place. Run the four standalone site checks before building the marketing folder. Exclude internal Markdown and CSV files from the build trigger while they remain outside the public site inputs. Build when Git history is unavailable. Confirm releases by matching the published production revision to GitHub because a previous manual upload can serve identical content.
+
+## Local product
 Use a local, single-user, browser-persisted TypeScript application with a deterministic provider. This avoids accounts, servers, credentials and per-analysis charges for Phase 1. Private beta requires a separate authorization and storage design.
 
 ## Phase 0 and Phase 1
