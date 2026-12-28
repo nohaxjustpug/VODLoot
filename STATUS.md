@@ -2,6 +2,15 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Marketing site and Stripe verification prep · 27 December 2026
+
+Local work based on `58ac8f8`. [Desktop](evidence/marketing-home.png) · [Mobile](evidence/marketing-mobile.png) · [Pricing](evidence/marketing-pricing.png) · [Owner checklist](STRIPE-VERIFICATION.pdf) · [Local setup](README.md)
+
+- Built six standalone pages for the free beta. Radar uses the project's original sample and actual ranking function. The site discloses planned pricing, manual Intel Lite metrics, beta limits, support and draft policies. No customer contact address has been supplied. The two-page guide includes official links and suggested profile text. Only the Stripe test account was visible. Live requirements and approval remain unverified.
+- Node 24.12 passed `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (135 passed, zero skipped), `npm run build:site -- --preview` (12 files), and `npm run print:verification` (two pages). Initial lint findings were fixed. The operator status reader still expected version 5 after the database moved to 6. Corrected it and tested rejection of a newer unsupported version.
+- Chrome passed `npm run test:site`, `test:plans`, `test:e2e` and `test:accounts`. Site coverage includes 320, 390 and 1280 px layouts, automated accessibility checks, keyboard sample interaction, download contents, links and separation from private routes. No site cookies or third-party requests observed. Plan tests used an intercepted checkout with fixtures. No live payment testing.
+- `npm run build:site` correctly refused the missing support inbox and created no release directory. Hold publication for the verified mailbox, public host, approved disclosures and [policy review](BILLING.md). Hold tester invitations for the private hosting, security, capacity and recovery checks. No real payment, account submission, external release, hosting purchase or tester contact. Cost incurred $0.
+
 ## Pro checkout, owner access and hosting decision · 27 December 2026
 
 Local main through `b9bb8e0` before this documentation update. The private GitHub sync uses a single equivalent tree on top of `21e5432`. No automated deployment.

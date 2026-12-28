@@ -127,3 +127,9 @@ Rename the existing test product in place. Keep the Price, tax code, lookup key,
 - Customers may abandon a pending checkout and select another offer once the server verifies its closure. Re-read the original session if expiry races payment. Keep a single active subscription. Immediate prorated changes remain future work.
 - Use one exact HTTPS origin for private hosting, redirects and invitations. Require direct loopback TLS behind the private proxy and continue ignoring forwarded headers. Keep the Mac defaults unchanged.
 - Prefer a $10 monthly US VPS-2 rehearsal if available and approved. The $8.50 advertised rate requires an annual term. A qualifying public business page can be prepared separately from the invite-only service. See [Stripe website requirements](https://support.stripe.com/questions/business-website-for-account-activation-faq).
+
+## Public site and business verification · 27 December 2026
+
+- Serve a standalone static marketing site on a separate origin. Its allowlist contains six pages, the sample, artwork, CSS and a local script. Generate suggestions from the same transcript and Radar logic as the app. Reuse plan definitions, brand assets and colors to reduce drift. This lets visitors understand the service without touching private accounts or media.
+- The founder selected US individual or sole proprietor and deferred a public inbox. Keep personal information and owner verification materials out of the site. Leave the public contact unset and refuse release builds until a business inbox, HTTPS origin and beta policy date are supplied. Check output for unrelated files and links before overwriting. Require manual review and separate publication approval.
+- Provide free Pro through private invitations. Show planned prices without checkout on the public pages. Keep paid refund proposals in internal notes until approved. Live Stripe approval, website publication and private tester access are separate decisions.

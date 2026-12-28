@@ -6,6 +6,16 @@
 
 Find the moments worth clipping in an authorized stream, podcast or recording. Radar suggests passages with timestamps and the surrounding transcript. Save a shortlist in Vault, then trim and export one clip or a sequence from the original video.
 
+## Review the marketing site and Stripe checklist
+
+Open the [local site](http://127.0.0.1:44177/), [pricing](http://127.0.0.1:44177/pricing.html) or [support](http://127.0.0.1:44177/support.html). The sample needs no account, recording, keys or backend. For the owner, open [the printable Stripe checklist](STRIPE-VERIFICATION.pdf) or open [the HTML guide](STRIPE-VERIFICATION.html) in a browser to copy the suggested business description. Keep both guides private.
+
+From the repository root use Node 24.12 or later in the 24 series. On the prepared Mac you can run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. On a fresh checkout run `npm ci` first. Start with `npm run site` and stop with Ctrl+C. Restart after edits. For automated checks use `npm run test:site` with Chrome installed or set `CHROME_PATH` to its executable. Run `npm run print:verification` to regenerate the guide from HTML.
+
+- `npm run build:site -- --preview` writes 12 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
+- `npm run build:site` prepares the free beta site in `marketing-dist/` only after you export three public values in your shell. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, a tested public inbox for `VODLOOT_SUPPORT_EMAIL` and the real policy review date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
+- Before release review [the business and policy checklist](BILLING.md). With separate approval, serve only the contents of a fresh `marketing-dist/` at the public origin root. Configure HTTPS and the response headers from `scripts/marketing.ts`. Keep the private app, source repository and operator files separate. Verify every link and download on the actual host, email delivery, privacy disclosures and the absence of account or upload routes.
+
 ## Returning to your workspace
 
 VODLoot uses the same accounts, projects and subscriptions as the previous local build. Restart the launcher you used before and reopen the same address in the same browser profile. Keep your existing project folder, `.firstcut-*` directories and `FIRSTCUT_*` settings in place. You don’t need to move data or create a new account. The [design guide](DESIGN.md) covers the V-shaped thunderbolt and darker Ultraviolet palette. New [Stripe test checkouts](BILLING.md) show VODLoot and the selected Starter or Pro plan. The local Stripe profile name stays the same.

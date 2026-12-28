@@ -38,7 +38,7 @@ function capacity(minutes: number, allowance: number, label: string) {
 	return `<div class="capacity" style="--fill:${(100 * minutes) / allowance}%"><dt>${label}</dt><dd>${minutes} min</dd></div>`;
 }
 
-const proCrown = `<span class="pro-crown" aria-hidden="true">
+export const proCrown = `<span class="pro-crown" aria-hidden="true">
 	<svg viewBox="0 0 48 36" fill="currentColor">
 		<path d="M1 6l13 8L24 0l10 14 13-8-5 23H6z"/>
 		<path d="M7 32h34l-1 4H8z" opacity=".7"/>

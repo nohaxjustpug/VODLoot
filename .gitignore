@@ -9,3 +9,6 @@ dist/
 *.key
 *.pem
 *.sqlite*
+
+/marketing-preview/
+/marketing-dist/

@@ -140,3 +140,9 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 2. Prepare the first approved server from a reviewed private GitHub revision. Run the long Linux rehearsal and test the private HTTPS address, backup restore to a second machine and owner verification. Keep billing off during the benchmark.
 3. Prepare a separately accessible business page for Stripe review with the correct business name, service description, contact, pricing and policies. Confirm the details and authorization before publication. The private workspace can remain invitation-only.
 4. Complete Stripe identity and payout verification in the owner dashboard. Before live billing, implement a separately reviewed live configuration with verified product and price IDs, event delivery, risk handling, refunds, registration and tax review. Require explicit launch approval.
+
+## Public business information and Stripe readiness
+
+1. Review US merchant verification and website requirements. Separate owner-only preparation from customer-facing copy and flag any information visible only in the live Dashboard.
+2. Prepare a standalone static site using the actual sample transcript, Radar output, prices and artwork. Include support, billing, privacy and terms pages. Keep hosting independent from account, media, payment and operator endpoints. Hold publication pending verified contact and policy decisions.
+3. Check content, page links, mobile layout, keyboard interaction, accessibility and isolation. Repeat app checks. Deliver the local preview and review checklist. No live Stripe changes, account submissions or public release.

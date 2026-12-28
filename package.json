@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
-    "lint": "biome lint src tests server scripts/*.ts scripts/*.mjs vite.config.ts",
+    "lint": "biome lint src tests server scripts/*.ts scripts/*.mjs marketing vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "build": "vite build",
@@ -46,7 +46,11 @@
     "stripe:checkout": "node scripts/stripe-sandbox.ts checkout",
     "stripe:clock": "node scripts/stripe-sandbox.ts clock",
     "test:plans": "node tests/plans-browser.mjs",
-    "test:intel": "node tests/intel-browser.mjs"
+    "test:intel": "node tests/intel-browser.mjs",
+    "site": "node scripts/marketing.ts",
+    "build:site": "node scripts/marketing.ts build",
+    "test:site": "node tests/marketing-browser.mjs",
+    "print:verification": "node scripts/print-verification.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
