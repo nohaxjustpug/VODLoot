@@ -1,6 +1,6 @@
 # VODLoot Founding Testers — form build sheet
 
-**Draft. Not published.** Recommended Tally free: unlimited forms/responses and URL hidden fields under its current fair-use policy; verify terms and privacy. Alternative: Google Forms with manually prefilled Community code and restricted response sheet. No new account created or provider connected. A form on the main website can be linked/embedded later after approved hosting work.
+**Draft. Not published.** Founder-approved Tally Free (2026-12-27): unlimited forms/responses and URL hidden fields under its current fair-use policy; verify terms and privacy. Alternative: Google Forms with manually prefilled Community code and restricted response sheet. No new account created or provider connected. A form on the main website can be linked/embedded later after approved hosting work.
 
 ## Public copy (review before publication)
 **The stream ended. The hunt starts now.**
@@ -33,7 +33,7 @@ Hide all fields after age No; ensure no response is stored in the no path if pos
 VODLoot uses this information to decide who to contact about the beta, arrange testing and, only with separate permission, discuss a possible affiliate pilot. [Provider name] processes responses for us; see [provider privacy link]. We restrict response access to authorized VODLoot operators. We propose deleting unselected applications after 90 days, retaining selected candidate contact details only for the active beta and agreed follow-up, and deleting upon request subject to required obligations. Contact [VODLoot-controlled email] for access, correction or deletion requests. No public response sheet, no selling applicant information, no unsolicited marketing. Final policy and actual retention implementation require founder review.
 
 ## Build in Tally
-1. Sign into an approved existing account or get founder approval for account creation. Create new blank form; copy public copy above. Add fields and conditional logic for age and optional social profile. Add a visible privacy notice and consent; do not use an unconfigured address.
+1. Sign into a founder-approved existing account or set up Tally using the verified VODLoot business email after domain registration and Zoho Mail configuration. Create new blank form; copy public copy above. Add fields and conditional logic for age and optional social profile. Add a visible privacy notice and consent; do not use an unconfigured address.
 2. Add three hidden fields source, community, variant. Test with non-personal dummy values. URL pattern only: `https://tally.so/r/FORM_ID?source=discord&community=d001&variant=time`. Replace FORM_ID with verified published ID; do not present this pattern as live.
 3. Configure thank-you message: "Thanks for applying. We'll contact selected testers as access becomes available. No purchase or promotion required." Avoid artificial urgency. Disable public response sharing and unnecessary integrations. Review access and data retention. Optional Google Sheets export must be private and approved.
 4. Preview on phone and desktop; verify age gate, required fields, optional affiliate path, privacy, submission confirmation and CSV export with labeled dummy answer. Delete dummy only after confirming export. Keep real applicant data out of Git.
