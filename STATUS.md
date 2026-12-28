@@ -1,6 +1,15 @@
-# VODLoot readiness decision · 27 December 2026
+# VODLoot readiness decision · 28 December 2026
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
+
+## Motion across both sites · 28 December 2026
+
+Local main based on `a271493`. The eight marketing pages and app now share optional entrances. The sample uses its original timed intervals. Workspace navigation, dialog opening, sequence changes, saving, plans, Intel and owner reports give visual feedback. Long articles can show reading position in supported browsers. See [motion guidance](DESIGN.md) and [test instructions](README.md).
+
+- Earlier lint findings, contrast during entrance fades, and an intermittent loss of the Radar entrance on rapid analysis were corrected. Text now stays at full opacity. The entrance starts on completed analysis. Screenshot capture settles animations after accessibility checks.
+- Node 24.12 passed `npm run lint`, `npm run typecheck`, `npm test` (136 passed, zero skipped), `npm run build`, `npm run build:site -- --preview` (17 files) and `npm run build:site` (20 files, vodloot.com origin).
+- Chrome passed `test:motion`, `test:site`, `test:e2e` (8 flows), `test:accounts`, `test:plans`, `test:editor`, `test:intel` and `test:owner` through npm. Coverage included 320–1440 px viewports, keyboard focus, accessibility, reduced motion, one-shot scroll entrances, saving, sequence rearrangement, fixture MP4 exports and visible marketing content without scripts. Forms and checkout used local simulations. Also checked desktop and emulated touch sample selections, mid-transition motion preference changes, reading position and a timeline jump. No physical device or Safari testing.
+- Verified fresh local marketing and demo previews on ports 44178 and 44173. Older processes on 44177 and 44174 were left running. Restart those previews before using their usual addresses for this revision. No GitHub push, public deployment, hosting changes or spending. Next, review motion on the intended devices and obtain publication approval. The private beta stays on hold pending hosting, security, capacity and recovery checks.
 
 ## GitHub publishing setup and memberships · 27 December 2026
 

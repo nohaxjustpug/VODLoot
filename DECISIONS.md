@@ -145,3 +145,7 @@ Keep program consent separate. Each form collects an email, one relevant selecti
 The public website and application share plan names, allowances and prices. Show the summary beneath the sample or program links. Provide a single comparison link where available and keep it off signed-in screens. Reserve checkout actions and the Pro crown for the detailed comparison.
 
 Use the existing Netlify project and the private repository’s main branch. Only marketing-dist is public. Netlify will need read access to this repository to build it. It needs no Stripe keys, account data or private server configuration. Use the project’s primary URL for canonical links. Skip unrelated pushes to conserve build credits. Build if the comparison is unavailable. The owner must connect Netlify and authorize automatic publication.
+
+## 28 December 2026 · Motion on both sites
+
+Use small CSS animations, native scroll timelines and one shared IntersectionObserver helper. No new dependencies, remote scripts or changes to media processing. The marketing build ships the helper and page selectors as two same-origin modules. Its trigger list includes both shared motion files. The app tracks the current view and project so rapid analysis waits for results before animating and edits do not repeat the entrance. Sequence movement uses row positions measured after a successful save. Reading progress and step marks are optional in older browsers. Reduced motion keeps the final styling and all feedback text.

@@ -1,3 +1,4 @@
+import { reveal } from "./reveal.js";
 import {
 	account,
 	accountHeaders,
@@ -48,8 +49,14 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 	let active: AbortController | undefined;
 	let expires = 0;
 	let poll = 0;
+	let stopReveals: (() => void) | undefined;
+	function stopReportMotion() {
+		stopReveals?.();
+		stopReveals = undefined;
+	}
 
 	function clear() {
+		stopReportMotion();
 		active?.abort();
 		window.clearTimeout(expires);
 		window.clearTimeout(poll);
@@ -182,6 +189,7 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			if (!current(request)) return;
 			window.clearTimeout(expires);
 			if (response.status === 428) {
+				stopReportMotion();
 				container.replaceChildren(verification(body.challenge));
 				return;
 			}
@@ -194,7 +202,11 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			);
 			if (!Number.isFinite(remaining) || remaining <= 0)
 				return showRetry("Owner verification expired.");
+			// Keep periodic report refreshes still.
+			const opening = !container.querySelector("dl");
+			stopReportMotion();
 			container.replaceChildren(reportView(report, expiresAt));
+			if (opening) stopReveals = reveal(container, ".panel");
 			expires = window.setTimeout(
 				() => showRetry("Owner verification expired."),
 				remaining,

@@ -1,6 +1,14 @@
+import "./motion.css";
+import "./workspace-motion.css";
+import { motion, reveal } from "./reveal.js";
 import "./plan-summary.css";
 import { mountIntel } from "./intel.ts";
-import { comparePlans, planSummary, plansIntro, testerAccess } from "./plans.ts";
+import {
+	comparePlans,
+	planSummary,
+	plansIntro,
+	testerAccess,
+} from "./plans.ts";
 import { mountBillingPanel } from "./billing-panel.ts";
 import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
@@ -571,7 +579,48 @@ function intel() {
 			: '<a class="btn" href="#radar">Back to Radar</a>';
 	return `${heading("Intel Lite", "Available with Pro and free tester access.")}<section class="panel"><h2>Compare your published clips</h2><p>Save a clip in Vault, then log its post link, views, likes, comments, shares and retention. Rank your clips or compare two posts side by side.</p><div class="actions">${link}</div></section>`;
 }
+// A full DOM replacement also happens on save, sort and background updates.
+// Play the page entrance only when the destination actually changes.
+let lastView = "";
+let lastSource = "";
+let stopReveals: (() => void) | undefined;
+function enterView(view: string) {
+	const previous = lastView;
+	lastView = view;
+	const source = view === "radar" ? selected : "";
+	const changedSource = source !== lastSource;
+	lastSource = source;
+	if (!motion.matches || (previous === view && !changedSource)) return;
+	const main = required("main", app);
+	if (previous !== view && !main.querySelector(".hero"))
+		main.classList.add("view-enter");
+	stopReveals = reveal(
+		main,
+		[
+			".herocopy",
+			".sourceproof",
+			".samplelist li",
+			".plan-summary > :is(div, article)",
+			".panel",
+			".moment",
+			".timeline",
+		].join(","),
+	);
+	const active = app.querySelector<HTMLElement>("nav a[aria-current]");
+	const from = app.querySelector<HTMLElement>(`nav a[href="#${previous}"]`);
+	if (!active || !from || active === from) return;
+	const start = from.getBoundingClientRect();
+	const end = active.getBoundingClientRect();
+	if (!end.width) return;
+	active.style.setProperty("--nav-x", `${start.left - end.left}px`);
+	active.style.setProperty("--nav-y", `${start.top - end.top}px`);
+	active.style.setProperty("--nav-scale", String(start.width / end.width));
+	active.classList.add("moving");
+}
+
 function render() {
+	stopReveals?.();
+	stopReveals = undefined;
 	published.clear();
 	closeIntel?.();
 	closeIntel = undefined;
@@ -580,6 +629,7 @@ function render() {
 	closeOwnerPanel?.();
 	closeOwnerPanel = undefined;
 	if (!ready) {
+		lastView = "";
 		app.innerHTML = accountGate();
 		return;
 	}
@@ -593,6 +643,7 @@ function render() {
 		app.innerHTML = route
 			? accountGate(route)
 			: `<div class="visitor"><header>${brand()}${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
+		enterView(route ?? (plans ? "public-plans" : "visitor"));
 		return;
 	}
 	const page = pageName();
@@ -610,6 +661,9 @@ function render() {
 		settings,
 	};
 	app.innerHTML = shell(page, pages[page]());
+	// Fast analyses can replace the pending screen before its first frame.
+	// Start the entrance on the actual results, once per project.
+	if (page !== "radar" || !isAnalysisActive(selected)) enterView(page);
 	if (account) paintQueue();
 	if (page === "vault" && usage?.plan === "pro") {
 		const rows = required("#rows");
@@ -1331,9 +1385,15 @@ document.addEventListener("click", async (event) => {
 			case "context":
 				if (p && m) context(p, m);
 				break;
-			case "jump":
-				document.getElementById(`moment-${index}`)?.focus();
+			case "jump": {
+				const target = document.getElementById(`moment-${index}`);
+				target?.focus({ preventScroll: true });
+				target?.scrollIntoView({
+					block: "center",
+					behavior: motion.matches ? "smooth" : "instant",
+				});
 				break;
+			}
 			case "skip":
 			case "save":
 				if (p && m) {

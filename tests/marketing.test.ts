@@ -21,8 +21,10 @@ test("only labeled sample, public assets and beta copy reach the standalone site
 		"demo.js",
 		"index.html",
 		"interest.js",
+		"motion.js",
 		"pricing.html",
 		"privacy.html",
+		"reveal.js",
 		"sample.vtt",
 		"site.css",
 		"support.html",
@@ -86,7 +88,7 @@ test("review builds require explicit public fields and exclude draft labels and 
 	assert.match(String(future.get("index.html")), /https:\/\/app.vodloot.com/);
 	assert.match(String(site.get("_headers")), /form-action 'self'/);
 	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 8);
-	assert.equal(site.size, 18);
+	assert.equal(site.size, 20);
 	for (const name of ["testers", "affiliates"]) {
 		const doc = String(site.get(`${name}.html`));
 		assert.ok(

@@ -1,0 +1,59 @@
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { transition-property: none; }
+}
+
+/* Both sites use short, one-shot entrances. No hidden resting state. */
+@keyframes cut-in {
+	from { translate: 0 var(--rise, 14px); }
+}
+@keyframes crown-settle {
+	from { transform: translateY(-6px) rotate(-12deg) scale(.86); }
+	60% { transform: translateY(1px) rotate(3deg) scale(1.04); }
+}
+@keyframes draw-track {
+	from { clip-path: inset(0 100% 0 0); }
+	to { clip-path: inset(0); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+	:root {
+		--ease-out: cubic-bezier(.2,.76,.24,1);
+	}
+	.motion-enter:not(.lead, .herocopy),
+	:is(.lead, .herocopy).motion-enter > * {
+		animation: cut-in 420ms var(--ease-out) backwards;
+	}
+	/* Only stagger compact groups. A single distant section never waits. */
+	:is(.lead, .herocopy).motion-enter > h1 {
+		animation-delay: 45ms;
+	}
+	:is(.lead, .herocopy).motion-enter > h1 ~ * {
+		animation-delay: 95ms;
+	}
+	:is(.lead, .herocopy).motion-enter > .actions {
+		animation-delay: 135ms;
+	}
+	:is(.desk, .sourceproof).motion-enter {
+		animation-delay: 75ms;
+	}
+	:is(.workflow, .program, .samplelist) li.motion-enter:nth-child(2),
+	.plan-summary article.motion-enter:nth-of-type(2),
+	.offer.motion-enter:nth-child(2) {
+		animation-delay: 55ms;
+	}
+	:is(.workflow, .program, .samplelist) li.motion-enter:nth-child(3),
+	.plan-summary article.motion-enter:nth-of-type(3),
+	.offer.motion-enter:nth-child(3) {
+		animation-delay: 100ms;
+	}
+	:is(.featured.motion-enter, .pro-plan) .pro-crown {
+		animation: crown-settle 480ms var(--ease-out) 120ms backwards;
+	}
+	.plan-summary a {
+		transition: color 150ms, text-underline-offset 150ms;
+	}
+	.plan-summary a:hover { text-underline-offset: 6px; }
+	@media (max-width: 650px) {
+		:root { --rise: 9px; }
+	}
+}

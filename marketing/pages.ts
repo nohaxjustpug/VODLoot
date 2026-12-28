@@ -31,9 +31,13 @@ const brand =
 
 function track(selected: number) {
 	const m = picks[selected];
+	const block = (c: (typeof cues)[number]) =>
+		`<rect x="${(500 * c.start_ms) / duration}" y="8" width="${(500 * (c.end_ms - c.start_ms)) / duration - 2}" height="26"/>`;
 	return `<svg class="track" viewBox="0 0 500 42" preserveAspectRatio="none" aria-hidden="true">
- ${cues.map((c) => `<rect x="${(500 * c.start_ms) / duration}" y="8" width="${(500 * (c.end_ms - c.start_ms)) / duration - 2}" height="26" fill="${m.evidence.includes(c.id) ? "var(--accent)" : "#434149"}"/>`).join("")}
- <path d="M${(500 * m.start_ms) / duration + 1} 0v42 M${(500 * m.end_ms) / duration - 3} 0v42" stroke="var(--accent-hover)" stroke-width="2"/></svg>`;
+ <g fill="#434149">${cues.map(block).join("")}</g>
+ <g class="cut-range" fill="var(--accent)">
+ ${cues.filter((c) => m.evidence.includes(c.id)).map(block).join("")}
+ <path d="M${(500 * m.start_ms) / duration + 1} 0v42 M${(500 * m.end_ms) / duration - 3} 0v42" stroke="var(--accent-hover)" stroke-width="2"/></g></svg>`;
 }
 function demo() {
 	return `<section class="desk" aria-label="Sample transcript" id="sample">
@@ -196,7 +200,7 @@ export function pages(details?: PublicDetails) {
  <title>${label} · VODLoot</title><meta name="description" content="${desc}"><meta name="theme-color" content="#0b0b0d">
  ${url ? `<link rel="canonical" href="${url}/${file === "index.html" ? "" : file}">` : '<meta name="robots" content="noindex,nofollow">'}
  <meta property="og:site_name" content="VODLoot"><meta property="og:type" content="website"><meta property="og:title" content="VODLoot · ${file === "index.html" ? "The stream ended. The hunt starts now." : label}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${url ?? ""}/vodloot-preview.png"><meta property="og:image:alt" content="The VODLoot sample transcript and highlight timeline"><meta name="twitter:card" content="summary_large_image">
- ${program ? '<script defer src="/interest.js"></script>' : ""}<link rel="icon" href="/vodloot.svg"><link rel="apple-touch-icon" href="/vodloot-icon.png"><link rel="stylesheet" href="/site.css">${file === "index.html" ? '<script defer src="/demo.js"></script>' : ""}</head>
+ ${program ? '<script defer src="/interest.js"></script>' : ""}<link rel="icon" href="/vodloot.svg"><link rel="apple-touch-icon" href="/vodloot-icon.png"><link rel="stylesheet" href="/site.css"><script type="module" src="/motion.js"></script>${file === "index.html" ? '<script defer src="/demo.js"></script>' : ""}</head>
  <body><a class="skip" href="#main">Skip to content</a>
  <header>${brand}<nav aria-label="Main"><a href="/#workflow">How it works</a><a href="/pricing.html">Pricing</a><a href="/affiliates.html">Affiliates</a></nav>${cta}</header>
  <main id="main">${body}</main>

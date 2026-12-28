@@ -1,0 +1,103 @@
+@keyframes panel-open {
+	from { transform: translateY(9px) scale(.985); }
+}
+@keyframes shade-in { from { opacity: 0; } }
+@keyframes move-selection {
+	from { transform: translate(var(--nav-x), var(--nav-y)) scaleX(var(--nav-scale)); }
+}
+@keyframes cue-focus {
+	from { background-color: var(--selection); }
+}
+@keyframes settle-bookmark {
+	40% { transform: translateY(-3px); }
+	75% { transform: translateY(1px); }
+}
+@keyframes bar-in {
+	from { transform: scaleX(0); }
+}
+@keyframes mark-range {
+	from { background-color: var(--selection-line); }
+	50% { background-color: var(--accent-hover); }
+}
+@keyframes reorder {
+	from { transform: translateY(var(--previous-y)); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+	.view-enter {
+		--rise: 6px;
+		animation: cut-in 225ms var(--ease-out);
+	}
+	/* Move the selection behind the labels. Link positions and hit areas stay fixed. */
+	nav a.moving {
+		position: relative;
+		isolation: isolate;
+		background: none;
+		border-color: transparent;
+	}
+	nav a.moving::before {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		z-index: -1;
+		border-radius: inherit;
+		background: var(--selection);
+		border: 1px solid var(--selection-line);
+		transform-origin: left;
+		animation: move-selection 260ms var(--ease-out);
+	}
+	.brandmark, :is(.samplepick, .proof-link, nav, .btn) svg {
+		transition: transform 180ms var(--ease-out), color 180ms;
+	}
+	.btn, nav a, .proof-link, .samplepick, .field :is(input, textarea, select), .track button {
+		transition: background-color 150ms, color 150ms, border-color 150ms, scale 130ms var(--ease-out);
+	}
+	.btn:active:not(:disabled) { scale: .975; }
+	@media (hover: hover) {
+		.brand:hover .brandmark { transform: translateY(-2px) rotate(-6deg); }
+		:is(.samplepick, .proof-link):hover svg {
+			color: var(--accent);
+			transform: translateX(3px);
+		}
+		nav a:hover svg { transform: translateY(-1px); }
+		.btn[data-act="recording"]:hover svg { transform: rotate(90deg); }
+		.btn[data-act="export"]:enabled:hover svg { transform: translateY(2px); }
+	}
+	dialog[open] { animation: panel-open 210ms var(--ease-out); }
+	dialog[open]::backdrop { animation: shade-in 160ms ease-out; }
+	#notice:not(:empty), .cut-export:not([hidden]), [data-queue-id],
+	#intel-root [role="status"]:not(:empty), .intel-pair, .cut-row.added {
+		--rise: 6px;
+		animation: cut-in 220ms var(--ease-out);
+	}
+	.timeline.motion-enter .track button {
+		animation: mark-range 430ms var(--ease-out);
+	}
+	.sourceproof.motion-enter .proofscale div {
+		animation: draw-track 580ms var(--ease-out) 90ms backwards;
+	}
+	.sourceproof.motion-enter .proofquote {
+		--rise: 6px;
+		animation: cut-in 380ms var(--ease-out) 230ms backwards;
+	}
+	.track button:is(:hover, :focus-visible) {
+		background: var(--fg);
+		scale: 1 1.3;
+	}
+	.moment:focus .momenttop, .moment:focus .cutbody h3 {
+		animation: cue-focus 850ms ease-out;
+	}
+	.candidate:focus [data-act="save"]:disabled svg {
+		fill: currentColor;
+		color: var(--accent);
+		animation: settle-bookmark 330ms var(--ease-out);
+	}
+	.recording-meter::-webkit-progress-value { transition: inline-size 140ms linear; }
+	.plan-comparison section { animation: cut-in 280ms var(--ease-out); }
+	.plan-comparison .capacity::after { animation: draw-track 550ms var(--ease-out); }
+	.motion-enter .intel-bar i {
+		transform-origin: left;
+		animation: bar-in 440ms var(--ease-out);
+	}
+	.cut-row.moved { animation: reorder 240ms var(--ease-out); }
+}

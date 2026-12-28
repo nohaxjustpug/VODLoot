@@ -17,6 +17,7 @@ form.addEventListener("submit", async (event) => {
 		return;
 	}
 	submit.disabled = true;
+	form.setAttribute("aria-busy", "true");
 	feedback.textContent = "Sending…";
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 15000);
@@ -39,6 +40,7 @@ form.addEventListener("submit", async (event) => {
 		submit.disabled = false;
 		feedback.focus();
 	} finally {
+		form.removeAttribute("aria-busy");
 		clearTimeout(timeout);
 	}
 });

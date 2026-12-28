@@ -1,3 +1,4 @@
+import { motion } from "./reveal.js";
 import "./cut-editor.css";
 import {
 	identifySource,
@@ -186,6 +187,9 @@ export function openCutEditor(
 		validateRange(cut, source.durationMs);
 		return cut;
 	}
+	// Capture the old sequence only after a successful save. Rebuilding the
+	// editor for playback, export or loading must never animate the list.
+	let previousRows: Map<string, number> | undefined;
 	function render() {
 		list.replaceChildren();
 		const total = cuts.reduce((n, c) => n + c.end_ms - c.start_ms, 0);
@@ -219,6 +223,19 @@ export function openCutEditor(
 			}
 			list.append(row);
 		}
+		if (previousRows && motion.matches) {
+			const rows = Array.from(list.children, (node) => node as HTMLElement);
+			const tops = rows.map((row) => row.offsetTop);
+			for (const [i, row] of rows.entries()) {
+				const before = previousRows.get(cuts[i].id);
+				if (before === undefined) row.classList.add("added");
+				else if (before !== tops[i]) {
+					row.style.setProperty("--previous-y", `${before - tops[i]}px`);
+					row.classList.add("moved");
+				}
+			}
+		}
+		previousRows = undefined;
 		for (const control of dialog.querySelectorAll<
 			HTMLInputElement | HTMLButtonElement
 		>(".cut-body input,.cut-actions button,.cut-tools button"))
@@ -324,6 +341,13 @@ export function openCutEditor(
 		life.signal.throwIfAborted();
 		boundSource = source;
 		if (loadedFile) rememberRecording(project.id, loadedFile);
+		if (motion.matches)
+			previousRows = new Map(
+				Array.from(list.querySelectorAll<HTMLElement>(".cut-row"), (row, i) => [
+					cuts[i].id,
+					row.offsetTop,
+				]),
+			);
 		cuts.splice(0, cuts.length, ...next);
 		editing = undefined;
 		message.textContent = "Sequence saved.";

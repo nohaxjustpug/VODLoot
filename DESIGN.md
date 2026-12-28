@@ -51,3 +51,11 @@ For a design review, open the changed screen with real interface states and the 
 Use the [Pro comparison](evidence/pro-plans.png) and [mobile plan list](evidence/mobile-plans.png) for the top tier. Reserve the ultraviolet edge, three short slashes and the crown containing the actual VODLoot bolt for Pro. Keep the plan name in text. Visitors see Pro first. During checkout preserve the selected tier and show pending or current status in words. Keep Trial and Starter prices and actions legible. Avoid popularity claims without evidence.
 
 The [tester form](evidence/tester-signup.png) states the free access terms at signup. Intel Lite uses compact totals, comparable bars and a two-post table. The [Intel screenshot](evidence/intel-sample.png) uses synthetic numbers entered during testing. The product should always open with an empty list for a new account.
+
+## Motion
+
+Use the [design reel](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) at 0:07, 0:16 and 0:22 as the reference for smooth movement, grouped artwork and visible keyboard focus. The shared rules live in [motion.css](src/motion.css) and [reveal.js](src/reveal.js). Keep primary actions available immediately. Preserve text contrast during every frame.
+
+- Reveal a section once as it comes into view. Use 9–14 px of travel and a short stagger for related items. Leave scrolling, focus, and history under browser control. Draw the real intervals on the sample timeline. Keep the selected range and both markers together.
+- In the workspace, keep page transitions brief and anchor them to the destination. Show a save at its bookmark and a reorder at the changed rows. Keep routine refreshes still. Use measured progress for work in flight.
+- Respect reduced motion throughout, including jumps to timeline choices. Keep content readable without animation or observation. Scroll-driven details and page crossfades depend on browser support. Check touch, keyboard, desktop, narrow screens and the motion preference while a transition is running.

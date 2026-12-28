@@ -78,8 +78,10 @@ export function publicFiles(details?: PublicDetails) {
 	if (!tokens) throw Error("VODLoot design tokens missing.");
 	files.set(
 		"site.css",
-		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}\n${readFileSync("src/plan-summary.css", "utf8")}`,
+		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}\n${readFileSync("src/plan-summary.css", "utf8")}\n${readFileSync("src/motion.css", "utf8")}`,
 	);
+	files.set("motion.js", readFileSync("marketing/motion.js"));
+	files.set("reveal.js", readFileSync("src/reveal.js"));
 	files.set("demo.js", readFileSync("marketing/demo.js"));
 	files.set("sample.vtt", SAMPLE);
 	files.set("interest.js", readFileSync("marketing/interest.js"));

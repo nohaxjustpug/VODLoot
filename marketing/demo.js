@@ -2,6 +2,8 @@ const dialog = document.querySelector("dialog");
 const choices = document.querySelectorAll("[data-pick]");
 for (const [i, button] of choices.entries()) {
 	button.addEventListener("click", () => {
+		if (button.getAttribute("aria-pressed") === "true") return;
+		button.closest(".desk").setAttribute("data-switched", "");
 		choices.forEach((item, j) => {
 			item.setAttribute("aria-pressed", String(j === i));
 		});

@@ -776,3 +776,147 @@ dialog .primary {
 		grid-column: 1 / -1;
 	}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+	/* Draw the source once. Subsequent picks mark only the selected cue range. */
+	.desk.motion-enter:not([data-switched]) .track {
+		animation: draw-track 480ms var(--ease-out) 100ms backwards;
+	}
+	.desk:is(.motion-enter, [data-switched]) .cut-range {
+		transform-origin: center;
+		animation: mark-cut 300ms cubic-bezier(.15,.8,.3,1) backwards;
+	}
+	.desk.motion-enter:not([data-switched]) .cut-range {
+		animation-delay: 440ms;
+	}
+	.desk[data-switched] .excerpt,
+	.apply form[hidden] + [role="status"] {
+		animation: show-result 230ms ease-out;
+	}
+	@keyframes mark-cut {
+		from { transform: scaleY(.08); opacity: .3; }
+	}
+	@keyframes show-result {
+		from { transform: translateY(5px); }
+	}
+
+	/* Keep the heading readable as the accent runs across the chosen words. */
+	@supports (background-clip: text) {
+		@media (forced-colors: none) {
+			.lead.motion-enter h1 em {
+				background-image: linear-gradient(110deg, var(--accent) 42%, var(--fg) 58%);
+				background-clip: text;
+				background-size: 260% 100%;
+				animation: pick-words 560ms ease-in-out 120ms backwards;
+			}
+			@keyframes pick-words {
+				from { color: transparent; background-position: 100% 0; }
+				to { color: transparent; background-position: 0 0; }
+			}
+		}
+	}
+
+	nav a {
+		background: linear-gradient(currentColor, currentColor) left bottom / 0 1px no-repeat;
+		transition: background-size 200ms ease-out, color 160ms;
+	}
+	nav a:is(:hover, :focus-visible) {
+		background-size: 100% 1px;
+		text-decoration: none;
+	}
+	.logo img,
+	.arrow {
+		transition: transform 210ms cubic-bezier(.2,.8,.3,1);
+	}
+	:is(a, button:enabled):is(:hover, :focus-visible) .arrow {
+		transform: translateX(4px);
+	}
+	.logo:is(:hover, :focus-visible) img {
+		transform: translate(1px, -2px) rotate(-6deg);
+	}
+	.paths a span:first-child,
+	.measure a:not(.primary),
+	.apply a {
+		transition: color 160ms;
+	}
+	.primary,
+	.secondary,
+	[data-pick] {
+		transition: background-color 150ms, border-color 150ms, box-shadow 180ms, scale 120ms;
+	}
+	:is(.primary, .secondary):not(:disabled):active {
+		scale: .97;
+	}
+	.apply :is(input[type="email"], select) {
+		transition: border-color 160ms;
+	}
+	.apply :is(input[type="email"], select):focus {
+		border-color: var(--accent);
+	}
+	.apply form[aria-busy] .arrow {
+		animation: sending 800ms ease-in-out 4;
+	}
+	@keyframes sending {
+		50% { transform: translateX(6px); }
+	}
+	dialog[open] {
+		animation: read-cut 230ms cubic-bezier(.16,.8,.3,1);
+	}
+	dialog[open]::backdrop {
+		animation: dim-page 180ms ease-out;
+	}
+	@keyframes read-cut {
+		from { transform: translateY(9px) scale(.99); }
+	}
+	@keyframes dim-page {
+		from { opacity: 0; }
+	}
+}
+
+/* Leave browser scrolling and history intact. The thin rule tracks reading
+   position on longer help and policy articles where scroll timelines exist. */
+@media screen and (prefers-reduced-motion: no-preference) {
+	html { scroll-behavior: smooth; }
+	/* The markers run beneath the step numbers without shifting their text. */
+	@supports (animation-timeline: view()) and (animation-range: entry 0% cover 40%) {
+		:is(.workflow, .program) li .time {
+			position: relative;
+			align-self: stretch;
+		}
+		:is(.workflow, .program) li .time::after {
+			content: "";
+			position: absolute;
+			top: 2.2em;
+			left: calc(50% - 1px);
+			bottom: 0;
+			width: 2px;
+			background-color: var(--accent);
+			transform-origin: top;
+			animation: step-line linear both;
+			animation-timeline: view();
+			animation-range: entry 0% cover 38%;
+		}
+		@keyframes step-line {
+			from { transform: scaleY(0); }
+			to { transform: scaleY(1); }
+		}
+	}
+	@supports (animation-timeline: scroll()) {
+		article.measure::before {
+			content: "";
+			position: fixed;
+			inset: 0 0 auto;
+			height: 2px;
+			z-index: 1;
+			pointer-events: none;
+			background: var(--accent);
+			transform-origin: left;
+			transform: scaleX(0);
+			animation: reading-progress linear both;
+			animation-timeline: scroll(root);
+		}
+		@keyframes reading-progress { to { transform: scaleX(1); } }
+	}
+	@view-transition { navigation: auto; }
+	::view-transition-group(*) { animation-duration: 160ms; }
+}

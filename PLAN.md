@@ -158,3 +158,8 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 1. Check the existing vodloot.netlify.app deployment and form detection without sending submissions. Preserve the existing project and domain settings.
 2. Add one shared membership summary after the sample or program links on both visitor pages. Keep detailed comparisons optional and the signed-in workspace unchanged.
 3. Configure Git-triggered marketing builds only, verify the public output in a fresh directory and exercise both landing pages. Sync the reviewed project to private GitHub main and document the one-time owner connection in Netlify.
+
+## Motion across VODLoot
+1. Review all eight marketing pages, visitor and signed-in workflows against DESIGN.md. Keep existing Ultraviolet artwork, content and native scrolling.
+2. Add shared, optional scroll entrances and short interaction feedback. Give the sample timeline, workspace navigation, editing and results their own purposeful motion. Avoid repeating entrances during edits and progress updates.
+3. Test with normal and reduced motion, keyboard and touch, mobile and desktop, and the existing workflow suites. Keep the build local pending publication approval.
