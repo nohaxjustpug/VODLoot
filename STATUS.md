@@ -2,6 +2,54 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Plans, checkout and beta preparation · 27 December 2026
+
+**Main branch, local founder testing only.** [Plans](https://127.0.0.1:44174/#plans) now uses the approved Stripe test connection on the usual Mac preview. Its earlier default was a payment simulator. The account directory, primary cookie and Mac recording pipeline stay in place. Simulated access does not transfer. `npm run beta:local` explicitly selects simulation. [Checkout guide](BILLING.md)
+
+- Visitors can compare before signing in. Choosing Starter returns them to plans after account creation or login. Existing users can upgrade from the workspace header, recording limits or Settings. A selected file stays in its tab during checkout. The plan page shows limits, monthly renewal, pricing, test instructions, payment progress and pending or confirmed status. Completed subscriptions link back to Settings.
+- Lint, strict type checking, production build and 112 tests passed with no failures or skips. Eight demo browser flows, recording import, queue, editor exports, account browser, billing browser, signed offline Stripe lifecycle and encrypted local restore passed. The new `npm run test:plans` passed signup and login continuity, keyboard checkout, an unchanged trial on an unverified return, simulated activation, selected-file preservation, cancellation and resume. Chrome accessibility and overflow checks passed at 320, 390 and 1280 px. Reviewing the 320 px capture led to moving Starter above Trial for signed-in users.
+- `FIRSTCUT_TEST_STRIPE=1 npm run test:plans` verified the browser received the same Stripe-issued test destination on initial checkout and resume. The test intercepted navigation before the hosted card form and expired its unpaid session. `npm run stripe:probe` separately passed signed checkout expiry. The earlier paid test predates the new return page. A new manual payment, ordinary browser certificate trust and real hosted delivery were not verified here. The final primary preview served the built assets with certificate validation and rejected a signed-out billing request with 401.
+- [Hosting shortlist](HOST-COSTS.md) and [community pilot](phase3/community-pilot.md) prepared. No host ordered, deployment, outreach, tracking, payout or live billing. **Incremental spend $0.** Await host approval and verification, then review the invitation gate. The proposed affiliate terms need a separate decision after launch.
+
+Earlier checkpoints below are historical.
+
+## Connected Stripe tests and Radar · 27 December 2026
+
+**Local test billing verified. Keep live billing and external invitations off.** Added an isolated [Stripe workspace](BILLING.md#connected-stripe-tests-on-the-prepared-mac). [Normal private Radar](https://127.0.0.1:44174/#radar) retains local simulated billing. No paid services, live charges, invitations or deployment. Incremental cost **$0**. Older checkpoints below describe previous versions.
+
+### Verified in the First Cut sandbox
+
+- `npm run stripe:checkout` created an account-bound hosted checkout for the $14.99 monthly Starter price with automatic exclusive tax. A manual test payment led to a verified signed delivery and the temporary FIRSTCUT account changed to Starter without refresh. Scheduling cancellation and resuming worked. A full test refund restored trial access. An immediate test subscription cancellation then reached FIRSTCUT. The disposable local workspace was removed. Test records can remain visible in Stripe.
+- `npm run stripe:probe` confirmed signed expiry on a different unpaid checkout with no upgrade. `npm run stripe:clock` confirmed a paid first invoice, automatic failed renewal and successful retry of the same renewal invoice. The disposable clock was deleted. This separate clock checked provider behavior. The application's failed-renewal and restore paths used signed fixtures.
+- The paid run preceded a cleanup refactor, concurrent event handling fix and session cookie separation. Repeated the expiry and clock tests after those changes. The ordinary browser's certificate trust on return from checkout remains unverified. The operator CLI is for local testing only.
+
+### Highlight detection
+
+New imports use a local English model trained on 35 original paired examples. It considers alternative endings, incomplete thoughts, turns, repetition, promotions, pauses and microphone checks. Older projects offer **Analyze a copy with the new model**. This reuses saved text and preserves edits without new transcription. The model cannot see a silent play, hear crowd energy or judge comedic timing. Review each cut against the recording.
+
+`npm run test:radar` compared the highest-ranked cut with one preferred interval per original synthetic script. Complete allows extra material. Mean overlap is the intersection duration divided by union duration, averaged over ten scripts.
+
+| Version | Exact boundaries | Complete passage | Mean overlap | Included marked unwanted material |
+| --- | ---: | ---: | ---: | ---: |
+| Previous rules | 1/10 | 4/10 | 0.454 | 4/7 |
+| Initial model | 6/10 | 9/10 | 0.809 | 2/7 |
+| After addressing microphone checks | 7/10 | 10/10 | 0.909 | 1/7 |
+
+The first run missed the tournament play. Reviewing that miss led to the sound-check change, so these are regression cases. The race finish and workshop start early and the kitchen tip ends late. Independent quality, editor preferences and retention remain unknown.
+
+### Local verification
+
+Node 24.12 on this Mac passed `npm run lint`, `npm run typecheck`, `npm test` (112 passed, zero failures and skips) and `npm run build`. Early type errors in provider injection and certificate narrowing were corrected. Lint caught cleanup errors that could hide an earlier failure. Reworked cleanup and reran the checks.
+
+- `npm run test:e2e` passed eight Chrome flows including a 320 px copy test that compared the original saved record byte for byte. `test:editor`, `test:recording` and `test:queue` passed single and sequence exports with picture and sound checks, WAV and MP4 through local speech to JSON, two-account processing and closed-tab recovery.
+- `npm run test:stripe-lifecycle` passed signed synthetic events including delayed activation, dispute lookup, renewal failure, recovery, partial and full refunds, replay and isolation. `test:billing` passed simulated billing and accessibility checks. `test:host-browser` and `FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 npm run test:restore` passed signed-in speech and encrypted local recovery with old sessions rejected.
+- An earlier preview still held port 44174. Confirmed no active transcription jobs, restarted that preview and verified both local workspaces served the final browser bundle over certificate-checked HTTPS. Each rejected a signed-out billing read with HTTP 401.
+- Next, measure independent cuts on authorized recordings. Await a founder-approved Linux host for performance, trusted HTTPS return, restricted test credentials, delivery during outages, independent restore and security review. Confirm tax treatment, support, policies and approval before live payments. No new tax registration was made. The earlier zero-tax test does not verify collection where tax applies.
+
+---
+
+## Historical checkpoints
+
 ## Starter and sandbox acceptance · 27 December 2026
 
 **Keep invitations and live billing on hold.** The founder requested local preparation until a Linux host is supplied. No deployment, live payment, new paid service, tax registration, outside invitation or unauthorized recording. Incremental spending was **$0**. Earlier checkpoints below are historical.
@@ -207,7 +255,6 @@ Incremental purchases, API charges, hosting, domains, subscriptions and outreach
 3. Obtain approval for any provider, budget, external data handling or outreach. Confirm brand and rights handling before public use.
 4. When cleared, compare end-to-end clipper workflows with authorized sources. Include time spent acquiring captions, whether the saved moment actually becomes an edit, repeat use and willingness to pay. No customers, measured savings, retention or commercial viability have been established.
 
-
 ## Remote Compare Cuts pilot · 27 December 2026
 Implemented a transcript-only A/B comparison, accessible native radio selection, note and a single Vault handoff. The original rank/evidence and separate video sequence are left intact; exported selected boundaries are derived from contiguous project cues, and the rubric is labeled as belonging to the original candidate. The existing video editor opens the chosen range from Vault and requires a matching authorized recording. No media is automatically attached.
 - Local Linux materialization: npm ci, lint, typecheck and production build passed. Targeted store suite: 6 passed (including one chosen cut, exact 88,000–113,000 / 88,000–99,000 ms, preserved source ID and annotation, original range untouched).
@@ -218,3 +265,6 @@ Implemented a transcript-only A/B comparison, accessible native radio selection,
 ### Review follow-up: preserve the payoff
 Compare now offers “Keep original passage” (selected by default unless a choice was already saved), “A · Opening cue,” and “B · Opening + next cue.” Short alternatives are labeled as potentially omitting the payoff. Saving preserves prior annotation status and tags; cancel is non-mutating. The new 0–11s setup, 11–20s turn, 20–36s payoff fixture verifies opening alternatives and full-passage restoration with one CSV/JSON record, same source ID and notes. Existing 88–99s/88–113s assertions remain.
 - Reattached to read-only cloud. Executed actual seven store tests (all pass) in Node v24.24.0 with in-memory repository modules via module hooks and built-in TypeScript stripping; no file writes or platform bypass. UI/browser test modules parsed successfully. Full lint/typecheck/build and real browser run for this follow-up cannot run on the read-only host; prior run results above are not a claim about this new head. Browser scenario now includes cancel and full original restore. No merge or deployment.
+
+## Compare Cuts integration check against 0551fe2 · 28 December 2026
+Integrated the Compare Cuts draft with the independently advanced main (Radar local model and Plans / Stripe sandbox path). Preserved original candidate default, exact source-derived A/B ranges, previous annotation and sequence separation. Browser scenario now addresses the selected source ID and cue evidence (s7 s8 s9), not a rank or keyword. Ran 13 actual targeted tests (store + Radar model) in Node on read-only cloud with in-memory module hooks and built-in TypeScript stripping: 13 passed, zero failures. The new ranker selected the sample clock candidate at 88–125s, and existing A/B exact assertions and full-passage restoration passed. Full lint/typecheck/build and real browser verification on integrated head remain pending: read-only cloud cannot materialize the checkout/install dependencies. No spending, launch, account changes, or deployment.

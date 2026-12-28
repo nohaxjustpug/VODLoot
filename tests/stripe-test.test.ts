@@ -195,8 +195,8 @@ test("Stripe sandbox checkout binds an idempotent attempt to the signed-in accou
 	assert.equal(params.get("line_items[0][quantity]"), "1");
 	assert.equal(params.get("client_reference_id"), owner);
 	assert.equal(params.get("subscription_data[metadata][attempt]"), attempt);
-	assert.equal(params.get("success_url"), `${origin}/#settings`);
-	assert.equal(params.get("cancel_url"), `${origin}/#settings`);
+	assert.equal(params.get("success_url"), `${origin}/#plans/return`);
+	assert.equal(params.get("cancel_url"), `${origin}/#plans/cancel`);
 });
 
 test("Stripe rejects live keys, external return addresses, invalid prices and untrusted redirects", async () => {
@@ -221,6 +221,10 @@ test("Stripe rejects live keys, external return addresses, invalid prices and un
 	await assert.rejects(provider.checkout(owner, attempt, origin));
 	assert.ok(calls.every((c) => c.method === "GET"));
 	price.unit_amount = 1499;
+	checkout.url = url.replace("cs_test_fixture", "cs_test_other");
+	await assert.rejects(provider.checkout(owner, attempt, origin));
+	checkout.url = url.replace("cs_test_fixture", "cs_live_fixture");
+	await assert.rejects(provider.checkout(owner, attempt, origin));
 	checkout.url = "https://example.invalid/";
 	await assert.rejects(provider.checkout(owner, attempt, origin));
 });

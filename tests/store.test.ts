@@ -121,7 +121,6 @@ test("failed result write persists retryable job and retry yields one result", a
 	assert.equal(listProjects().length, 1);
 });
 
-
 test("Compare Cuts saves exactly one source-grounded handoff and preserves the rank", async () => {
 	const p = importProject("Compare", SAMPLE, true, true);
 	const analyzed = await runAnalysis(p.id);

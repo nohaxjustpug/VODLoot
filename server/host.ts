@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, realpathSync, statfsSync } from "node:fs";
 import { createServer } from "node:https";
 import { extname, join, sep } from "node:path";
 import { accountDirectory } from "./accounts.ts";
+import type { Provider } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { localOrigin } from "./local-origin.ts";
 import { checkSpeechSetup } from "./transcribe.ts";
@@ -40,9 +41,13 @@ function assets(root: string) {
 }
 
 // Standalone rehearsal service. No Vite source serving, proxy trust or public listener.
-export async function startHost(port = 0) {
+export async function startHost(
+	port = 0,
+	provider?: Provider,
+	audio: "native" | "portable" = "portable",
+) {
 	process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
-	process.env.FIRSTCUT_PORTABLE_AUDIO = "1";
+	if (audio === "portable") process.env.FIRSTCUT_PORTABLE_AUDIO = "1";
 	const root = realpathSync(process.cwd());
 	const dir = accountDirectory(root);
 	assertEncryptedVolume(dir);
@@ -57,12 +62,13 @@ export async function startHost(port = 0) {
 		requestTimeout: 600000,
 		headersTimeout: 15000,
 	});
-	const handle = workspace(root, httpServer);
+	let handle: ReturnType<typeof workspace> | undefined;
 	httpServer.on("request", (req, res) => {
 		if (!localOrigin(req)) {
 			res.writeHead(403).end();
 			return;
 		}
+		if (!handle) return res.writeHead(503).end();
 		handle(req, res, () => {
 			const asset = files.get(req.url?.split("?")[0] ?? "");
 			if (!asset || !["GET", "HEAD"].includes(req.method ?? "")) {
@@ -78,6 +84,12 @@ export async function startHost(port = 0) {
 	});
 	httpServer.listen(port, "127.0.0.1");
 	await once(httpServer, "listening");
+	try {
+		handle = workspace(root, httpServer, false, provider);
+	} catch (error) {
+		httpServer.close();
+		throw error;
+	}
 	return {
 		httpServer,
 		close: async () => {

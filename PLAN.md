@@ -98,6 +98,23 @@ The beta plan limits, local host runner, encrypted recovery rehearsal and initia
 
 Accept restricted sandbox keys. Keep Checkout retries stable and withhold access until payment is confirmed. Verify with synthetic signed deliveries and replay the sandbox records again. No live credentials or live settings.
 
+## Direct sandbox connection and local highlight detection
+
+Prepare a private credential handoff and verified webhook forwarder for the existing First Cut sandbox. Test renewal and recovery with isolated sandbox records when authorized credentials are available. Improve transcript selection using local evidence, version the ranking and protect existing saved work. Measure against a separate set of original test examples. No external inference, live billing, hosting or invitations.
+
+Completed the local Stripe connection and signed Checkout tests, the isolated renewal clock, versioned English model and non-destructive reranking. [Results](STATUS.md)
+
+Next, collect independent preferred boundaries and unacceptable cuts on founder-authorized recordings before scoring them. Keep whole recordings separate from training and compare the top three results, missed context, extra setup and repeated picks. Review transcripts against source timing. Hosting, trusted return, independent recovery and explicit release approval remain separate gates.
+
+## Subscription discovery and beta distribution
+
+Trace the launchers and checkout mode. Make the normal private workspace on the approved Mac reach Stripe test checkout. Show a plans page with comparable limits and clear paths from the visitor page, workspace and Settings. Keep a separate explicit simulator. Test sign-in continuity, checkout navigation, return and failure states, narrow layouts and user isolation. Verify hosting options and prepare a permission-based Discord feedback pilot with a separate optional post-launch affiliate pilot. No purchases, live billing, invitations or deployment.
+
+The plans page and Stripe test handoff are implemented locally. The ordinary private workspace on this prepared Mac uses Stripe test mode. Keep real charges off.
+
+1. With founder approval, confirm the month-to-month US East VPS quote and try a single encrypted Linux host. Test simultaneous 30- and 90-minute recordings, account isolation, signed Stripe delivery, off-host recovery and rollback. No public access or invitations until review.
+2. After approval, use the [community pilot](phase3/community-pilot.md) to recruit five volunteers through a moderator-approved post. Fix observed friction before expanding toward 20–30. Record outcomes separately from all test payments.
+3. After launch approval, evaluate an optional pilot with three to five creators. Confirm terms, disclosures, acquisition budget, margins, payout and refund rules before building referral attribution. No tracking or payouts today.
 
 ## Compare Cuts pilot (isolated Rook branch)
 - Compare a candidate's opening cue with that cue plus a contiguous successor; show both verbatim ranges.

@@ -16,7 +16,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { validateCutDraft } from "../src/cut-draft.ts";
-import { BillingError, billingSchema, billingStore } from "./billing.ts";
+import {
+	BillingError,
+	billingSchema,
+	billingStore,
+	type Provider,
+} from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { isTls, localOrigin } from "./local-origin.ts";
 import { ownerAuth } from "./owner-auth.ts";
@@ -36,7 +41,13 @@ const maxProjectBytes = 8 * 1024 ** 2;
 const sessionLifetime = 12 * 3600 * 1000;
 const jobHistoryLifetime = 30 * 24 * 3600000;
 const attemptWindow = 15 * 60 * 1000;
-const cookie = "firstcut_session";
+// Cookies are shared across loopback ports. Keep the separate Stripe
+// rehearsal from replacing the founder's ordinary private session.
+function cookieName() {
+	return process.env.FIRSTCUT_BILLING === "stripe-test" &&
+		process.env.FIRSTCUT_PRIMARY_PREVIEW !== "1"
+		? "firstcut_test_session" : "firstcut_session";
+}
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type TranscriptionEnd = "succeeded" | "failed" | "canceled";
 type TranscriptionState = "running" | TranscriptionEnd | "interrupted";
@@ -64,7 +75,7 @@ function setSessionCookie(
 	const age = token ? sessionLifetime / 1000 : 0;
 	res.setHeader(
 		"Set-Cookie",
-		`${cookie}=${token}; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=${age}${isTls(req) ? "; Secure" : ""}`,
+		`${cookieName()}=${token}; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=${age}${isTls(req) ? "; Secure" : ""}`,
 	);
 }
 
@@ -126,6 +137,7 @@ function tokenDigest(req: IncomingMessage, token: string) {
 }
 
 function sessionDigest(req: IncomingMessage) {
+	const cookie = cookieName();
 	const token = req.headers.cookie
 		?.split(";")
 		.map((part) => part.trim())
@@ -219,6 +231,7 @@ export function accountDirectory(
 export function createAccounts(
 	directory: string,
 	now: () => number = Date.now,
+	provider?: Provider,
 ) {
 	mkdirSync(directory, { recursive: true, mode: 0o700 });
 	chmodSync(directory, 0o700);
@@ -274,7 +287,7 @@ export function createAccounts(
 		db.exec("PRAGMA user_version=5");
 	});
 	const owner = ownerAuth(db, directory, now);
-	const billing = billingStore(db, transaction, now);
+	const billing = billingStore(db, transaction, now, undefined, provider);
 	const queue = queueStore(db, transaction, now);
 	let protectedStorage = false;
 	function requireProtectedStorage() {

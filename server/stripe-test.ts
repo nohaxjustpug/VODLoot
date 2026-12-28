@@ -32,11 +32,14 @@ function id(value: unknown): string | null {
 	return null;
 }
 
-function checkoutUrl(value: string | null) {
+function checkoutUrl(value: string | null, session: string) {
 	requireMatch(value);
 	const url = new URL(value);
 	requireMatch(
 		url.origin === "https://checkout.stripe.com" &&
+			/^cs_test_[A-Za-z0-9]+$/.test(session) &&
+			(url.pathname === `/c/pay/${session}` ||
+				url.pathname === `/g/pay/${session}`) &&
 			!url.username &&
 			!url.password,
 	);
@@ -86,6 +89,13 @@ export function stripeProvider(
 		telemetry: false,
 		httpClient: Stripe.createFetchHttpClient(transport),
 	});
+	return sandboxProvider(stripe, price, secret);
+}
+
+export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
+	requireMatch(
+		/^price_[a-zA-Z0-9]+$/.test(price) && /^whsec_[a-zA-Z0-9]+$/.test(secret),
+	);
 	const verifyOffer = async () => {
 		const offer = await stripe.prices.retrieve(price);
 		requireMatch(offer.active && starter(offer, price));
@@ -117,8 +127,8 @@ export function stripeProvider(
 					line_items: [{ price, quantity: 1 }],
 					metadata,
 					subscription_data: { metadata },
-					success_url: `${origin}/#settings`,
-					cancel_url: `${origin}/#settings`,
+					success_url: `${origin}/#plans/return`,
+					cancel_url: `${origin}/#plans/cancel`,
 				},
 				{ idempotencyKey: `firstcut-checkout-${attempt}` },
 			);
@@ -130,7 +140,7 @@ export function stripeProvider(
 					session.metadata?.owner === owner &&
 					session.metadata.attempt === attempt,
 			);
-			return { id: session.id, url: checkoutUrl(session.url) };
+			return { id: session.id, url: checkoutUrl(session.url, session.id) };
 		},
 		async read(
 			sessionId: string,
@@ -152,7 +162,11 @@ export function stripeProvider(
 			const state = { customer, subscription, endsAt: null };
 			if (session.status === "expired") return { ...state, status: "expired" };
 			if (session.status === "open")
-				return { ...state, status: "pending", url: checkoutUrl(session.url) };
+				return {
+					...state,
+					status: "pending",
+					url: checkoutUrl(session.url, session.id),
+				};
 			requireMatch(session.status === "complete" && customer && subscription);
 			const sub = await stripe.subscriptions.retrieve(subscription, {
 				expand: ["latest_invoice"],
@@ -297,6 +311,12 @@ export function stripeProvider(
 					sub.cancel_at_period_end === cancel,
 			);
 		},
+		async chargeCustomer(chargeId: string) {
+			requireMatch(/^ch_[a-zA-Z0-9]+$/.test(chargeId));
+			const charge = await stripe.charges.retrieve(chargeId);
+			requireMatch(charge.id === chargeId && charge.livemode === false);
+			return id(charge.customer);
+		},
 		event(raw: Buffer, signature: string) {
 			const event = stripe.webhooks.constructEvent(raw, signature, secret, 300);
 			// The SDK enforces maximum age. Also reject implausibly future-dated deliveries.
@@ -313,6 +333,9 @@ export function stripeProvider(
 			// subscription state before committing an entitlement.
 			return {
 				id: event.id,
+				...(object.object === "dispute"
+					? { disputeCharge: id(object.charge) }
+					: {}),
 				customer: "customer" in object ? id(object.customer) : null,
 				session: object.object === "checkout.session" ? object.id : null,
 			};

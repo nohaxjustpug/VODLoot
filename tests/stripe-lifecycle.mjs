@@ -168,6 +168,8 @@ async function simulateStripe(input, init) {
 					},
 				],
 			});
+		case `GET /v1/charges/${charge.id}`:
+			return Response.json(charge);
 		case `GET /v1/payment_intents/${charge.payment_intent}`:
 			return Response.json({
 				id: charge.payment_intent,
@@ -274,6 +276,7 @@ try {
 			);
 			assert.equal((await response.json()).account.id, id);
 			headers.Cookie = response.headers.getSetCookie()[0].split(";")[0];
+			assert.match(headers.Cookie, /^firstcut_test_session=/);
 		}
 		return { id, change, check, signInAfterRestore };
 	}
@@ -416,6 +419,13 @@ try {
 	await first.change("refresh", overdue);
 	await first.check("active");
 	assert.equal(creations, 1);
+	const dispute = { object: "dispute", id: "dp_example", charge: charge.id };
+	charge.disputed = true;
+	await event("charge.dispute.created", dispute)();
+	await first.check("past_due");
+	charge.disputed = false;
+	await event("charge.dispute.closed", dispute)();
+	await first.check("active");
 	charge.amount_refunded = 400;
 	await event("charge.refunded", charge)();
 	await first.check("active");
