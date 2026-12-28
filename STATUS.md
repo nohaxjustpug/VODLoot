@@ -2,6 +2,14 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Marketing release candidate for vodloot.com · 27 December 2026
+
+Local main based on bd03294. [Setup](WEBSITE-LAUNCH.pdf) · [Home](evidence/marketing-home.png) · [Testers](evidence/marketing-testers.png) · [Affiliate interest](evidence/marketing-affiliates.png)
+
+- Added distinct application and affiliate interest pages, support fallback, explicit opt-ins, privacy disclosures and the future app link switch. Netlify collects interest only after deployment and detection. Access, referrals, approval and money remain separate. The eight-page, 18-file package includes canonical URLs and a sitemap. Checked the local ZIP against every build file and found only the intended support address. A first check matched the JavaScript preview guard. Inspection confirmed neither release form has the preview attribute.
+- Node 24.12 passed lint, typecheck, all 135 unit tests, production build, both site builds, test:site and all eight test:e2e flows. Chrome tested navigation, keyboard, sample downloads, local-only preview, fallback, simulated Netlify detection, required choices, isolated consent, failure, retry, success, automated accessibility checks and horizontal overflow at 320/390/1280 px. Inspected desktop and mobile screenshots and both rendered setup pages. No real form submission was sent.
+- Public DNS showed Spaceship nameservers and Zoho MX and SPF. No web address was returned for the root or www. Confirm the support alias and replies, review disclosures, approve publication, enable both forms, check real submissions and notifications, then verify custom-domain HTTPS. Free tester invitations remain on hold for the private service checks. Affiliate payouts and sales remain off. No public deployment, account or DNS changes, email sent, GitHub push or new spending. Cost $0.
+
 ## Marketing site and Stripe verification prep · 27 December 2026
 
 Local work based on `58ac8f8`. [Desktop](evidence/marketing-home.png) · [Mobile](evidence/marketing-mobile.png) · [Pricing](evidence/marketing-pricing.png) · [Owner checklist](STRIPE-VERIFICATION.pdf) · [Local setup](README.md)

@@ -8,8 +8,8 @@ Use the [two-page owner guide](STRIPE-VERIFICATION.pdf) and [copyable descriptio
 
 **Before the website goes public**
 
-- Confirm the trading name, operator disclosures, contact details, supported locations and beta terms. Create a monitored business inbox. Send a test message and verify replies, then assign responsibility for support, rights complaints, privacy and billing requests. The static site opens the visitor's email app. It does not run an inbox.
-- Review the actual hosting provider, logs, location, processors, retention and deletion schedule including backups, as well as any age or jurisdiction limits. Update the notice to match the deployed service. Get appropriate legal and tax review. Record the review date only after approval.
+- Confirm the trading name, operator disclosures, contact details, supported locations and beta terms. Create a monitored business inbox. Send a test message and verify replies, then assign responsibility for support, rights complaints, privacy and billing requests. The two interest forms use Netlify Forms with separate consent and a support email fallback. Verify each notification in Zoho using the [publication guide](WEBSITE-LAUNCH.pdf).
+- Review the actual hosting provider, logs, location, processors, retention and deletion schedule including backups, as well as any age or jurisdiction limits. Update the notice to match the deployed service. Get appropriate legal and tax review. Record founder approval separately from the content revision date on the pages.
 - Follow [site setup](README.md) and get publication approval. Check the home, pricing, contact, terms, privacy and billing pages while signed out. Use the real public HTTPS address for [Stripe website review](https://support.stripe.com/questions/business-website-for-account-activation-faq). Keep the invitation-only product on its separate origin. Do not submit the local URL.
 - The free beta requires neither a card nor live payments. Keep paid checkout disabled. Check invitation handling, free Pro access, account deletion, recovery, capacity, security and support on the approved private host before requesting permission to invite anyone.
 

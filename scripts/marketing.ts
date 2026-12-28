@@ -12,6 +12,8 @@ import { pages, type PublicDetails } from "../marketing/pages.ts";
 import { SAMPLE } from "../src/engine.ts";
 
 const mime: Record<string, string> = {
+	".xml": "application/xml",
+	".txt": "text/plain",
 	".html": "text/html; charset=utf-8",
 	".css": "text/css",
 	".js": "text/javascript",
@@ -49,10 +51,21 @@ export function publicDetails(env: NodeJS.ProcessEnv): PublicDetails {
 		Date.parse(reviewed) > Date.now()
 	)
 		throw Error(
-			"Set VODLOOT_POLICY_DATE to the actual beta policy review date (YYYY-MM-DD).",
+			"Set VODLOOT_POLICY_DATE to the content revision date (YYYY-MM-DD).",
 		);
-	return { origin, email, reviewed };
+	const app = env.VODLOOT_PUBLIC_APP;
+	if (app && app !== "https://app.vodloot.com")
+		throw Error("Unexpected public application address.");
+	return { origin, email, reviewed, app: Boolean(app) };
 }
+const headers = {
+	"Content-Security-Policy":
+		"default-src 'self'; frame-ancestors 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'",
+	"Referrer-Policy": "no-referrer",
+	"X-Content-Type-Options": "nosniff",
+	"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+	"X-Frame-Options": "DENY",
+};
 export function publicFiles(details?: PublicDetails) {
 	const files = new Map<string, string | Buffer>(pages(details));
 	for (const name of ["vodloot.svg", "vodloot-preview.png", "vodloot-icon.png"])
@@ -67,14 +80,34 @@ export function publicFiles(details?: PublicDetails) {
 	);
 	files.set("demo.js", readFileSync("marketing/demo.js"));
 	files.set("sample.vtt", SAMPLE);
+	files.set("interest.js", readFileSync("marketing/interest.js"));
+	if (details) {
+		files.set(
+			"_headers",
+			"/*\n" +
+				Object.entries(headers)
+					.map(([name, value]) => `  ${name}: ${value}\n`)
+					.join(""),
+		);
+		const urls = [...files.keys()]
+			.filter((n) => n.endsWith(".html"))
+			.map((n) => `${details.origin}/${n === "index.html" ? "" : n}`);
+		files.set(
+			"sitemap.xml",
+			`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `<url><loc>${url}</loc></url>`).join("\n")}\n</urlset>\n`,
+		);
+		files.set(
+			"robots.txt",
+			`User-agent: *\nAllow: /\nSitemap: ${details.origin}/sitemap.xml\n`,
+		);
+	}
 	return files;
 }
-export async function startMarketing(port = 44177) {
-	const files = publicFiles();
+export async function startMarketing(port = 44177, files = publicFiles()) {
 	const server = createServer((req, res) => {
 		const path = req.url?.split("?")[0] ?? "";
 		const name = path === "/" ? "index.html" : path.slice(1);
-		const file = files.get(name);
+		const file = name.startsWith("_") ? undefined : files.get(name);
 		if (
 			!path.startsWith("/") ||
 			file === undefined ||
@@ -83,10 +116,7 @@ export async function startMarketing(port = 44177) {
 			return res.writeHead(404).end();
 		res.writeHead(200, {
 			"Content-Type": mime[extname(name)],
-			"Content-Security-Policy":
-				"default-src 'self'; frame-ancestors 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'",
-			"Referrer-Policy": "no-referrer",
-			"X-Content-Type-Options": "nosniff",
+			...headers,
 			"Cache-Control": "no-store",
 		});
 		res.end(req.method === "HEAD" ? undefined : file);
@@ -117,7 +147,12 @@ if (import.meta.main) {
 		writeSite(dest, files);
 		console.log(`Wrote ${files.size} files to ${dest}. Nothing was published.`);
 	} else {
-		await startMarketing();
+		await startMarketing(
+			44177,
+			process.argv.includes("--candidate")
+				? publicFiles(publicDetails(process.env))
+				: publicFiles(),
+		);
 		console.log("VODLoot local marketing preview on http://127.0.0.1:44177");
 	}
 }

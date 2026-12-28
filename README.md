@@ -8,13 +8,30 @@ Find the moments worth clipping in an authorized stream, podcast or recording. R
 
 ## Review the marketing site and Stripe checklist
 
+Use the [two-page publication guide](WEBSITE-LAUNCH.pdf) or [editable HTML](WEBSITE-LAUNCH.html) for Zoho aliases, Netlify, form notifications, DNS and rollback. Review [tester requests](http://127.0.0.1:44177/testers.html) and [affiliate interest](http://127.0.0.1:44177/affiliates.html) as separate lists. The local preview validates entries without sending anything.
+
 Open the [local site](http://127.0.0.1:44177/), [pricing](http://127.0.0.1:44177/pricing.html) or [support](http://127.0.0.1:44177/support.html). The sample needs no account, recording, keys or backend. For the owner, open [the printable Stripe checklist](STRIPE-VERIFICATION.pdf) or open [the HTML guide](STRIPE-VERIFICATION.html) in a browser to copy the suggested business description. Keep both guides private.
 
 From the repository root use Node 24.12 or later in the 24 series. On the prepared Mac you can run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. On a fresh checkout run `npm ci` first. Start with `npm run site` and stop with Ctrl+C. Restart after edits. For automated checks use `npm run test:site` with Chrome installed or set `CHROME_PATH` to its executable. Run `npm run print:verification` to regenerate the guide from HTML.
 
-- `npm run build:site -- --preview` writes 12 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
-- `npm run build:site` prepares the free beta site in `marketing-dist/` only after you export three public values in your shell. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, a tested public inbox for `VODLOOT_SUPPORT_EMAIL` and the real policy review date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
+- `npm run build:site -- --preview` writes 15 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
+- `npm run build:site` prepares the free beta site in `marketing-dist/` only after you export three public values in your shell. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, the intended public inbox for `VODLOOT_SUPPORT_EMAIL` and the actual policy copy revision date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
 - Before release review [the business and policy checklist](BILLING.md). With separate approval, serve only the contents of a fresh `marketing-dist/` at the public origin root. Configure HTTPS and the response headers from `scripts/marketing.ts`. Keep the private app, source repository and operator files separate. Verify every link and download on the actual host, email delivery, privacy disclosures and the absence of account or upload routes.
+
+### Rebuild the Netlify folder
+
+For the current copy, run the following from the repository root. Update the date when the text changes.
+
+```sh
+unset VODLOOT_PUBLIC_APP
+VODLOOT_SITE_ORIGIN=https://vodloot.com VODLOOT_SUPPORT_EMAIL=support@vodloot.com VODLOOT_POLICY_DATE=2026-12-27 npm run build:site
+```
+
+The 18 files include eight HTML pages, security headers, a sitemap and robots.txt. To recreate the optional transfer ZIP use `(cd marketing-dist && zip -X ../VODLoot-website.zip *)` with a fresh archive. Unzip before using Netlify Drop. Never include the release archive, guides or other files in the upload folder. Confirm the alias works both ways before release. Policy dates denote content updates. Obtain approval separately. The upload makes the site public immediately.
+
+Netlify must detect both static forms. With detection off, the buttons stay disabled and email remains available. Turn on detection and redeploy. Test the notifications to Zoho and check each entry in Netlify Forms. Respond only about the requested program, review each list monthly and remove withdrawn or finished requests from Netlify and the inbox. Never import contacts into source control. No invitations, offers, purchases or approval decisions are automated.
+
+After the private host has been reviewed and public access is approved, set `VODLOOT_PUBLIC_APP=https://app.vodloot.com` instead of the unset step and rebuild. This enables the app link in the header, homepage and pricing page. Recheck the app, access terms and pricing copy separately before enabling self-service signup or sales.
 
 ## Returning to your workspace
 

@@ -16,15 +16,18 @@ import { offers } from "../src/plans.ts";
 test("only labeled sample, public assets and beta copy reach the standalone site", () => {
 	const files = publicFiles();
 	assert.deepEqual([...files.keys()].sort(), [
+		"affiliates.html",
 		"billing.html",
 		"demo.js",
 		"index.html",
+		"interest.js",
 		"pricing.html",
 		"privacy.html",
 		"sample.vtt",
 		"site.css",
 		"support.html",
 		"terms.html",
+		"testers.html",
 		"vodloot-icon.png",
 		"vodloot-preview.png",
 		"vodloot.svg",
@@ -35,7 +38,7 @@ test("only labeled sample, public assets and beta copy reach the standalone site
 		.join("\n");
 	assert.doesNotMatch(
 		html,
-		/mailto:|\/api\/|127\.0\.0\.1|localhost|cs_test_|@example|<form|checkout\.stripe/i,
+		/mailto:|\/api\/|127\.0\.0\.1|localhost|cs_test_|@example|data-netlify=|checkout\.stripe/i,
 	);
 	assert.match(html, /noindex,nofollow/);
 	for (const offer of Object.values(offers))
@@ -74,6 +77,26 @@ test("review builds require explicit public fields and exclude draft labels and 
 		publicDetails({ ...env, VODLOOT_POLICY_DATE: "2025-02-31" }),
 	);
 	const site = publicFiles(publicDetails(env));
+	assert.throws(() =>
+		publicDetails({ ...env, VODLOOT_PUBLIC_APP: "https://evil.invalid" }),
+	);
+	const future = publicFiles(
+		publicDetails({ ...env, VODLOOT_PUBLIC_APP: "https://app.vodloot.com" }),
+	);
+	assert.match(String(future.get("index.html")), /https:\/\/app.vodloot.com/);
+	assert.match(String(site.get("_headers")), /form-action 'self'/);
+	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 8);
+	assert.equal(site.size, 18);
+	for (const name of ["testers", "affiliates"]) {
+		const doc = String(site.get(`${name}.html`));
+		assert.ok(
+			doc.includes(
+				`name="${name}" method="post" action="/" data-netlify="true" netlify-honeypot="bot-field"`,
+			),
+		);
+		assert.match(doc, /type="checkbox" name="consent" [^>]*required/);
+		assert.doesNotMatch(doc, /type="file"|type="password"|name="form-name"/);
+	}
 	assert.ok(
 		String(site.get("support.html")).includes(
 			`mailto:${env.VODLOOT_SUPPORT_EMAIL}`,
@@ -86,7 +109,7 @@ test("review builds require explicit public fields and exclude draft labels and 
 		);
 		assert.doesNotMatch(
 			String(page),
-			/noindex|pending review|fixture-private-setting|support inbox has not/,
+			/app.vodloot.com|noindex|pending review|fixture-private-setting|support inbox has not/,
 		);
 	}
 });

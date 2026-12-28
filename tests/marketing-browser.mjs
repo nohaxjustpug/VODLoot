@@ -3,19 +3,22 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
-import { startMarketing } from "../scripts/marketing.ts";
+import { startMarketing, publicFiles } from "../scripts/marketing.ts";
 import { SAMPLE, parseTranscript } from "../src/engine.ts";
 
 const pages = [
 	"/",
 	"/pricing.html",
+	"/testers.html",
+	"/affiliates.html",
 	"/support.html",
 	"/terms.html",
 	"/privacy.html",
 	"/billing.html",
 ];
 
-const server = await startMarketing(0);
+const files = publicFiles();
+const server = await startMarketing(0, files);
 let browser;
 try {
 	const base = `http://127.0.0.1:${server.address().port}`;
@@ -102,6 +105,16 @@ try {
 				if (target.origin === base && target.protocol === "http:")
 					links.add(href);
 			}
+			if (["/testers.html", "/affiliates.html"].includes(path)) {
+				await page.locator("#email").fill("sample@example.org");
+				await page.locator("select").selectOption({ index: 1 });
+				await page.locator("[name=consent]").check();
+				await page.locator("button[type=submit]").click();
+				assert.match(
+					await page.getByRole("status").innerText(),
+					/Nothing was sent/,
+				);
+			}
 			if (path !== "/") continue;
 			const picks = page.locator("[data-pick]");
 			assert.ok((await picks.count()) >= 2);
@@ -175,6 +188,108 @@ try {
 		assert.ok([403, 404].includes(response.status), path);
 		await response.body?.cancel();
 	}
+
+	// Simulate only the HTML transform and HTTP results. No remote requests.
+	const release = publicFiles({
+		origin: "https://vodloot.com",
+		email: "support@vodloot.com",
+		reviewed: "2026-01-01",
+	});
+	for (const [path, content] of release) files.set(path, content);
+	const posted = [];
+	let code = 503;
+	await page.route(`${base}/`, async (route) => {
+		const req = route.request();
+		if (req.method() !== "POST") return route.fallback();
+		posted.push(new URLSearchParams(req.postData()));
+		await route.fulfill({ status: code, body: "" });
+	});
+	for (const program of ["testers", "affiliates"]) {
+		const path = `${program}.html`;
+		const src = String(release.get(path));
+		const send = page.locator("button[type=submit]");
+		const status = page.getByRole("status");
+		await page.goto(`${base}/${path}`);
+		assert.equal(await send.isDisabled(), true);
+		assert.ok(
+			(await page.locator(".fallback a").getAttribute("href")).startsWith(
+				"mailto:support@vodloot.com?",
+			),
+		);
+		files.set(
+			path,
+			src
+				.replace('data-netlify="true"', "")
+				.replace(
+					/(<form [^>]*>)/,
+					`$1<input type="hidden" name="form-name" value="${program}">`,
+				),
+		);
+		for (const width of [320, 390, 1280]) {
+			await page.setViewportSize({ width, height: 830 });
+			await page.goto(base);
+			await page
+				.locator(
+					program === "testers"
+						? ".lead a.primary"
+						: "header nav a[href='/affiliates.html']",
+				)
+				.click();
+			assert.equal(page.url(), `${base}/${path}`);
+			await inspect(`published-${program}`, width);
+			const start = posted.length;
+			await send.click();
+			assert.equal(posted.length, start);
+			await page.locator("#email").fill("sample+trial@example.org");
+			await page.locator("select").selectOption({ index: 1 });
+			await send.click();
+			assert.equal(posted.length, start);
+			await page.locator("[name=consent]").check();
+			code = 503;
+			await send.click();
+			await status.filter({ hasText: "couldn’t confirm" }).waitFor();
+			assert.equal(errors.pop(), `503 ${base}/`);
+			assert.equal(
+				await page.locator("#email").inputValue(),
+				"sample+trial@example.org",
+			);
+			code = 200;
+			await send.focus();
+			await page.keyboard.press("Enter");
+			await status
+				.filter({
+					hasText: program === "testers" ? "Request sent" : "Interest sent",
+				})
+				.waitFor();
+			assert.equal(posted.length, start + 2);
+			assert.equal(await send.isVisible(), false);
+			const data = posted.at(-1);
+			assert.deepEqual([...data.keys()].sort(), [
+				"bot-field",
+				"consent",
+				"email",
+				"focus",
+				"form-name",
+			]);
+			assert.equal(data.get("bot-field"), "");
+			assert.equal(data.get("form-name"), program);
+			assert.equal(data.get("email"), "sample+trial@example.org");
+			assert.ok(
+				data
+					.get("consent")
+					.includes(program === "testers" ? "testing" : "affiliate"),
+			);
+			assert.equal(
+				data.get("focus"),
+				program === "testers" ? "Gaming & streams" : "YouTube",
+			);
+			assert.equal(page.url(), `${base}/${path}`);
+			await inspect(`sent-${program}`, width);
+		}
+	}
+	console.log(
+		"PASS local preview, unconfigured email fallback, simulated Netlify opt-ins, validation, failure, retry and success. No delivery.",
+	);
 	assert.deepEqual(await context.cookies(), []);
 	assert.deepEqual(errors, []);
 	console.log(

@@ -146,3 +146,9 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 1. Review US merchant verification and website requirements. Separate owner-only preparation from customer-facing copy and flag any information visible only in the live Dashboard.
 2. Prepare a standalone static site using the actual sample transcript, Radar output, prices and artwork. Include support, billing, privacy and terms pages. Keep hosting independent from account, media, payment and operator endpoints. Hold publication pending verified contact and policy decisions.
 3. Check content, page links, mobile layout, keyboard interaction, accessibility and isolation. Repeat app checks. Deliver the local preview and review checklist. No live Stripe changes, account submissions or public release.
+
+## vodloot.com interest site
+
+1. Verify public DNS and hosting setup, preserving Spaceship and Zoho. Keep deployment, messaging, payments and invitations on hold.
+2. Give testers and prospective affiliates distinct, accessible paths. Request only relevant details and consent, with a contact fallback. Add an explicit switch for the future app link.
+3. Build a standalone Netlify package, review disclosures, test local form behavior and release isolation, and document DNS, operator checks, rollback and launch steps.
