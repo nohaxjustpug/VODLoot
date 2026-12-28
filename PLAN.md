@@ -1,4 +1,8 @@
 # Local MVP delivery
+## Automatic marketing releases
+Verify GitHub contributor recognition separately from preview branch failures. Check the public site before each Netlify build, skip internal documents when Git history is available, and verify a production push against the published revision and live site. Refresh the stale preview from main without bringing its drafts into production. Keep private hosting on hold.
+
+## Original milestones
 1. Inspect the supplied repository and authoritative documents. Use the mirrored contract when remote access is unavailable.
 2. Research competitor discovery features, costs and rights independently.
 3. Build local browser-only analysis and the responsive Radar and Vault interface in isolated worktrees. Integrate under one lead.

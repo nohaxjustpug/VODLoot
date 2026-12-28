@@ -1,6 +1,6 @@
 # Only the standalone marketing site belongs on Netlify.
 [build]
-  command = "npm run build:site"
+  command = "node --test tests/marketing.test.ts && npm run build:site"
   publish = "marketing-dist"
   ignore = "sh scripts/skip-marketing-build.sh"
 

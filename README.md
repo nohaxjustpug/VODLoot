@@ -8,13 +8,12 @@ Find the moments worth clipping in an authorized stream, podcast or recording. R
 
 ## Automatic marketing updates
 
-The first upload is at [vodloot.netlify.app](https://vodloot.netlify.app/). To connect the existing project, use the owner's Netlify and GitHub accounts. Linking can publish immediately. For a review first, lock public publishing in Deploys before linking and unlock only after checking the build.
+[vodloot.com](https://vodloot.com/) uses the existing [Netlify project](https://app.netlify.com/projects/vodloot/deploys) linked to this private GitHub repository. Push approved site changes to `main`. No manual upload or DNS change is needed.
 
-1. In the existing [vodloot project](https://app.netlify.com/projects/vodloot), open **Forms**. Enable form detection before the next deployment.
-2. Go to **Project configuration → Developer settings → Continuous deployment → Repository → Link repository**. Choose GitHub and grant Netlify access to **only nohaxjustpug/VODLoot**. Keep the repository private. [Linking instructions](https://docs.netlify.com/build/git-workflows/repo-permissions-linking/)
-3. Select **main**, leave the base directory at the repository root, and verify the settings from [netlify.toml](netlify.toml). The command is `npm run build:site` and the only publish directory is `marketing-dist`. The default Vite build targets the private product. Keep secrets and private app configuration out of this project. No DNS changes are required for the Git connection.
-4. Check the first build’s Git commit and the membership summary on the published domain. Confirm both **testers** and **affiliates** appear in Forms, set submission notifications to the verified support inbox and try each form using an address you control. Confirm both dashboard and inbox delivery. If detection was enabled late, trigger a fresh deploy. Check HTTPS and the primary URL after any domain change and rebuild to refresh canonical links.
-5. Future pushes that affect the site rebuild it. The [skip script](scripts/skip-marketing-build.sh) skips unrelated changes when a prior commit is available. Keep its path list current when adding shared inputs. Watch Free plan usage. To roll back, pause automatic publishing, republish a known working deployment and correct main before resuming.
+1. Keep the base at the repository root. [netlify.toml](netlify.toml) runs `node --test tests/marketing.test.ts && npm run build:site` and publishes only `marketing-dist`. Never publish the default private app build or add private app secrets to this project.
+2. Check the **Production** deploy for the pushed Git SHA and confirm it is published. A **Deploy Preview** belongs to a pull request. For a missing `build:site` on an older preview, bring that branch up to date with main. For a contributor block, verify the GitHub account connected to the Netlify team member and review the blocked deploy under that account. Keep contributor checks enabled.
+3. [Build filtering](scripts/skip-marketing-build.sh) skips app-only changes and internal marketing Markdown and CSV files when a previous Git revision is available. Missing history or an explicit rebuild runs the build. Update the input paths and [filter tests](tests/netlify.test.ts) together as site dependencies change.
+4. Confirm the published domain, pricing, and both **testers** and **affiliates** forms. Keep form detection on. After a domain change, rebuild and check canonical links. Check the dashboard and monitored inbox separately to verify delivery.
 
 ## Review the marketing site and Stripe checklist
 
