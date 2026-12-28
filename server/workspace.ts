@@ -3,6 +3,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import { accountDirectory, createAccounts } from "./accounts.ts";
+import type { Provider } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { localCertificate } from "./local-certificate.ts";
 import { isTls, localOrigin } from "./local-origin.ts";
@@ -25,6 +26,7 @@ export function workspace(
 	root: string,
 	httpServer: EventEmitter | null,
 	dev = false,
+	provider?: Provider,
 ) {
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
@@ -35,7 +37,7 @@ export function workspace(
 		const directory = accountDirectory(root);
 		assertEncryptedVolume(directory);
 		tempPrefix = recordingWorkPrefix(directory);
-		accounts = createAccounts(directory);
+		accounts = createAccounts(directory, Date.now, provider);
 		accounts.recoverTranscriptions();
 		operations = openOperations(directory);
 		queue = recordingQueue(root, tempPrefix, accounts, operations.observe);

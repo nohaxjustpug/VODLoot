@@ -6,7 +6,12 @@ import {
 	removePrivate,
 } from "./account-client.ts";
 import type { CutDraft } from "./cut-draft.ts";
-import { analyze, type Moment } from "./engine.ts";
+import {
+	analyze,
+	legacyAnalyze,
+	LEGACY_PROVIDER_VERSION,
+	type Moment,
+} from "./engine.ts";
 
 export type { Project } from "./project.ts";
 import { buildProject, type Project } from "./project.ts";
@@ -107,7 +112,11 @@ async function processProject(id: string): Promise<Project> {
 	await new Promise((resolve) => setTimeout(resolve, 40));
 	record = read(id);
 	try {
-		record.project.moments = analyze(
+		const rank =
+			record.project.provider === LEGACY_PROVIDER_VERSION
+				? legacyAnalyze
+				: analyze;
+		record.project.moments = rank(
 			record.project.segments,
 			id,
 			record.project.duration,
