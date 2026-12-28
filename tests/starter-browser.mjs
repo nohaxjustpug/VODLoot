@@ -176,7 +176,10 @@ try {
 			page.evaluate(
 				async () => await (await fetch("/api/account/session")).json(),
 			);
-		const owner = (await session()).account.id;
+		const initialSession = await session();
+		const owner = initialSession.account.id;
+		assert.equal(initialSession.usage.maxSeconds, 7200);
+		assert.equal(initialSession.usage.maxRecordingMinutes, 30);
 		const read = (path) =>
 			page.evaluate(
 				async ({ path, owner }) =>
@@ -187,10 +190,11 @@ try {
 			);
 		await page.goto(`${base}/#plans`);
 		await page.getByText("Local simulation · No payment form or charge.").waitFor();
-		await button("Simulate upgrade").click();
+		const starterCard = page.locator("section.starter-plan");
+		await starterCard.getByRole("button", { name: "Simulate upgrade", exact: true }).click();
 		await button("Confirm test payment").click();
 		await page.getByRole("heading", { name: "Choose a plan" }).waitFor();
-		await page.getByText("Current plan", { exact: true }).waitFor();
+		await starterCard.getByText("Current plan", { exact: true }).waitFor();
 		await page.goto(`${base}/#settings`);
 		await page
 			.locator("#account-usage")
