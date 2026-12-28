@@ -1,6 +1,27 @@
-# FIRSTCUT readiness decision · 27 December 2026
+# VODLoot readiness decision · 27 December 2026
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
+
+## VODLoot Stripe and GitHub handoff · 27 December 2026
+
+The founder renamed [the private repository](https://github.com/nohaxjustpug/VODLoot). Its ID and previous main commit `0551fe2` matched the original repository. The local origin now uses the new URL. This handoff includes the local VODLoot work through `3187015` and the Checkout heading change. Use a matching source tree for the hosted rehearsal. No hosting or automatic deployment has been enabled.
+
+- The existing Stripe test product is now **VODLoot Starter**. The product and Price IDs, $14.99 monthly USD price, exclusive tax setting and product tax code were preserved. The test account accepted the square bolt, near-black background and violet accent. A disposable Stripe Checkout Session returned **VODLoot**, the renamed product, both colors, image references, a 1499-cent subtotal and automatic tax enabled. The session was expired unpaid. This verified the Stripe response only. The hosted form, emailed receipt and actual tax collection were not tested here.
+- The account API declined the public business name change because it only supports that action for connected accounts. VODLoot supplies the Checkout heading directly. Check public business details and a test receipt separately before invitations. See [the billing guide](BILLING.md).
+- On Node 24.12, lint, type checking, production build, 112 tests with zero skips, `npm run test:stripe-lifecycle` and `npm run test:plans` passed. The plans test used an intercepted destination. The restarted private preview verified the Starter price and signed event listener and served VODLoot with account mode and billing enabled.
+- **Cost $0.** No live settings or payments changed. Next, confirm the private Linux host and monthly quote before provisioning. Use [the hosting review](HOST-COSTS.md) and [rehearsal instructions](HOSTING.md). External beta admission remains closed.
+
+## VODLoot identity · 27 December 2026
+
+On local main, based on 1644bc0. The [private preview](https://127.0.0.1:44174/) serves the rebuilt VODLoot app. The [desktop](evidence/visitor-home.png) and [phone](evidence/mobile-visitor.png) captures show the split V-shaped bolt, near-black surfaces, violet controls and highlighted sample cue. **Read in context** opens the real sample selection. The update covers authentication, Radar, Vault, editor, billing, notifications, owner tools, service copy, export names, study materials and the [product specification](VODLOOT_SPEC.md). Existing storage, backups and account settings use their original identifiers. See [decisions](DECISIONS.md).
+
+- On Node 24.12, `npm run lint`, `npm run typecheck`, `npm run build` and `npm test` passed. All 112 tests passed, with zero skips. Chrome rendered the artwork via `node scripts/brand-assets.mjs`. The first touch icon capture was cropped. Rendering it in a separate page fixed the image and the regenerated files were checked.
+- `npm run test:e2e` passed all eight flows including keyboard navigation, old project loading, mobile accessibility, study feedback and Vault downloads. `npm run test:accounts` and `npm run test:host-browser` passed the guest, sign-in, account isolation, workspace download and private asset checks. The new keyboard check opens the sample excerpt and confirms focus returns on Escape.
+- `npm run test:recording`, `npm run test:queue` and `npm run test:editor` passed using original test media. The tests exercised real local WAV and MP4 transcription through JSON export, closed-tab processing, cancellation and playable individual and sequence MP4s. `npm run test:owner` passed with a synthetic owner. `npm run test:restore` passed with a temporary encrypted backup.
+- `npm run test:plans`, `npm run test:billing` and `npm run test:stripe-lifecycle` passed with local fixtures and intercepted checkout navigation. The usual preview had no active transcription jobs and was restarted with `npm run beta`. Startup verified the existing Stripe test price. No external payment or hosted checkout was performed.
+- Verified the HTML, JavaScript, CSS, bolt and PNGs matched the build over certificate-checked loopback HTTPS. The old icon returned 404. The first billing check expected 401 but lacked an origin and received 403. Verified both guards separately. A same-origin signed-out request returned 401 and a request without origin returned 403. Chrome with the local certificate pinned found no horizontal page overflow or automated WCAG A/AA violations on the signed-out landing page at 320, 390, 768, 960, 1280 and 1440 px. This is a local Chrome check only.
+
+**Incremental spend $0.** Keep external admission closed. Review [name clearance](RESEARCH.md), domain, handles, hosted Stripe display and receipts before public use. Verify deployment, security and recovery on an approved host before invitations. No public deployment, registration or GitHub rename.
 
 ## Plans, checkout and beta preparation · 27 December 2026
 

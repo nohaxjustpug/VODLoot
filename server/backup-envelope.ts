@@ -17,6 +17,7 @@ import { dirname, basename, join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 
+// Keep the original signature so existing VODLoot installations can restore earlier backups.
 const magic = Buffer.from("FIRSTCUT-BACKUP-v1\0", "ascii");
 const headerSize = magic.length + 12;
 const tagSize = 16;
@@ -76,7 +77,7 @@ export function readBackupKey(
 			stat.size !== 32
 		)
 			throw new Error(
-				"Choose a valid owner-only FIRSTCUT backup key file (0600).",
+				"Choose a valid owner-only VODLoot backup key file (0600).",
 			);
 		const key = readFileSync(fd);
 		if (key.length !== 32) throw new Error("Invalid backup key length.");
@@ -123,7 +124,7 @@ export async function openSnapshot(input: string, output: string, key: Buffer) {
 			readSync(fd, tag, 0, tagSize, stat.size - tagSize) !== tagSize
 		)
 			throw new Error(
-				"Expected an encrypted FIRSTCUT backup. For an older trusted SQLite copy, use restore-legacy.",
+				"Expected an encrypted VODLoot backup. For an older trusted SQLite copy, use restore-legacy.",
 			);
 		const nonce = header.subarray(magic.length);
 		const decipher = createDecipheriv("aes-256-gcm", key, nonce, {

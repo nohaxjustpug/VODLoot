@@ -1,9 +1,9 @@
-# FIRSTCUT — repository operating instructions
+# VODLoot — repository operating instructions
 
-Read FIRSTCUT_SPEC.md and BUILD_PLAN.md before making changes. Treat them as the product contract. FIRSTCUT is a working name, not a cleared trademark. The founder wants a public-facing faceless, low-cost SaaS for independent clippers, not a virtual-device or account-management product.
+Read VODLOOT_SPEC.md and BUILD_PLAN.md before making changes. Treat them as the product contract. VODLoot is the approved product name. Trademark clearance remains open. Preserve the original configuration, data identifiers and Stripe profile as documented in DECISIONS.md. The founder wants a public-facing faceless, low-cost SaaS for independent clippers, not a virtual-device or account-management product.
 
 ## Product and website design
-Use the founder’s [Instagram reel by @charles.unemployed](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) as the standing design reference for every FIRSTCUT product and website change. Read [the timestamped design guide](DESIGN.md) before designing a screen. During review, apply the relevant examples to the actual desktop and mobile workflow. Keep FIRSTCUT’s branding, accessibility and product requirements from FIRSTCUT_SPEC.md.
+Use the founder’s [Instagram reel by @charles.unemployed](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) as the standing design reference for every VODLoot product and website change. Read [the timestamped design guide](DESIGN.md) before designing a screen. During review, apply the relevant examples to the actual desktop and mobile workflow. Keep VODLoot’s branding, accessibility and product requirements from VODLOOT_SPEC.md.
 
 ## Execution rules
 - Start by inspecting the repository and recording an implementation plan in PLAN.md. If empty, initialize the app as specified. Work in small, testable milestones; update STATUS.md with completed work, commands run, results, blockers, costs and next actions.

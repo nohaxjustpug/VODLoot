@@ -135,7 +135,7 @@ export function createRecordingQueue(
 		if (notify && !canceled && document.hidden) {
 			// Keep project names and content off the lock screen.
 			try {
-				new Notification("FIRSTCUT", { body: message });
+				new Notification("VODLoot", { body: message, icon: "/vodloot-icon.png" });
 			} catch {
 				notify = false;
 			}

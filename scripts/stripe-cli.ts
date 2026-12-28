@@ -7,6 +7,7 @@ import Stripe from "stripe";
 import { starterCents } from "../src/recording-limits.ts";
 
 export const binary = resolve(".tools/stripe");
+// The existing Stripe test profile and price lookup key predate the VODLoot name.
 export const profile = ["--project-name", "firstcut", "--color", "off"];
 export const cliEnv = {
 	HOME: process.env.HOME,

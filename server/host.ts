@@ -14,6 +14,7 @@ const types: Record<string, string> = {
 	".css": "text/css",
 	".html": "text/html",
 	".png": "image/png",
+	".svg": "image/svg+xml",
 	".txt": "text/plain",
 };
 
@@ -24,8 +25,9 @@ function assets(root: string) {
 	for (const name of [
 		"index.html",
 		"third-party.txt",
-		"firstcut-icon.png",
-		"firstcut-preview.png",
+		"vodloot.svg",
+		"vodloot-icon.png",
+		"vodloot-preview.png",
 		...readdirSync(join(dir, "assets"))
 			.filter((file) => /^[a-z0-9_-]+\.(js|css)$/i.test(file))
 			.map((file) => `assets/${file}`),

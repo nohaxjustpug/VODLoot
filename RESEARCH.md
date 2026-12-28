@@ -1,10 +1,10 @@
-# FIRSTCUT market and feasibility review
+# VODLoot market and feasibility review
 
 Checked 27 December 2026. Public pages, no accounts, paid APIs, product trials, interviews or outreach. Prices below are publicly advertised USD web prices where identifiable. Taxes, region, discounts, checkout availability and actual service quality were outside this review.
 
 ## Commercial decision
 
-Generic highlight discovery already has several substitutes. At the proposed $14.99 monthly price, a clipper could spend one cent more for OpusClip Starter, including editing and posting. FIRSTCUT needs evidence that a transcript-grounded cut list fits a paid clipper's existing editing workflow. Test whether they can obtain a timestamped transcript with permission, find a worthwhile moment, verify the surrounding lines and use the export in their next edit. Count time spent obtaining the transcript. A faster analysis screen alone could mask a slower total workflow. [OpusClip pricing](https://www.opus.pro/pricing)
+Generic highlight discovery already has several substitutes. At the proposed $14.99 monthly price, a clipper could spend one cent more for OpusClip Starter, including editing and posting. VODLoot needs evidence that a transcript-grounded cut list fits a paid clipper's existing editing workflow. Test whether they can obtain a timestamped transcript with permission, find a worthwhile moment, verify the surrounding lines and use the export in their next edit. Count time spent obtaining the transcript. A faster analysis screen alone could mask a slower total workflow. [OpusClip pricing](https://www.opus.pro/pricing)
 
 ## Competitor check
 
@@ -23,7 +23,7 @@ Where a source did not establish an alert channel, availability remains unknown.
 ## Problem evidence and substitutes
 
 - On 22 June 2018, an OBS user described spending almost two hours marking a five-hour recording and requested timestamp hotkeys. On 12 November 2022 a second user described needing chapter timestamps, and a respondent suggested existing timestamp plugins. These are self-reports from creators, with free, low-complexity alternatives. [OBS forum thread](https://obsproject.com/forum/threads/is-there-any-way-to-mark-a-specific-time-in-a-file-to-save-to-a-notepad.87035/)
-- A later r/Twitch discussion (displayed as one year old on access) describes accelerated VOD review still taking hours. The poster adopted a marker workflow in Resolve after difficulties with another editor. This supports testing editor compatibility and manual markers as a baseline. It supplies neither market size nor measured FIRSTCUT time savings. [Creator workflow discussion](https://www.reddit.com/r/Twitch/comments/1nbb7dc/collecting_clips_editing_workflow_advice/)
+- A later r/Twitch discussion (displayed as one year old on access) describes accelerated VOD review still taking hours. The poster adopted a marker workflow in Resolve after difficulties with another editor. This supports testing editor compatibility and manual markers as a baseline. It supplies neither market size nor measured VODLoot time savings. [Creator workflow discussion](https://www.reddit.com/r/Twitch/comments/1nbb7dc/collecting_clips_editing_workflow_advice/)
 - Whop documents selectable campaign platforms, assets, requirements and submission review states including rejection. This verifies that campaign-specific constraints exist. It does not establish typical rejection rates, waiting times, creator consent for third-party processing or clipper earnings. [Campaign guide](https://whop.com/blog/whop-content-rewards/) · [Participation terms](https://whop.com/content-rewards-terms-of-service/)
 
 ## Source availability and integration boundaries
@@ -49,7 +49,7 @@ The $5 one-off and $9.99, $14.99, $29.99 and $49.99 subscriptions remain pricing
 ## Evidence needed for the next decision
 
 1. Finish the privacy, access-control, deletion and abuse-control work in the build plan before processing external material. Keep transcript-only scope for the next internal comparison.
-2. With founder approval, observe consenting clippers using their current process and FIRSTCUT on comparable authorized material. Record transcript acquisition time, time to first usable moment, excerpt/context corrections, saved and actually edited candidates, editor used and handoff failures. Include manual markers or their existing tool as a baseline.
+2. With founder approval, observe consenting clippers using their current process and VODLoot on comparable authorized material. Record transcript acquisition time, time to first usable moment, excerpt/context corrections, saved and actually edited candidates, editor used and handoff failures. Include manual markers or their existing tool as a baseline.
 3. Check repeat use at seven days, source supply and price objections before paying for better models, real-time ingest or alerts. Recruit and charge only at the respective authorized gates. Record actual token counts, retries, support time and refund experience before setting credits or promising margins.
 
 ## Hosting and community distribution · checked 27 December 2026
@@ -57,3 +57,9 @@ The $5 one-off and $9.99, $14.99, $29.99 and $49.99 subscriptions remain pricing
 [OVHcloud US VPS pricing](https://us.ovhcloud.com/vps/) lists VPS-2 from $8.50 monthly for four virtual cores, 8 GB RAM and 75 GB NVMe. Its weekly image stays in the same data center. [US region documentation](https://docs.us.ovhcloud.com/en/bare-metal-cloud/vps/upgrading-configuration) names Vint Hill and Hillsboro. Target Vint Hill for the first US East quote. Verify availability, commitment, renewal, tax and ability to mount direct LUKS before purchase. A [read-only GitHub deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) can fetch approved releases. Cost and performance remain unmeasured on Linux.
 
 [Discord policy](https://discord.com/safety/platform-manipulation-policy-explainer) restricts unsolicited bulk messages and artificial engagement. Check server-specific rules and obtain moderator approval. US [FTC disclosure guidance](https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers) covers financial and free-product relationships. Include disclosures with endorsements. The [pilot](phase3/community-pilot.md) is a hypothesis. No audience, response rate, affiliate demand or willingness to pay has been verified.
+
+## VODLoot naming review · 27 December 2026
+
+The founder chose VODLoot for local development. The preliminary [US federal search](https://tmsearch.uspto.gov/) found no exact record for VODLOOT, VOD LOOT or VOD-LOOT. A broad lightning design search found other filings involving video software. The V-shaped bolt still needs a visual comparison. Check [earlier unregistered uses, state records and similar marks](https://www.uspto.gov/trademarks/search/comprehensive-clearance-search-similar-trademarks) before launch or spending.
+
+The registry check found no record for [vodloot.com](https://lookup.icann.org/en/lookup?name=vodloot.com). Registration and pricing remain unconfirmed. The founder confirmed that the existing [Instagram](https://www.instagram.com/vodloot/), [YouTube](https://www.youtube.com/@vodloot) and [Twitch](https://www.twitch.tv/vodloot) profiles are unrelated to this project. The Instagram bio mentioned streamer highlights, which could lead customers to mistake that page for our account. The review did not establish prior commercial use. Keep domains and social links out of public materials until the founder controls and verifies them.

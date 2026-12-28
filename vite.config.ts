@@ -31,7 +31,7 @@ export default defineConfig({
 	},
 	plugins: [
 		{
-			name: "firstcut-local-workspace",
+			name: "vodloot-local-workspace",
 			configureServer: localWorkspace,
 			configurePreviewServer: localWorkspace,
 		},

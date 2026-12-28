@@ -1,4 +1,4 @@
-# FIRSTCUT hosting and subscription costs
+# VODLoot hosting and subscription costs
 
 Checked 27 December 2026 against provider pages. USD illustrations for a US business, before tax. No service purchased, account created or deployment performed. These estimates do not count as customer evidence or a spending authorization. The $30 validation ceiling covers the whole experiment.
 

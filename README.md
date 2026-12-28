@@ -1,5 +1,14 @@
-# FIRSTCUT
-Be first to the clip. FIRSTCUT is a local workspace for finding, trimming and assembling clips in authorized recordings or timestamped transcripts. Radar builds a reviewable cut list. Vault holds the moments you want to edit.
+# VODLoot
+
+[Private repository](https://github.com/nohaxjustpug/VODLoot) · [Setup and billing](BILLING.md) · [Readiness](STATUS.md)
+
+**The stream ended. The hunt starts now.**
+
+Find the moments worth clipping in an authorized stream, podcast or recording. Radar suggests passages with timestamps and the surrounding transcript. Save a shortlist in Vault, then trim and export one clip or a sequence from the original video.
+
+## Returning to your workspace
+
+VODLoot uses the same accounts, projects and subscriptions as the previous local build. Restart the launcher you used before and reopen the same address in the same browser profile. Keep your existing project folder, `.firstcut-*` directories and `FIRSTCUT_*` settings in place. You don’t need to move data or create a new account. The [design guide](DESIGN.md) covers the V-shaped thunderbolt and darker Ultraviolet palette. New [Stripe test checkouts](BILLING.md) use VODLoot and VODLoot Starter. The local Stripe profile name stays the same.
 
 ## Try the new Radar model
 
@@ -36,21 +45,21 @@ In **Settings**, each account can see its usage and delete projects. The local t
 After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 5 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
 
 1. In **Radar → Import recording**, select your authorized video, confirm permission and choose **Transcribe and analyze**. For supported MP4 and MOV recordings the browser copies the AAC track locally. If extraction fails or the compressed track exceeds 128 MiB, you can explicitly allow the full video transfer to this Mac or cancel and supply an audio export instead.
-2. **Wait for the import to appear in Radar’s recording queue before closing the tab.** Keep the Mac awake and FIRSTCUT running. You can switch projects, use Vault or close the browser. Radar shows your place and an approximate time to start once progress or past completions give enough evidence. You can cancel a waiting or running import. Optional **Notify me** alerts require browser permission and an open background tab.
+2. **Wait for the import to appear in Radar’s recording queue before closing the tab.** Keep the Mac awake and VODLoot running. You can switch projects, use Vault or close the browser. Radar shows your place and an approximate time to start once progress or past completions give enough evidence. You can cancel a waiting or running import. Optional **Notify me** alerts require browser permission and an open background tab.
 3. Return to Radar for the analyzed project. To edit after a reload, reattach the original video. Video exports still run in the foreground.
 4. Two speech workers share the private workspace. Up to four uploads, waiting jobs or running jobs per account and 16 overall can be outstanding. Wait for a slot or cancel an import if you reach that limit. The separate browser-storage demo handles one recording at a time and needs the tab to stay open.
 
 ### Recover a recording or export your workspace
 
-Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. On restart, FIRSTCUT requeues accepted work from the same private directory and retries an interrupted worker up to twice. A partial upload needs to be selected again. Check Radar before retrying if the connection broke. Saving the analyzed project and counting its seconds happen in one transaction. Failed and canceled jobs release reservations. Restoring a separate backup requires resubmitting any unfinished imports.
+Open **Settings → Recent recording imports** to see the last ten attempts and the seconds each counted. On restart, VODLoot requeues accepted work from the same private directory and retries an interrupted worker up to twice. A partial upload needs to be selected again. Check Radar before retrying if the connection broke. Saving the analyzed project and counting its seconds happen in one transaction. Failed and canceled jobs release reservations. Restoring a separate backup requires resubmitting any unfinished imports.
 
-**Settings → Export workspace** downloads a JSON file with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
+**Settings → Export workspace** downloads `vodloot-workspace.json` with your saved project records, transcripts, cuts, notes, feedback and usage. Keep downloads somewhere private. **Delete account** requires your current password and the word `DELETE`. It removes your live account and its projects, sessions and usage. Finish or cancel an active recording import first. Earlier operator backups and files you already downloaded have separate lifetimes.
 
 ### Owner dashboard and secure setup
 
-Start the private preview first. In Finder open **setup-owner.command** on the Mac running FIRSTCUT. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing FIRSTCUT account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
+Start the private preview first. In Finder open **setup-owner.command** on the Mac running VODLoot. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing VODLoot account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
 
-Sign in again and open **Settings → Owner dashboard**. Run the displayed authorization command in the FIRSTCUT project folder and approve it on this Mac. Paste the one-time code into that same browser session within two minutes of the challenge. A successful check grants five minutes of read-only access. The server enforces the owner check on every report request. The page clears data when hidden and checks for revoked access every 15 seconds while visible. Approval is also required for the owner's workspace export. Keep credentials and codes out of chat.
+Sign in again and open **Settings → Owner dashboard**. Run the displayed authorization command in the project folder that contains `package.json` and approve it on this Mac. Paste the one-time code into that same browser session within two minutes of the challenge. A successful check grants five minutes of read-only access. The server enforces the owner check on every report request. The page clears data when hidden and checks for revoked access every 15 seconds while visible. Approval is also required for the owner's workspace export. Keep credentials and codes out of chat.
 
 The dashboard shows active workers, waiting jobs, oldest wait, average wait and processing times, speed relative to playback, recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
 
@@ -69,7 +78,7 @@ Run `npm run workspace -- status` for a local aggregate report. Follow the [encr
 3. **Add to sequence** saves the cut. Add another range, move cuts up or down, edit their bounds, or remove one. **Play sequence** previews the assembly. **Export sequence** downloads one MP4 in the saved order.
 4. On returning after a reload, reattach the original authorized video. The project keeps ranges, order and a sampled file fingerprint. A recording stays available for the current tab session. Transcript-only projects require a matching video supplied by the operator. Audio-only recordings can be transcribed. The video editor needs a playable picture.
 
-Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export panel shows the current cut and how much of the selected footage has rendered. It shows activity while preparing the MP4, then confirms when FIRSTCUT hands the file to your browser. **Cancel export** stops a render and keeps your saved cuts. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
+Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export panel shows the current cut and how much of the selected footage has rendered. It shows activity while preparing the MP4, then confirms when VODLoot hands the file to your browser. **Cancel export** stops a render and keeps your saved cuts. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
 
 ## Start from a clean checkout
 
@@ -80,11 +89,11 @@ npm ci
 npm run dev -- --port 5173 --strictPort
 ```
 
-Open [FIRSTCUT on this device](http://127.0.0.1:5173). Stop the server with Ctrl+C. The initial package install requires internet access. After installation the application runs offline. The sample and transcript-import paths require no model download. Recording import uses the one-time setup below.
+Open [VODLoot on this device](http://127.0.0.1:5173). Stop the server with Ctrl+C. The initial package install requires internet access. After installation the application runs offline. The sample and transcript-import paths require no model download. Recording import uses the one-time setup below.
 
 ## Automatic transcription on this Mac
 
-For a first test, use the included [original 20-second workshop video](examples/clock-workshop.mp4), which contains synthesized English speech and a solid-color picture. Choose **Import recording**, select an authorized file, confirm permission and choose **Transcribe and analyze**. FIRSTCUT generates a timestamped English transcript on the Mac and opens Radar. The import window shows the current step and elapsed time. Upload and speech-recognition percentages come from bytes received and updates from Whisper. Audio preparation and timestamp checking show activity until the next step begins. Cancel stops the local job. Review the words and boundaries against the recording before editing. Recordings can contain up to 30 minutes of audio on Trial or in the demo, and 90 minutes on Starter, and occupy up to **32 GiB** (about 34 GB). For example, a 30-minute recording averaging 50 Mb/s is about 11.25 GB. Keep enough free disk space on the Mac for a temporary copy of the file plus 512 MiB of working space. The importer accepts WAV, MP3, M4A, MP4 and MOV when the installed macOS decoder can read the audio track. For an unsupported codec, export a WAV or M4A from your editor.
+For a first test, use the included [original 20-second workshop video](examples/clock-workshop.mp4), which contains synthesized English speech and a solid-color picture. Choose **Import recording**, select an authorized file, confirm permission and choose **Transcribe and analyze**. VODLoot generates a timestamped English transcript on the Mac and opens Radar. The import window shows the current step and elapsed time. Upload and speech-recognition percentages come from bytes received and updates from Whisper. Audio preparation and timestamp checking show activity until the next step begins. Cancel stops the local job. Review the words and boundaries against the recording before editing. Recordings can contain up to 30 minutes of audio on Trial or in the demo, and 90 minutes on Starter, and occupy up to **32 GiB** (about 34 GB). For example, a 30-minute recording averaging 50 Mb/s is about 11.25 GB. Keep enough free disk space on the Mac for a temporary copy of the file plus 512 MiB of working space. The importer accepts WAV, MP3, M4A, MP4 and MOV when the installed macOS decoder can read the audio track. For an unsupported codec, export a WAV or M4A from your editor.
 
 The prepared workspace already has the speech model. On a clean Mac checkout, install CMake and the Xcode command-line tools, then run:
 
@@ -98,7 +107,7 @@ The setup script downloads checksummed whisper.cpp 1.8.3 source and the English 
 
 1. Choose **Explore sample** for an original repair-club story. Radar runs the experimental local model and displays real cue ranges. Selecting a timeline interval moves focus to the matching candidate. Open its context to check the surrounding lines.
 2. Choose **Import transcript**, give the project a name and paste timestamped text or choose a UTF-8 SRT, VTT or TXT file. The optional candidate duration controls default to 15–90 seconds. Confirm your permission to process the material, then choose **Analyze transcript**.
-3. Save a candidate to **Vault**. Edit its tags, notes and planned/used/skipped status. Search the saved queue or choose a project. Export CSV or JSON and open the downloaded file. Millisecond boundaries and source IDs support handoff to an editor.
+3. Save a candidate to **Vault**. Edit its tags, notes and planned/used/skipped status. Search the saved queue or choose a project. Export CSV or JSON and open `vodloot-vault.csv` or `vodloot-vault.json`. Millisecond boundaries and source IDs support handoff to an editor.
 4. Give candidate feedback from Radar. Report your own estimate of time saved. A sample review is a demonstration and supplies no customer evidence.
 5. Delete a project in **Settings** to remove its transcript, jobs, saved moments and feedback from the current workspace. Exported downloads stay on disk.
 
@@ -114,7 +123,7 @@ Start-only lines use the next supplied timestamp as the boundary. Include a fina
 
 ## Rehearse the Phase 3 demand test
 
-See the [community recruitment and affiliate proposal](phase3/community-pilot.md) for the approval sequence. Start with the [beta field guide](phase3/guide.md). In a signed-out window, open one of the [three visitor messages](phase3/demos.md) and try its sample passage. Signing in takes you to Radar. In Settings, choose **Write feedback** to download optional answers to your own device. Sharing that file is a separate choice. There is no automatic study enrollment or event collection.
+See the [community recruitment and affiliate proposal](phase3/community-pilot.md) for the approval sequence. Start with the [beta field guide](phase3/guide.md). In a signed-out window, open one of the [three visitor messages](phase3/demos.md) and try its sample passage. Signing in takes you to Radar. In Settings, choose **Write feedback** to download optional answers as `vodloot-study-feedback.json`. Sharing that file is a separate choice. There is no automatic study enrollment or event collection.
 
 The [interview sheet](phase3/interview.md) walks the moderator through observing a timed task and asking about one proposed price. For an approved cohort, keep the completed CSV outside the repository. Run the following from the checkout to verify the blank template. To review real consented observations later, substitute the path to the private CSV. [Recording rules and denominators](phase3/metrics.md)
 

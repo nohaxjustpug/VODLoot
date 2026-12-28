@@ -26,7 +26,7 @@
 .cut-editor video {
 	width: 100%;
 	max-height: 35svh;
-	background: #0b1015;
+	background: var(--bg);
 	display: block;
 	border-radius: 4px;
 	margin: 0.5rem 0 1rem;
@@ -90,7 +90,7 @@
 }
 .cut-editor .cut-trim {
 	width: 100%;
-	accent-color: var(--lime);
+	accent-color: var(--accent);
 }
 .cut-editor .cut-message {
 	min-height: 1.5em;
@@ -122,7 +122,7 @@
 .cut-export [data-export-percent] {
 	font-family: var(--mono);
 	font-variant-numeric: tabular-nums;
-	color: var(--lime);
+	color: var(--accent);
 }
 .cut-export progress {
 	display: block;
@@ -134,7 +134,7 @@
 	border: 0;
 	border-radius: 2px;
 	background: var(--edge);
-	accent-color: var(--lime);
+	accent-color: var(--accent);
 }
 .cut-editor [data-stop][hidden],
 .cut-export progress[hidden] {
@@ -144,10 +144,10 @@
 	background: var(--edge);
 }
 .cut-export progress::-webkit-progress-value {
-	background: var(--lime);
+	background: var(--accent);
 }
 .cut-export progress::-moz-progress-bar {
-	background: var(--lime);
+	background: var(--accent);
 }
 .cut-export progress:indeterminate,
 .cut-export progress:indeterminate::-webkit-progress-bar {

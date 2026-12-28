@@ -165,6 +165,9 @@ function navItem(key: string, label: string, page: string) {
 function planLink() {
 	return recordingMinutes() === starterRecordingMinutes ? "My plan" : "Upgrade";
 }
+function brand(home = "workspace", label = "home") {
+	return `<a class="brand" href="#${home}" aria-label="VODLoot ${label}"><img class="brandmark" src="/vodloot.svg" width="32" height="32" alt="">VODLoot</a>`;
+}
 function shell(page: string, body: string) {
 	const names: Record<string, string> = {
 		workspace: "Overview",
@@ -174,7 +177,7 @@ function shell(page: string, body: string) {
 		settings: "Settings",
 		owner: "Owner dashboard",
 	};
-	return `<aside><a class="brand" href="${privateAccounts ? "#radar" : "#workspace"}" aria-label="${privateAccounts ? "Firstcut Radar" : "Firstcut overview"}"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>
+	return `<aside>${privateAccounts ? brand("radar", "Radar") : brand("workspace", "overview")}
  <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
  <span class="planned">${icon("intel")}<span>Intel</span><em>PLANNED</em></span><div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
@@ -245,6 +248,23 @@ const studyMessages = new Map([
 		},
 	],
 ]);
+// The ruler shows actual transcript intervals, including gaps between cues.
+function sampleProof(visitor: boolean) {
+	const pick = preview[0];
+	const cue = sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ?? sampleSegments[0];
+	const total = sampleSegments[sampleSegments.length - 1].end_ms;
+	const blocks = sampleSegments.map((segment) =>
+		`<i class="${segment === cue ? "selected" : ""}" style="left:${segment.start_ms / total * 100}%;width:${(segment.end_ms - segment.start_ms) / total * 100}%"></i>`
+	).join("");
+	return `<figure class="sourceproof">
+		<figcaption>Sample transcript<span>WebVTT</span></figcaption>
+		<h2>${sampleName}</h2>
+		<div class="proofscale" aria-hidden="true"><div>${blocks}</div><span>00:00</span><span>${stamp(total)}</span></div>
+		<div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
+		<blockquote>${h(cue.text)}</blockquote></div>
+		<button type="button" class="proof-link" data-act="${visitor ? "sample-preview" : "sample"}" data-index="0">Read in context ${icon("arrow")}</button>
+	</figure>`;
+}
 function landing(visitor = false) {
 	const message = visitor
 		? studyMessages.get(
@@ -257,19 +277,12 @@ function landing(visitor = false) {
 	const body =
 		message?.body ??
 		(visitor
-			? "Find a promising passage in your recording, check the words around it, then trim and export a clip or a sequence."
-			: "Start with a recording. FIRSTCUT transcribes the speech on your Mac and helps you find moments for your next edit.");
-	const pick = preview[0];
-	const cue =
-		sampleSegments.find((segment) => segment.id === pick?.evidence[1]) ??
-		sampleSegments[0];
-	const duration = stamp(sampleSegments[sampleSegments.length - 1].end_ms);
-	return `<section class="hero"><div class="herocopy"><p class="tagline">Be first to the clip.</p><h1>${title}</h1>
+			? "VODLoot finds highlights in your recording. Check the transcript, trim your picks, and export a clip or a sequence."
+			: "VODLoot transcribes your recording on this Mac and suggests highlights. Review each one, trim it, and export your cut.");
+	return `<section class="hero"><div class="herocopy"><p class="tagline">The stream ended. The hunt starts now.</p><h1>${title}</h1>
   <p>${body}</p>
   <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") + (billingEnabled ? '<a class="btn" href="#plans">View plans</a>' : "") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
-  <figure class="sourceproof"><figcaption><span>Sample transcript</span><span>${duration}</span></figcaption>
-  <h2>${sampleName}</h2><div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
-  <blockquote>${h(cue.text)}</blockquote></div><footer>Original transcript <span>WebVTT</span></footer></figure></section>
+  ${sampleProof(visitor)}</section>
   <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Local model · ${preview.length} candidates</span></div>
   <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>`;
 }
@@ -436,7 +449,7 @@ function settings() {
 	const projects = listProjects();
 	const details = privateAccounts
 		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
-		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
+		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>VODLoot stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
@@ -452,11 +465,11 @@ function studyFeedback() {
 		"Study feedback",
 		`<p class="sub">Answer any questions you like. Download your answers to review them and decide whether to share. Leave out names, links and private footage details.</p>
 		<form id="study-feedback" autocomplete="off">
-			<label class="field">What did you try?<select name="source"><option value="">Skip</option><option value="sample">The FIRSTCUT sample</option><option value="own">My own authorized material</option><option value="both">Both</option></select></label>
+			<label class="field">What did you try?<select name="source"><option value="">Skip</option><option value="sample">The VODLoot sample</option><option value="own">My own authorized material</option><option value="both">Both</option></select></label>
 			<label class="field">What worked for you?<textarea name="worked" rows="2" maxlength="1000"></textarea></label>
 			<label class="field">Where did you get stuck?<textarea name="obstacle" rows="2" maxlength="1000"></textarea></label>
 			<label class="field">What would you change first?<textarea name="change" rows="2" maxlength="1000"></textarea></label>
-			<label class="field">Would you use FIRSTCUT for your next cut?<select name="next_use"><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option></select></label>
+			<label class="field">Would you use VODLoot for your next cut?<select name="next_use"><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option></select></label>
 			<div class="actions"><button class="btn primary" type="submit">Download answers</button>${button("close", "Cancel")}</div>
 		</form>`,
 	);
@@ -470,7 +483,7 @@ function accountGate(authAction: AuthAction = "login") {
 			? "Create account"
 			: "Reset password";
 	const detail = signingIn
-		? "Open your private FIRSTCUT workspace."
+		? "Open your private VODLoot workspace."
 		: registering
 			? "Use the invitation code issued for your email address."
 			: "Ask your workspace operator for a recovery code, then choose a new password.";
@@ -489,7 +502,7 @@ function accountGate(authAction: AuthAction = "login") {
 		: bootError
 			? `<h1>Workspace unavailable</h1><p role="alert">${h(bootError)}</p>${button("reload", "Reload workspace")}`
 			: "<h1>Opening workspace…</h1>";
-	return `<main class="account-gate" id="main" tabindex="-1"><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a><section>${content}</section></main>`;
+	return `<main class="account-gate" id="main" tabindex="-1">${brand()}<section>${content}</section></main>`;
 }
 function render() {
 	closeBillingPanel?.();
@@ -507,7 +520,7 @@ function render() {
 			["#plans", "#plans/return", "#plans/cancel"].includes(location.hash);
 		app.innerHTML = route
 			? accountGate(route)
-			: `<div class="visitor"><header><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
+			: `<div class="visitor"><header>${brand()}${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
 		return;
 	}
 	const page = pageName();
@@ -635,7 +648,7 @@ function paintQueue() {
 	update(
 		required(".queue-hint", section),
 		count
-			? "Keep editing or close this tab. Leave FIRSTCUT running on the host." +
+			? "Keep editing or close this tab. Leave VODLoot running on the host." +
 					(notify ? " Browser alerts work while the tab stays open." : "")
 			: "",
 	);
@@ -706,7 +719,7 @@ function recordingImporter() {
 	const accept = recordingFormats.map((ext) => `.${ext}`).join(",");
 	modal(
 		"Import recording",
-		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. FIRSTCUT will transcribe English speech in the background." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
+		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. VODLoot will transcribe English speech in the background." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
 	<form id="recording">
 		<fieldset class="recording-fields">
 			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
@@ -819,7 +832,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 		!(account && portableAudio && location.protocol === "https:")
 	)
 		throw new Error(
-			"Open the local FIRSTCUT app or sign in to a secure transcription workspace.",
+			"Open the local VODLoot app or sign in to a secure transcription workspace.",
 		);
 	if (!data.has("rights"))
 		throw new Error("Confirm permission before transcription.");
@@ -879,7 +892,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 			if (audio) source = audio;
 			else if (
 				!window.confirm(
-					"This browser could not extract the audio. Send the full video to the local FIRSTCUT server on this Mac for transcription?",
+					"This browser could not extract the audio. Send the full video to the local VODLoot server on this Mac for transcription?",
 				)
 			)
 				return;
@@ -908,7 +921,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 		checkAccountResponse(response);
 		if (!response.headers.get("Content-Type")?.includes("application/json"))
 			throw new Error(
-				"The transcription service is unavailable. Start FIRSTCUT with its local launcher and retry.",
+				"The transcription service is unavailable. Start VODLoot with its local launcher and retry.",
 			);
 		const result = await response.json();
 		if (!dialog.open || !form.isConnected || controller.signal.aborted) return;
@@ -1032,7 +1045,7 @@ function download(format: "csv" | "json") {
 	const blob = new Blob([exportSaved(vaultScope || undefined, format)], {
 		type: format === "json" ? "application/json" : "text/csv;charset=utf-8",
 	});
-	downloadFile(blob, `firstcut-vault.${format}`);
+	downloadFile(blob, `vodloot-vault.${format}`);
 	say("Export prepared.");
 }
 function downloadFile(blob: Blob, filename: string) {
@@ -1275,7 +1288,7 @@ document.addEventListener("click", async (event) => {
 				el.disabled = true;
 				try {
 					const blob = await exportWorkspace();
-					downloadFile(blob, "firstcut-workspace.json");
+					downloadFile(blob, "vodloot-workspace.json");
 					say("Workspace download requested.");
 				} finally {
 					el.disabled = false;
@@ -1370,7 +1383,7 @@ document.addEventListener("submit", async (event) => {
 			);
 			downloadFile(
 				new Blob([json], { type: "application/json" }),
-				"firstcut-study-feedback.json",
+				"vodloot-study-feedback.json",
 			);
 			dialog.close();
 			say("Download requested. You choose whether to share the file.");

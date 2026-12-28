@@ -167,7 +167,7 @@ async function run() {
 	)
 		throw Error("Unknown rehearsal.");
 	const { stripe, price } = await sandboxClient(mode);
-	console.log("Verified FIRSTCUT Starter in Stripe test mode.");
+	console.log("Verified the Starter price for VODLoot in Stripe test mode.");
 	if (mode === "clock") {
 		try {
 			console.log(
@@ -235,7 +235,7 @@ async function run() {
 			await Promise.race([interrupted, listener.stopped]);
 			if (!connected) {
 				console.error(
-					"Stripe event listener stopped. Restart FIRSTCUT to reconnect billing. Your workspace remains available.",
+					"Stripe event listener stopped. Restart VODLoot to reconnect billing. Your workspace remains available.",
 				);
 				await interrupted;
 			}
@@ -460,7 +460,7 @@ async function run() {
 					throw Error("Unpaid session granted access.");
 				if (state.status === "expired") {
 					console.log(
-						"PASS provider-signed checkout.session.expired received by FIRSTCUT. Trial access preserved.",
+						"PASS provider-signed checkout.session.expired received by VODLoot. Trial access preserved.",
 					);
 					return;
 				}

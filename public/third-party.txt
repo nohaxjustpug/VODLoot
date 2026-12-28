@@ -1,4 +1,4 @@
-FIRSTCUT browser audio extraction uses Mediabunny 1.66.8 by Vanilagy.
+VODLoot browser audio extraction uses Mediabunny 1.66.8 by Vanilagy.
 The unmodified source and license are available from the published package.
 https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
 Mozilla Public License 2.0

@@ -98,3 +98,17 @@ Use the prepared Mac’s existing test profile on the main private preview. Reta
 Use a single comparison page and one explicit Stripe action for signed-in trial users. Guests can compare before creating an account and complete sign-in without triggering checkout. Show the upgrade first on signed-in mobile, keep test details available and open a separate tab when a file is selected. A return address alone cannot activate access. Validate the Stripe host and test session path and reconcile against the server.
 
 Recruit volunteers for usability and retention before making any affiliate offer. Separate opt-in, editorial independence and payment records protect the quality of feedback. The proposed 10% for up to three invoices is a bounded acquisition experiment requiring approval.
+
+## VODLoot · 27 December 2026
+
+The founder selected VODLoot, a split V-shaped thunderbolt and darker Ultraviolet. The approved concept supplies the tagline. Keep the existing default headline, study variations and visitor-to-Radar flow. The landing ruler uses real sample cue boundaries. The editable vector, touch icon and share card live in public. Keep the setup and asset recipe in [DESIGN.md](DESIGN.md).
+
+VODLoot changes the product name and downloadable filenames. Keep existing Git addresses, folders, FIRSTCUT_* environment settings, browser storage, session cookies, request headers, cross-tab events, provider versions, feedback schema, ledger columns and backup signatures. These identify records, formats or integrations that existing users depend on. Never bulk-rewrite user media, projects, exports or prior test results. The product contract in this repository is [VODLOOT_SPEC.md](VODLOOT_SPEC.md). Synced source documents remain unchanged.
+
+The approved Stripe test profile, price lookup key, prior purchases in test mode and existing local certificates retain their original identifiers. Review hosted checkout, receipts, customer-facing support information and domain-dependent metadata separately before launch. No public name registrations, account changes or outreach. See [the preliminary name check](RESEARCH.md) for limitations.
+
+## Stripe and private GitHub handoff · 27 December 2026
+
+Keep [nohaxjustpug/VODLoot](https://github.com/nohaxjustpug/VODLoot) private. Match the renamed repository by its permanent ID and its existing main branch. Carry forward the current files and executable permissions using a verified Git tree on top of the latest remote commit. Retain the local development history separately, including the original worktrees. No deployment is part of the sync.
+
+Rename the existing test product in place. Keep the Price, tax code, lookup key, signing configuration and subscription references intact. The customer-facing Checkout heading uses the VODLoot name even if the Stripe administration label differs. Rely on Stripe branding settings for the icon and colors so account-specific upload IDs stay out of the code. Receipts use separate business information.

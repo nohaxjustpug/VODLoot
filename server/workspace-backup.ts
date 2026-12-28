@@ -76,7 +76,7 @@ function schema(db: DatabaseSync) {
 function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 	const sourceVersion = version(db);
 	if (sourceVersion < 1 || sourceVersion > version(reference))
-		throw new Error("Unsupported FIRSTCUT database version.");
+		throw new Error("Unsupported VODLoot database version.");
 	const expected = schema(reference).filter((row) => {
 		if (row.tbl_name === "subscriptions" || row.tbl_name === "billing_events")
 			return sourceVersion >= 5;
@@ -86,7 +86,7 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 		return true;
 	});
 	if (JSON.stringify(schema(db)) !== JSON.stringify(expected))
-		throw new Error("Database schema does not match a FIRSTCUT workspace.");
+		throw new Error("Database schema does not match a VODLoot workspace.");
 	const checks = db.prepare("PRAGMA integrity_check").all();
 	if (
 		checks.length !== 1 ||
@@ -99,7 +99,7 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 
 async function prepareCopy(source: string, stage: string) {
 	if (!lstatSync(source).isFile())
-		throw new Error("Choose a regular FIRSTCUT database file.");
+		throw new Error("Choose a regular VODLoot database file.");
 	const staged = join(stage, databaseName);
 	closeSync(openSync(staged, "wx", 0o600));
 	const input = new DatabaseSync(source, { readOnly: true });
