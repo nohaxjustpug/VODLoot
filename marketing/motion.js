@@ -4,6 +4,9 @@ reveal(
 	document,
 	[
 		".lead",
+		".download-copy",
+		".download-preview",
+		".download-help > *",
 		".desk",
 		".workflow > div",
 		".workflow li",

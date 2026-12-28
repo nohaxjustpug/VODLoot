@@ -16,15 +16,35 @@ form.addEventListener("submit", async (event) => {
 		feedback.textContent = "Preview only. Nothing was sent.";
 		return;
 	}
+	if (!form.reportValidity()) return;
 	submit.disabled = true;
 	form.setAttribute("aria-busy", "true");
 	feedback.textContent = "Sending…";
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 15000);
 	try {
+		// Limit the body to the fields disclosed on this page. Autofill tools
+		// and browser extensions can add unrelated inputs to the form.
+		const fields = new FormData(form);
+		const body = new URLSearchParams();
+		for (const key of [
+			"form-name",
+			"bot-field",
+			"email",
+			"focus",
+			"consent",
+			...(form.name === "testers" ? ["windows"] : []),
+		]) {
+			const values = fields.getAll(key);
+			if (values.length !== 1 || typeof values[0] !== "string")
+				throw Error("Check the form fields");
+			body.set(key, values[0]);
+		}
+		if (body.get("form-name") !== form.name || body.get("bot-field"))
+			throw Error("Check the form");
 		const response = await fetch("/", {
 			method: "POST",
-			body: new URLSearchParams(new FormData(form)),
+			body,
 			signal: controller.signal,
 			mode: "same-origin",
 			credentials: "omit",

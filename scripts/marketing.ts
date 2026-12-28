@@ -1,14 +1,14 @@
-import { createServer } from "node:http";
 import { once } from "node:events";
 import {
-	readFileSync,
-	mkdirSync,
-	writeFileSync,
 	lstatSync,
+	mkdirSync,
 	readdirSync,
+	readFileSync,
+	writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { extname, join } from "node:path";
-import { pages, type PublicDetails } from "../marketing/pages.ts";
+import { type PublicDetails, pages } from "../marketing/pages.ts";
 import { SAMPLE } from "../src/engine.ts";
 
 const mime: Record<string, string> = {
@@ -72,13 +72,14 @@ export function publicFiles(details?: PublicDetails) {
 	const files = new Map<string, string | Buffer>(pages(details));
 	for (const name of ["vodloot.svg", "vodloot-preview.png", "vodloot-icon.png"])
 		files.set(name, readFileSync(join("public", name)));
+	files.set("desktop-radar.png", readFileSync("marketing/desktop-radar.png"));
 	const tokens = readFileSync("style.css", "utf8").match(
 		/^:root\s*\{[^}]+\}/,
 	)?.[0];
 	if (!tokens) throw Error("VODLoot design tokens missing.");
 	files.set(
 		"site.css",
-		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}\n${readFileSync("src/plan-summary.css", "utf8")}\n${readFileSync("src/motion.css", "utf8")}`,
+		`${tokens}\n${readFileSync("marketing/site.css", "utf8")}\n${readFileSync("src/controls.css", "utf8")}\n${readFileSync("src/plan-summary.css", "utf8")}\n${readFileSync("src/motion.css", "utf8")}`,
 	);
 	files.set("motion.js", readFileSync("marketing/motion.js"));
 	files.set("reveal.js", readFileSync("src/reveal.js"));
@@ -110,7 +111,11 @@ export function publicFiles(details?: PublicDetails) {
 export async function startMarketing(port = 44177, files = publicFiles()) {
 	const server = createServer((req, res) => {
 		const path = req.url?.split("?")[0] ?? "";
-		const name = path === "/" ? "index.html" : path.slice(1);
+		// Exercise the same extensionless links people will use in invitations
+		// and campaigns. Keep all responses restricted to the public file map.
+		const clean = /^\/([a-z-]+)\/?$/.exec(path);
+		const name =
+			path === "/" ? "index.html" : clean ? `${clean[1]}.html` : path.slice(1);
 		const file = name.startsWith("_") ? undefined : files.get(name);
 		if (
 			!path.startsWith("/") ||

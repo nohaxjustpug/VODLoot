@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import {
 	mkdtempSync,
 	readFileSync,
@@ -9,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import test from "node:test";
 import { publicDetails, publicFiles, writeSite } from "../scripts/marketing.ts";
 import { SAMPLE } from "../src/engine.ts";
 import { offers } from "../src/plans.ts";
@@ -19,6 +19,8 @@ test("only labeled sample, public assets and beta copy reach the standalone site
 		"affiliates.html",
 		"billing.html",
 		"demo.js",
+		"desktop-radar.png",
+		"download.html",
 		"index.html",
 		"interest.js",
 		"motion.js",
@@ -87,8 +89,8 @@ test("review builds require explicit public fields and exclude draft labels and 
 	);
 	assert.match(String(future.get("index.html")), /https:\/\/app.vodloot.com/);
 	assert.match(String(site.get("_headers")), /form-action 'self'/);
-	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 8);
-	assert.equal(site.size, 20);
+	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 9);
+	assert.equal(site.size, 22);
 	for (const name of ["testers", "affiliates"]) {
 		const doc = String(site.get(`${name}.html`));
 		assert.ok(
@@ -161,5 +163,70 @@ test("Netlify builds use the primary address and shared membership prices withou
 			page,
 			/checkout\.stripe|#plans|127\.0\.0\.1|data-billing/,
 		);
+	}
+});
+
+test("desktop setup never publishes an installer and only links an approved account origin", () => {
+	const config = {
+		origin: "https://vodloot.com",
+		email: "support@vodloot.com",
+		reviewed: "2026-01-01",
+	};
+	for (const app of [false, true]) {
+		const files = publicFiles({ ...config, app });
+		const guide = String(files.get("download.html"));
+		assert.equal(files.has("desktop-radar.png"), true);
+		assert.match(guide, /Windows 11 x64/);
+		assert.match(guide, /BitLocker/);
+		assert.match(guide, /SmartScreen/);
+		assert.match(guide, /unsigned/);
+		assert.doesNotMatch(guide, /Apple silicon|DMG|Run anyway/);
+		assert.match(
+			String(files.get("testers.html")),
+			/name="windows" [^>]*required/,
+		);
+		assert.doesNotMatch(String(files.get("affiliates.html")), /name="windows"/);
+		assert.match(guide, /Public downloads are closed/);
+		assert.match(guide, /free Pro access/);
+		assert.match(guide, /code shown on your PC/);
+		assert.match(guide, /Approve device<\/strong> within 10 minutes/);
+		assert.match(guide, /Refresh license/);
+		assert.match(guide, /Unlink device/);
+		assert.match(String(files.get("testers.html")), /installer is unsigned/);
+		assert.match(String(files.get("support.html")), /Remove shared data/);
+		assert.match(
+			String(files.get("privacy.html")),
+			/Uninstalling VODLoot leaves local project data/,
+		);
+		assert.match(
+			String(files.get("privacy.html")),
+			/InterServer hosts the account service/,
+		);
+		assert.match(
+			String(files.get("sitemap.xml")),
+			/vodloot\.com\/download\.html/,
+		);
+		assert.match(
+			String(files.get("billing.html")),
+			/Installing the app never starts a subscription/,
+		);
+		assert.match(
+			String(files.get("privacy.html")),
+			/don’t sync to your web account/,
+		);
+		assert.equal(
+			guide.includes('href="https://app.vodloot.com/#desktop"'),
+			app,
+		);
+		for (const [filename, page] of files) {
+			assert.doesNotMatch(filename, /\.(dmg|exe|pkg|zip|app)$/i);
+			if (!filename.endsWith(".html")) continue;
+			assert.match(String(page), /href="\/download\.html"/);
+			assert.doesNotMatch(
+				String(page),
+				/href="[^"]*\.(dmg|exe|zip|pkg)|checkout\.stripe/i,
+			);
+			if (!app) assert.doesNotMatch(String(page), /app\.vodloot\.com/);
+		}
 	}
 });

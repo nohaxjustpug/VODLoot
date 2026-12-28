@@ -714,6 +714,9 @@ dialog .primary {
 	font-weight: 500;
 	line-height: 1.4;
 }
+.consent + .consent {
+	margin-top: 14px;
+}
 .consent input {
 	width: 18px;
 	height: 18px;
@@ -919,4 +922,100 @@ dialog .primary {
 	}
 	@view-transition { navigation: auto; }
 	::view-transition-group(*) { animation-duration: 160ms; }
+}
+
+/* Desktop distribution and setup */
+header nav a[aria-current] {
+ color: var(--accent-hover);
+ text-decoration: underline;
+ text-underline-offset: 7px;
+}
+.download-guide {
+ grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+ gap: 5%;
+}
+.download-guide h1 { font-size: clamp(49px, 5.05vw, 72px) }
+.download-guide h1 em {display:block}
+.download-copy .intro {margin-top:22px;max-width:44ch}
+.download-copy .caption {line-height:1.6;max-width:52ch}
+.download-copy .download-platform {font-size:14px; font-weight:600; margin-top:18px}
+.download-platform span {color:var(--accent); margin-inline:2px}
+.download-preview {margin:0}
+.download-preview > a {
+ display:block;
+ background: var(--rail);
+ border:1px solid var(--line);
+ border-radius:10px;
+ overflow:clip;
+ box-shadow:0 20px 48px #04030561;
+}
+.download-preview img {
+ width:100%; height:auto; display:block;
+}
+.download-preview figcaption {
+ margin-top:9px; color:var(--muted); font-size:14px;
+}
+.download-preview figcaption a {padding-block:9px; text-decoration:none;font-weight:550}
+.download-preview figcaption a:hover {text-decoration:underline}
+#setup > div p:not(.mono) {max-width:45ch; margin-top:20px}
+.download-help {
+ border-top:1px solid var(--edge);
+ padding-block:64px 85px;
+}
+.download-help h2 {margin-bottom:28px}
+.download-help details {
+ border-top:1px solid var(--edge);
+}
+:is(.download-help, .compat) summary {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:16px;
+ color:var(--fg);
+ padding:20px 0;
+ list-style:none;
+ cursor:pointer;
+ font-size:clamp(17px, 2vw, 21px);
+ font-weight:620;
+ letter-spacing:-.025em;
+}
+:is(.download-help, .compat) summary::-webkit-details-marker {display:none}
+:is(.download-help, .compat) summary::after {
+ content:"";
+ flex:none;
+ width:29px;
+ height:29px;
+ border-radius:6px;
+ border:1px solid var(--line);
+ background: linear-gradient(var(--accent-hover),var(--accent-hover)) center/13px 2px no-repeat,
+ linear-gradient(var(--accent-hover),var(--accent-hover)) center/2px 13px no-repeat, var(--inset);
+}
+:is(.download-help details, .compat)[open] summary::after {background-size:13px 2px,0 0}
+:is(.download-help, .compat) summary:hover {color:var(--accent-hover)}
+:is(.download-help, .compat) summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.download-help p {max-width:65ch; padding-bottom:22px}
+.program .compat {margin-block:-14px 12px; font-size:15px}
+.compat summary {color:var(--accent); font-size:16px; min-height:46px; padding:8px 0}
+.compat p {padding-block:8px}
+.apply form[hidden] ~ .fallback {display:none}
+@media (max-width:960px) {
+ .download-guide {grid-template-columns:1fr;gap:34px}
+ .download-guide h1 {font-size:clamp(38px, 9vw, 64px);max-width:none}
+ .download-guide h1 em {display:inline-block}
+ .program .compat {margin:14px 0 0}
+}
+@media (max-width:860px) {
+ header nav { gap:16px }
+}
+@media (max-width:760px) {
+ header {flex-wrap:wrap; gap:12px; padding-block:16px 8px}
+ header nav {order:3;width:100%;justify-content:space-between;gap:4px}
+ header nav a {display:flex;align-items:center;min-height:44px;font-size:clamp(13px, 3.7vw, 15px)}
+ header .beta {min-height:44px}
+ .download-guide .actions > * {flex:1 0 auto}
+ .download-help {padding-block:40px 56px}
+}
+@media (max-width:340px) {
+ header .beta {padding-inline:8px}
+ .download-preview figcaption {font-size:13px}
 }

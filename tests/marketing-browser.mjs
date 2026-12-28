@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
-import { startMarketing, publicFiles } from "../scripts/marketing.ts";
-import { SAMPLE, parseTranscript } from "../src/engine.ts";
+import { publicFiles, startMarketing } from "../scripts/marketing.ts";
+import { parseTranscript, SAMPLE } from "../src/engine.ts";
 
 const pages = [
 	"/",
 	"/pricing.html",
+	"/download.html",
 	"/testers.html",
 	"/affiliates.html",
 	"/support.html",
@@ -54,7 +55,16 @@ try {
 	});
 	const links = new Set();
 	const targets = new Map();
+	// A load event can arrive before Chrome reveals the incoming document.
+	// Wait for that presentation before another navigation or viewport change.
+	async function settleNavigation() {
+		await page.evaluate(async () => {
+			await new Promise((ready) => requestAnimationFrame(ready));
+			await document.activeViewTransition?.finished;
+		});
+	}
 	async function inspect(name, width) {
+		await settleNavigation();
 		const report = await page.evaluate(async () => {
 			await document.fonts.ready;
 			const result = await window.axe.run(document, {
@@ -79,11 +89,23 @@ try {
 			{ overflow: false, dialogOverflow: false, violations: [] },
 			`${name} at ${width}px: ${JSON.stringify(report)}`,
 		);
-		if (process.env.FIRSTCUT_SCREENSHOTS === "1")
+		if (process.env.FIRSTCUT_SCREENSHOTS === "1") {
+			// Full-page screenshots resize the capture surface. Wait for cross-document
+			// transitions first so the preceding page cannot appear above the new one.
+			await page.evaluate(async () => {
+				await document.activeViewTransition?.finished;
+				await Promise.allSettled(
+					document
+						.getAnimations()
+						.filter((animation) => animation.timeline === document.timeline)
+						.map((animation) => animation.finished),
+				);
+			});
 			await page.screenshot({
 				path: `.tools/marketing-${name}-${width}.png`,
 				fullPage: name !== "sample",
 			});
+		}
 	}
 	for (const width of [320, 390, 1280]) {
 		await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
@@ -108,12 +130,39 @@ try {
 			if (["/testers.html", "/affiliates.html"].includes(path)) {
 				await page.locator("#email").fill("sample@example.org");
 				await page.locator("select").selectOption({ index: 1 });
+				if (path === "/testers.html")
+					await page.locator("[name=windows]").check();
 				await page.locator("[name=consent]").check();
 				await page.locator("button[type=submit]").click();
 				assert.match(
 					await page.getByRole("status").innerText(),
 					/Nothing was sent/,
 				);
+			}
+			if (path === "/download.html") {
+				assert.equal(
+					await page.locator(".download-copy .primary").getAttribute("href"),
+					"/testers.html",
+				);
+				assert.ok(
+					await page
+						.locator(".download-preview img")
+						.evaluate((image) => image.complete && image.naturalWidth > 0),
+				);
+				assert.equal(
+					await page.locator("header nav [aria-current]").innerText(),
+					"Download",
+				);
+				assert.match(await page.locator("h1").innerText(), /Windows/);
+				assert.match(await page.locator("#setup").innerText(), /unsigned/);
+				const faq = page.locator("details").first();
+				const question = faq.locator("summary");
+				await question.focus();
+				await page.keyboard.press("Enter");
+				assert.ok(await faq.locator("p").isVisible());
+				await inspect("download-open", width);
+				await page.keyboard.press("Enter");
+				assert.equal(await faq.locator("p").isVisible(), false);
 			}
 			if (path !== "/") continue;
 			const membership = page.getByRole("region", { name: "Memberships" });
@@ -192,6 +241,16 @@ try {
 				href,
 			);
 	}
+	for (const path of pages.slice(1)) {
+		const clean = path.slice(0, -5);
+		for (const suffix of ["", "/", "?source=demo"]) {
+			const response = await fetch(base + clean + suffix, {
+				redirect: "manual",
+			});
+			assert.equal(response.status, 200, clean);
+			assert.equal(await response.text(), files.get(path.slice(1)));
+		}
+	}
 	for (const path of [
 		"/api/workspace-mode",
 		"/api/account/session",
@@ -225,6 +284,7 @@ try {
 		const send = page.locator("button[type=submit]");
 		const status = page.getByRole("status");
 		await page.goto(`${base}/${path}`);
+		await settleNavigation();
 		assert.equal(await send.isDisabled(), true);
 		assert.ok(
 			(await page.locator(".fallback a").getAttribute("href")).startsWith(
@@ -243,6 +303,7 @@ try {
 		for (const width of [320, 390, 1280]) {
 			await page.setViewportSize({ width, height: 830 });
 			await page.goto(base);
+			await settleNavigation();
 			await page
 				.locator(
 					program === "testers"
@@ -252,6 +313,17 @@ try {
 				.click();
 			assert.equal(page.url(), `${base}/${path}`);
 			await inspect(`published-${program}`, width);
+			if (program === "testers") {
+				const check = page.locator(".compat summary");
+				await check.focus();
+				await page.keyboard.press("Enter");
+				const requirements = page.locator(".compat[open]");
+				assert.match(await requirements.innerText(), /NTFS/);
+				assert.match(await requirements.innerText(), /unsigned/);
+				await inspect("tester-requirements", width);
+				await page.keyboard.press("Enter");
+				assert.equal(await requirements.count(), 0);
+			}
 			const start = posted.length;
 			await send.click();
 			assert.equal(posted.length, start);
@@ -260,6 +332,29 @@ try {
 			await send.click();
 			assert.equal(posted.length, start);
 			await page.locator("[name=consent]").check();
+			if (program === "testers") {
+				await send.click();
+				assert.equal(posted.length, start);
+				await page.locator("[name=windows]").check();
+			}
+			await page.locator("#email").fill("sample@local");
+			await send.click();
+			assert.equal(posted.length, start);
+			assert.equal(
+				await page
+					.locator("#email")
+					.evaluate((input) => input.validity.patternMismatch),
+				true,
+			);
+			await page.locator("#email").fill("sample+trial@example.org");
+			// Extra controls must never be forwarded to the interest list.
+			await page.locator("form").evaluate((form) => {
+				const added = document.createElement("input");
+				added.type = "hidden";
+				added.name = "unrelated";
+				added.value = "browser extension field";
+				form.appendChild(added);
+			});
 			code = 503;
 			await send.click();
 			await status.filter({ hasText: "couldn’t confirm" }).waitFor();
@@ -278,6 +373,12 @@ try {
 				.waitFor();
 			assert.equal(posted.length, start + 2);
 			assert.equal(await send.isVisible(), false);
+			assert.equal(await page.locator(".fallback").isVisible(), false);
+			assert.equal(await page.locator("#email").inputValue(), "");
+			assert.equal(
+				await status.evaluate((node) => document.activeElement === node),
+				true,
+			);
 			const data = posted.at(-1);
 			assert.deepEqual([...data.keys()].sort(), [
 				"bot-field",
@@ -285,7 +386,10 @@ try {
 				"email",
 				"focus",
 				"form-name",
+				...(program === "testers" ? ["windows"] : []),
 			]);
+			if (program === "testers")
+				assert.equal(data.get("windows"), "11-x64-encrypted");
 			assert.equal(data.get("bot-field"), "");
 			assert.equal(data.get("form-name"), program);
 			assert.equal(data.get("email"), "sample+trial@example.org");
@@ -304,6 +408,35 @@ try {
 	}
 	console.log(
 		"PASS local preview, unconfigured email fallback, simulated Netlify opt-ins, validation, failure, retry and success. No delivery.",
+	);
+	const configured = publicFiles({
+		origin: "https://vodloot.com",
+		email: "support@vodloot.com",
+		reviewed: "2026-01-01",
+		app: true,
+	});
+	for (const [path, content] of configured) files.set(path, content);
+	for (const width of [320, 761, 961, 1280]) {
+		await page.setViewportSize({ width, height: 830 });
+		await page.goto(base);
+		await settleNavigation();
+		await page.locator("header nav a[href='/download.html']").click();
+		assert.equal(page.url(), `${base}/download.html`);
+		assert.equal(
+			await page.locator(".download-copy .primary").getAttribute("href"),
+			"https://app.vodloot.com/#desktop",
+		);
+		assert.equal(
+			await page
+				.locator("#setup")
+				.getByRole("link", { name: "Desktop", exact: true })
+				.getAttribute("href"),
+			"https://app.vodloot.com/#desktop",
+		);
+		await inspect("configured-windows", width);
+	}
+	console.log(
+		"PASS account link in configured previews only. No account service or installer requested.",
 	);
 	assert.deepEqual(await context.cookies(), []);
 	assert.deepEqual(errors, []);

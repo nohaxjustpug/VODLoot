@@ -3,7 +3,7 @@ const programs = {
 		title: "Test VODLoot",
 		heading: "Bring your next <em>rough cut.</em>",
 		intro:
-			"Try Pro for free during the private beta. Help us spot the moments Radar misses and the parts of editing that still take too long.",
+			"We’re preparing our first round for Windows 11 x64. Invited testers get Pro for free, including Intel Lite. No card or subscription required.",
 		steps: [
 			[
 				"Request an invite",
@@ -11,11 +11,11 @@ const programs = {
 			],
 			[
 				"Try a real edit",
-				"If selected, use our sample or a recording you have permission to edit. Pick a highlight, trim it and try an export.",
+				"If invited, connect the app to your account. Use our sample or trim and export a recording you have permission to edit.",
 			],
 			[
 				"Tell us what got in the way",
-				"Honest feedback helps. No card, public review or promotion required.",
+				"Tell us what Radar missed or what took too long. No public review or promotion required.",
 			],
 		],
 		label: "What do you usually clip?",
@@ -28,7 +28,7 @@ const programs = {
 		],
 		consent: "Email me about testing VODLoot and my invitation.",
 		action: "Request an invite",
-		done: "Request sent. If you’re selected, we’ll email you a private invitation. No account has been created.",
+		done: "Request sent. If you’re selected, we’ll email you a private link to use within 24 hours. No account has been created.",
 		alternative: "Interested in referrals?",
 		other: "affiliates",
 	},
@@ -77,18 +77,27 @@ export function programPage(name: Program, email?: string) {
 		: "Local preview only. No information will be sent.";
 	const body = `<div class="page program">
 	<section><p class="mono light">${name === "testers" ? "Private beta" : "Future affiliates"}</p>
-	<h1>${p.heading}</h1><p class="intro">${p.intro}</p></section>
+	<h1>${p.heading}</h1><p class="intro">${p.intro}</p>${
+		name === "testers"
+			? `<details class="compat">
+	<summary>Check Windows requirements</summary>
+	<p>In <strong>Settings → System → About</strong>, look for an x64 processor. Your local Windows profile needs an encrypted NTFS drive and at least 4 GiB free after installation. This round excludes Windows on Arm and Mac.</p>
+	<p>The installer is unsigned. If Windows or your browser shows a warning, stop and keep your security settings on. <a href="/download.html#setup">Read the setup guide</a>.</p>
+	</details>`
+			: ""
+	}</section>
 	<ol>${p.steps.map(([title, desc], i) => `<li><span class="time">0${i + 1}</span><div><h2>${title}</h2><p>${desc}</p></div></li>`).join("")}</ol>
 	<section class="apply"><h2>${p.title}</h2>
 	<form name="${name}" method="post" action="/" ${email ? 'data-netlify="true" netlify-honeypot="bot-field"' : "data-preview"}>
 	<label hidden>Leave empty <input name="bot-field" tabindex="-1" autocomplete="off"></label>
 	<label for="email">Email address</label>
-	<input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+	<input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern=".+@.+\\..+" title="Include a dot in the domain after the @ sign" required>
 	<label for="focus">${p.label}</label>
 	<select id="focus" name="focus" required>
 	<option value="">Choose one</option>${p.options.map((v) => `<option>${v}</option>`).join("")}</select>
+	${name === "testers" ? '<label class="consent"><input type="checkbox" name="windows" value="11-x64-encrypted" required><span>I have a Windows 11 x64 PC with Device Encryption or BitLocker on.</span></label>' : ""}
 	<label class="consent"><input type="checkbox" name="consent" value="${p.consent}" required><span>${p.consent}</span></label>
-	<p class="fine">Reply to opt out at any time. <a href="/privacy.html#interest">How we use your details</a></p>
+	<p class="fine">${name === "testers" ? "Use the email you’ll sign up with. " : ""}Reply to opt out at any time. <a href="/privacy.html#interest">How we use your details</a></p>
 	<button class="primary" type="submit" disabled>${p.action} <span aria-hidden="true" class="arrow">→</span></button>
 	</form>
 	<p role="status" tabindex="-1" data-done="${p.done}">${email ? "If the form is unavailable, use the email below." : ""}</p>
