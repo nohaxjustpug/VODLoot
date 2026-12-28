@@ -1,0 +1,1 @@
+partner_code,referral_id,invoice_reference,paid_on_utc,eligible_month,currency,collected_ex_tax_cents,refunded_ex_tax_cents,commission_basis_points,commission_cents,hold_until_utc,dispute_status,review_status,approved_on_utc,paid_on_date_utc,payout_reference

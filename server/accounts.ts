@@ -44,7 +44,9 @@ const attemptWindow = 15 * 60 * 1000;
 // Cookies are shared across loopback ports. Keep the separate Stripe
 // rehearsal from replacing the founder's ordinary private session.
 function cookieName() {
-	return process.env.FIRSTCUT_BILLING === "stripe-test" ? "firstcut_test_session" : "firstcut_session";
+	return process.env.FIRSTCUT_BILLING === "stripe-test" &&
+		process.env.FIRSTCUT_PRIMARY_PREVIEW !== "1"
+		? "firstcut_test_session" : "firstcut_session";
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type TranscriptionEnd = "succeeded" | "failed" | "canceled";

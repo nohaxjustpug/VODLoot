@@ -10,6 +10,8 @@
 | A tester wants to give feedback | [Optional session form](feedback.md) |
 | The moderator wants to review results | [Empty cohort CSV](metrics.csv) and [entry rules and report instructions](metrics.md) |
 
+See the [community pilot and referral proposal](community-pilot.md) for moderator permission, message drafts and separate approval gates.
+
 ## Tester instructions
 
 Open the private beta address supplied with your invitation. Select a row in **Sample cut list** to see the passage and surrounding words before creating an account. Select **Create account**, enter the email address tied to the invitation, paste the invitation code and choose your password. After sign-in, Radar opens directly. An expired code can be replaced by the person who invited you.
@@ -22,7 +24,7 @@ Open the private beta address supplied with your invitation. Select a row in **S
 4. If you used the workshop video, try **Edit clip**, mark both ends and **Preview cut**. **Export this clip** saves a video. **Add to sequence** lets you reorder cuts from that recording before **Export sequence**. On desktop Chrome, leave the tab open during rendering. After reopening a project, reattach the original video to edit it again.
 5. If you want to share what worked or failed, go to **Settings → Study feedback**, choose **Write feedback**, then **Download answers** for private sharing, or use the [paper form](feedback.md). You can stop or skip questions. A sample session tests the controls. Judging whether FIRSTCUT fits your paid work takes an authorized source and a task you would actually do.
 
-Radar uses a deterministic mock to suggest passages. Check any suggested boundary and automatically transcribed words against your source. For an interrupted import, open **Settings → Recent recording imports** and check whether it finished before trying again.
+Radar uses an experimental local English transcript model to suggest passages. Check any suggested boundary and automatically transcribed words against your source. For an interrupted import, open **Settings → Recent recording imports** and check whether it finished before trying again.
 
 You can export your account data, delete a project or delete the live account in **Settings**. Earlier operator backups, research notes and files already downloaded are separate. Use the contact in your invitation to ask about a study note or the approved retention period.
 

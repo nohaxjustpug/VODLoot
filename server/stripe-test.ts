@@ -32,11 +32,14 @@ function id(value: unknown): string | null {
 	return null;
 }
 
-function checkoutUrl(value: string | null) {
+function checkoutUrl(value: string | null, session: string) {
 	requireMatch(value);
 	const url = new URL(value);
 	requireMatch(
 		url.origin === "https://checkout.stripe.com" &&
+			/^cs_test_[A-Za-z0-9]+$/.test(session) &&
+			(url.pathname === `/c/pay/${session}` ||
+				url.pathname === `/g/pay/${session}`) &&
 			!url.username &&
 			!url.password,
 	);
@@ -124,8 +127,8 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 					line_items: [{ price, quantity: 1 }],
 					metadata,
 					subscription_data: { metadata },
-					success_url: `${origin}/#settings`,
-					cancel_url: `${origin}/#settings`,
+					success_url: `${origin}/#plans/return`,
+					cancel_url: `${origin}/#plans/cancel`,
 				},
 				{ idempotencyKey: `firstcut-checkout-${attempt}` },
 			);
@@ -137,7 +140,7 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 					session.metadata?.owner === owner &&
 					session.metadata.attempt === attempt,
 			);
-			return { id: session.id, url: checkoutUrl(session.url) };
+			return { id: session.id, url: checkoutUrl(session.url, session.id) };
 		},
 		async read(
 			sessionId: string,
@@ -159,7 +162,11 @@ export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
 			const state = { customer, subscription, endsAt: null };
 			if (session.status === "expired") return { ...state, status: "expired" };
 			if (session.status === "open")
-				return { ...state, status: "pending", url: checkoutUrl(session.url) };
+				return {
+					...state,
+					status: "pending",
+					url: checkoutUrl(session.url, session.id),
+				};
 			requireMatch(session.status === "complete" && customer && subscription);
 			const sub = await stripe.subscriptions.retrieve(subscription, {
 				expand: ["latest_invoice"],

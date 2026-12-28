@@ -157,7 +157,8 @@ export async function withCleanup(
 
 async function run() {
 	process.umask(0o077);
-	const mode = process.argv[2] ?? "app";
+	const primary = process.argv[2] === "private";
+	const mode = primary ? "app" : (process.argv[2] ?? "app");
 	if (
 		mode !== "app" &&
 		mode !== "probe" &&
@@ -181,6 +182,7 @@ async function run() {
 		}
 		return;
 	}
+	if (primary) process.env.FIRSTCUT_PRIMARY_PREVIEW = "1";
 	process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 	process.env.FIRSTCUT_BILLING = "stripe-test";
 	const tls = localTls();
@@ -192,7 +194,9 @@ async function run() {
 			: undefined;
 	const directory = temporary
 		? join(temporary, "accounts")
-		: resolve("..", ".firstcut-stripe-sandbox");
+		: primary
+			? resolve(process.env.FIRSTCUT_ACCOUNT_DIR || "../.firstcut-private")
+			: resolve("..", ".firstcut-stripe-sandbox");
 	process.env.FIRSTCUT_ACCOUNT_DIR = directory;
 	let host: Host | undefined, listener: ReturnType<typeof forward> | undefined;
 	const relay = relayTo(() => host, tls.cert);
@@ -207,19 +211,34 @@ async function run() {
 		const secret = await listener.secret;
 		const provider = sandboxProvider(stripe, price, secret);
 		await provider.verifyOffer();
-		host = await startHost(temporary ? 0 : 44176, provider);
+		let connected = true;
+		void listener.stopped.then(() => {
+			connected = false;
+		});
+		host = await startHost(
+			temporary ? 0 : primary ? 44174 : 44176,
+			{
+				...provider,
+				async checkout(...args) {
+					if (!connected) throw Error("Stripe listener unavailable.");
+					return provider.checkout(...args);
+				},
+			},
+			primary ? "native" : "portable",
+		);
 		const port = portOf(host.httpServer);
 		console.log("Sandbox Checkout and signed webhook listener ready.");
 		if (!temporary) {
 			console.log(
-				`Open https://${ip}:${port}/#settings in a browser that trusts your local certificate. Stop with Ctrl+C.`,
+				`Open https://${ip}:${port}/#plans in a browser that trusts your local certificate. Stop with Ctrl+C.`,
 			);
-			await Promise.race([
-				interrupted,
-				listener.stopped.then(() => {
-					throw Error("Listener disconnected.");
-				}),
-			]);
+			await Promise.race([interrupted, listener.stopped]);
+			if (!connected) {
+				console.error(
+					"Stripe event listener stopped. Restart FIRSTCUT to reconnect billing. Your workspace remains available.",
+				);
+				await interrupted;
+			}
 			return;
 		}
 		// Create a fresh private account, exercise real HTTPS checkout creation,
@@ -461,7 +480,7 @@ async function run() {
 if (import.meta.main)
 	run().catch(() => {
 		console.error(
-			"Sandbox connection or delivery check failed. Verify the firstcut CLI sandbox login, permissions, build, speech setup and private storage.",
+			"Sandbox connection or delivery check failed. Verify the firstcut CLI sandbox login, permissions, build, speech setup and private storage. Use FIRSTCUT_BILLING=off npm run beta for an offline workspace.",
 		);
 		process.exitCode = 1;
 	});

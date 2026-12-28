@@ -16,7 +16,8 @@
     "test:e2e": "node tests/browser.mjs",
     "setup:transcription": "sh scripts/setup-transcription.sh",
     "test:recording": "node tests/recording.mjs",
-    "beta": "FIRSTCUT_BILLING=${FIRSTCUT_BILLING:-local} FIRSTCUT_PRIVATE_ACCOUNTS=1 vite preview --host 127.0.0.1 --port 44174 --strictPort",
+    "beta": "sh scripts/private-preview.sh",
+    "beta:local": "FIRSTCUT_BILLING=local sh scripts/private-preview.sh",
     "test:accounts": "node tests/accounts-browser.mjs",
     "test:editor": "node tests/cut-editor.browser.mjs",
     "owner": "node scripts/owner.ts",
@@ -43,7 +44,8 @@
     "stripe:probe": "node scripts/stripe-sandbox.ts probe",
     "stripe:invite": "FIRSTCUT_ACCOUNT_DIR=../.firstcut-stripe-sandbox node scripts/account-access.ts invite",
     "stripe:checkout": "node scripts/stripe-sandbox.ts checkout",
-    "stripe:clock": "node scripts/stripe-sandbox.ts clock"
+    "stripe:clock": "node scripts/stripe-sandbox.ts clock",
+    "test:plans": "node tests/plans-browser.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

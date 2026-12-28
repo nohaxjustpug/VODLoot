@@ -4,7 +4,7 @@ Checked 27 December 2026 against provider pages. USD illustrations for a US busi
 
 ## First hosting rehearsal
 
-Shortlist one **OVHcloud US VPS-2** for a limited Linux rehearsal if the founder approves a suitable month-to-month quote. Keep the app, private SQLite database and speech worker together on persistent local disk. Avoid paying for separate web, queue and database services during this trial. This puts patches, monitoring and outages on the operator. One server gives no failover.
+Shortlist one **OVHcloud US VPS-2** in [Vint Hill, Virginia](https://docs.us.ovhcloud.com/en/bare-metal-cloud/vps/upgrading-configuration) for a limited Linux rehearsal if the founder approves a suitable month-to-month quote. Keep the app, private SQLite database and speech worker together on persistent local disk. Avoid paying for separate web, queue and database services during this trial. This puts patches, monitoring and outages on the operator. One server gives no failover.
 
 | Linux option | Included compute and local disk | Monthly hosting and provider backup |
 | --- | --- | --- |
@@ -18,6 +18,12 @@ OVHcloud labels the offers “2027.” Confirm availability, renewal, upfront to
 - **Storage.** Sixteen maximum 90-minute prepared uploads need about 2.58 GiB before project and backup space. Sixteen 32 GiB video fallbacks would need 512 GiB. Keep original video local and enforce an aggregate server-side byte budget, including simultaneous uploads and separate decoder headroom. Verify encrypted storage and cleanup. Keep database and work files outside the release directory.
 - **Recovery.** OVHcloud's weekly image stays in the same data center and excludes extra disks. [DigitalOcean images exclude attached volumes](https://docs.digitalocean.com/products/backups/details/features/). Whole-machine images could capture temporary recordings and secrets. Review retention before enabling them. Separately schedule encrypted, media-free application backups to independent storage, keep keys separate, and test a clean restore and deletion reconciliation. For example, [Cloudflare R2 Standard](https://developers.cloudflare.com/r2/pricing/) lists 10 GB-month free, then $0.015 per GB-month rising to $0.0185 for new subscriptions from January 2027. If that allowance is available, 20 GB-month total models $0.15 or about $0.19 for storage alone. Operations have separate allowances. No off-site service was configured.
 - **Version control.** Keep private GitHub as the release source. A [read-only deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) can fetch a single repository. Use a separate deployment identity, review the exact commit, verify a backup before migration and check health before switching traffic. Keep secrets outside the checkout. Rehearse rollback with a compatible schema. No automatic public release on push.
+
+### Small beta decision
+
+Rechecked the [US quote page](https://us.ovhcloud.com/vps/) on 27 December 2026. The $8.50 listing is a starting price. At that rate a single month leaves $21.50 of the $30 total validation budget before tax, additional storage or other expenses. Confirm a month-to-month option, the actual due-today amount and the renewal price before any commitment. A single VPS requires an operator for patching, backups, monitoring and incident response. Postpone a separate GPU, database and queue service until load measurements show a need.
+
+Run the [host rehearsal](HOSTING.md) on the selected machine before moving beyond synthetic recordings. Include simultaneous long inputs with a short job arriving last. Check storage protection, free disk, wait times, failure recovery and an off-machine restore. Add trusted HTTPS and restricted private access before inviting even the initial five volunteers. The current build binds to loopback. A public DNS entry alone cannot make it ready.
 
 ## Stripe test and pricing assumptions
 

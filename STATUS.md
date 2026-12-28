@@ -2,6 +2,17 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Plans, checkout and beta preparation · 27 December 2026
+
+**Main branch, local founder testing only.** [Plans](https://127.0.0.1:44174/#plans) now uses the approved Stripe test connection on the usual Mac preview. Its earlier default was a payment simulator. The account directory, primary cookie and Mac recording pipeline stay in place. Simulated access does not transfer. `npm run beta:local` explicitly selects simulation. [Checkout guide](BILLING.md)
+
+- Visitors can compare before signing in. Choosing Starter returns them to plans after account creation or login. Existing users can upgrade from the workspace header, recording limits or Settings. A selected file stays in its tab during checkout. The plan page shows limits, monthly renewal, pricing, test instructions, payment progress and pending or confirmed status. Completed subscriptions link back to Settings.
+- Lint, strict type checking, production build and 112 tests passed with no failures or skips. Eight demo browser flows, recording import, queue, editor exports, account browser, billing browser, signed offline Stripe lifecycle and encrypted local restore passed. The new `npm run test:plans` passed signup and login continuity, keyboard checkout, an unchanged trial on an unverified return, simulated activation, selected-file preservation, cancellation and resume. Chrome accessibility and overflow checks passed at 320, 390 and 1280 px. Reviewing the 320 px capture led to moving Starter above Trial for signed-in users.
+- `FIRSTCUT_TEST_STRIPE=1 npm run test:plans` verified the browser received the same Stripe-issued test destination on initial checkout and resume. The test intercepted navigation before the hosted card form and expired its unpaid session. `npm run stripe:probe` separately passed signed checkout expiry. The earlier paid test predates the new return page. A new manual payment, ordinary browser certificate trust and real hosted delivery were not verified here. The final primary preview served the built assets with certificate validation and rejected a signed-out billing request with 401.
+- [Hosting shortlist](HOST-COSTS.md) and [community pilot](phase3/community-pilot.md) prepared. No host ordered, deployment, outreach, tracking, payout or live billing. **Incremental spend $0.** Await host approval and verification, then review the invitation gate. The proposed affiliate terms need a separate decision after launch.
+
+Earlier checkpoints below are historical.
+
 ## Connected Stripe tests and Radar · 27 December 2026
 
 **Local test billing verified. Keep live billing and external invitations off.** Added an isolated [Stripe workspace](BILLING.md#connected-stripe-tests-on-the-prepared-mac). [Normal private Radar](https://127.0.0.1:44174/#radar) retains local simulated billing. No paid services, live charges, invitations or deployment. Incremental cost **$0**. Older checkpoints below describe previous versions.

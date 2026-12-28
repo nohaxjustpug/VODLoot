@@ -1,3 +1,4 @@
+import { comparePlans, starterPrice as amount } from "./plans.ts";
 import {
 	type BillingAction,
 	type Subscription,
@@ -6,13 +7,11 @@ import {
 } from "./account-client.ts";
 import {
 	maxRecordingMinutes,
-	starterCents,
 	starterMonthlyMinutes,
 	starterRecordingMinutes,
 	trialMonthlyMinutes,
 } from "./recording-limits.ts";
 
-const amount = `$${(starterCents / 100).toFixed(2)}`;
 const price = `${amount} USD / month plus applicable tax`;
 const starterTerms = `${starterMonthlyMinutes} transcription minutes per UTC calendar month. Up to ${starterRecordingMinutes} minutes per recording.`;
 const trialTerms = `${trialMonthlyMinutes} transcription minutes per UTC calendar month and up to ${maxRecordingMinutes} minutes per recording.`;
@@ -49,7 +48,7 @@ function summary(plan: Subscription) {
 			return `Starter access continues until ${end}. The trial limit applies after that.`;
 		case "refunded":
 			if (plan.mode === "stripe-test")
-				return "This test payment was refunded. Check the recurring subscription in the Stripe sandbox and refresh its status here.";
+				return "This test payment was refunded. Check the recurring subscription in the Stripe checkout and refresh its status here.";
 			return "The test payment was refunded. Your trial limit applies again.";
 		case "pending":
 			return "Complete test checkout or refresh to check for a confirmed payment.";
@@ -57,7 +56,7 @@ function summary(plan: Subscription) {
 			return "The test payment is overdue. Refresh after resolving it in Stripe.";
 		case "expired":
 			if (plan.mode === "stripe-test")
-				return "This test checkout expired. Review Starter to try again.";
+				return "This test checkout expired. Choose Starter to try again.";
 			return "Starter access ended. You can still use your trial allowance.";
 		case "canceled":
 			return "Starter access ended. You can still use your trial allowance.";
@@ -75,7 +74,7 @@ function panel(plan: Subscription) {
 	const actions = [];
 	switch (plan.status) {
 		case "pending":
-			actions.push(button("checkout", "Continue checkout", "primary"));
+			actions.push('<a class="btn primary" href="#plans">Resume checkout</a>');
 			break;
 		case "canceling":
 			actions.push(button("resume", "Resume subscription"));
@@ -88,13 +87,17 @@ function panel(plan: Subscription) {
 			if (local) actions.push(button("checkout", "Review Starter", "primary"));
 			break;
 		default:
-			actions.push(button("checkout", "Review Starter", "primary"));
+			if (local) actions.push(button("checkout", "Review Starter", "primary"));
 	}
+	if (plan.status !== "pending")
+		actions.push(
+			`<a class="btn ${!local && plan.plan === "trial" ? "primary" : ""}" href="#plans">Compare plans</a>`,
+		);
 	if (local && plan.plan === "starter")
 		actions.push(button("refund", "Test refund"));
 	if (!local && plan.status !== "trial")
 		actions.push(button("refresh", "Refresh status"));
-	return `<div class="billing-meta"><span>Test mode · ${local ? "Local simulation" : "Stripe sandbox"}</span><span>${labels[plan.status]}</span></div>
+	return `<div class="billing-meta"><span>Test mode · ${local ? "Local simulation" : "Stripe checkout"}</span><span>${labels[plan.status]}</span></div>
 	<p>${summary(plan)}</p>
 	<div class="billing-plan"><div><h3>Starter</h3><span>${price}</span></div>
 	<p>${starterTerms}</p></div>
@@ -153,6 +156,7 @@ export function mountBillingPanel(
 	container: HTMLElement,
 	dialog: HTMLDialogElement,
 	modal: (title: string, body: string) => void,
+	onPlans = false,
 ) {
 	let plan: Subscription | undefined;
 	let busy = false;
@@ -175,6 +179,11 @@ export function mountBillingPanel(
 		if (busy || !current()) return;
 		lock(true);
 		const opened = confirming();
+		let leaving = false;
+		if (onPlans && action === "checkout" && plan?.mode === "stripe-test") {
+			const cta = container.querySelector('[data-billing="checkout"]');
+			if (cta) cta.textContent = "Opening Stripe…";
+		}
 		const error = dialog.querySelector<HTMLElement>("#formerror");
 		if (opened && error) error.textContent = "Checking test subscription…";
 		try {
@@ -190,16 +199,33 @@ export function mountBillingPanel(
 					action !== "checkout" ||
 					next.mode !== "stripe-test" ||
 					url.origin !== "https://checkout.stripe.com" ||
+					!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(url.pathname) ||
 					url.username ||
 					url.password
 				)
 					throw Error("Invalid test checkout address.");
 				location.assign(url.href);
+				leaving = true;
 				return;
 			}
 			plan = next;
 			if (opened) dialog.close();
-			container.innerHTML = panel(plan);
+			const canceled = location.hash === "#plans/cancel";
+			const status =
+				plan.status === "trial"
+					? ""
+					: plan.status === "pending" && canceled
+						? "Checkout closed. Your plan hasn’t changed. Resume whenever you’re ready."
+						: plan.status === "active" && location.hash === "#plans/return"
+							? `Starter is active. ${summary(plan)}`
+							: summary(plan);
+			const refresh =
+				plan.mode === "stripe-test" && plan.status !== "trial"
+					? button("refresh", "Refresh status")
+					: "";
+			container.innerHTML = onPlans
+				? comparePlans(plan, false, status) + refresh
+				: panel(plan);
 			if (action && action !== "refresh")
 				document.getElementById("billing-title")?.focus();
 			if (action || plan.mode === "stripe-test")
@@ -216,7 +242,7 @@ export function mountBillingPanel(
 			const alert = container.querySelector("p");
 			if (alert) alert.textContent = message;
 		} finally {
-			if (current()) lock(false);
+			if (current() && !leaving) lock(false);
 		}
 	}
 	function click(event: Event) {
@@ -225,7 +251,12 @@ export function mountBillingPanel(
 		if (!action || busy || !current()) return;
 		if (action === "retry") return void update();
 		if (!plan) return;
-		if (action === "refresh" || confirming()) return void update(action);
+		if (
+			action === "refresh" ||
+			confirming() ||
+			(onPlans && action === "checkout" && plan.mode === "stripe-test")
+		)
+			return void update(action);
 		const { title, body } = confirmation(action, plan);
 		modal(title, body);
 	}
@@ -240,7 +271,12 @@ export function mountBillingPanel(
 		{ signal },
 	);
 	void update().then(() => {
-		if (current() && plan?.status === "pending" && plan.mode === "stripe-test")
+		if (
+			current() &&
+			plan?.status === "pending" &&
+			plan.mode === "stripe-test" &&
+			location.hash !== "#plans/cancel"
+		)
 			void update("refresh");
 	});
 	return () => {

@@ -1,3 +1,4 @@
+import { comparePlans, plansIntro } from "./plans.ts";
 import { mountBillingPanel } from "./billing-panel.ts";
 import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
 import { mountOwnerPanel } from "./owner-panel.ts";
@@ -73,10 +74,13 @@ let closeOwnerPanel: (() => void) | undefined;
 type AuthAction = "login" | "register" | "recover";
 function authRoute(): AuthAction | null {
 	switch (location.hash) {
+		case "#plans/register":
 		case "#register":
 			return "register";
+		case "#plans/recover":
 		case "#recover":
 			return "recover";
+		case "#plans/login":
 		case "#login":
 		case "#radar":
 		case "#vault":
@@ -158,11 +162,15 @@ function say(message: string, error = false) {
 function navItem(key: string, label: string, page: string) {
 	return `<a href="#${key}" ${page === key ? 'aria-current="page"' : ""}>${icon(key)}<span>${label}</span></a>`;
 }
+function planLink() {
+	return recordingMinutes() === starterRecordingMinutes ? "My plan" : "Upgrade";
+}
 function shell(page: string, body: string) {
 	const names: Record<string, string> = {
 		workspace: "Overview",
 		radar: "Radar",
 		vault: "Vault",
+		plans: "Plans",
 		settings: "Settings",
 		owner: "Owner dashboard",
 	};
@@ -170,7 +178,7 @@ function shell(page: string, body: string) {
  <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
  <span class="planned">${icon("intel")}<span>Intel</span><em>PLANNED</em></span><div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
- <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><span class="local"><b></b>${privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span></header>
+ <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><div class="workspace-actions"><span class="local"><b></b>${privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span>${(billingEnabled || !privateAccounts) && page !== "plans" ? `<a class="btn plan-link" href="#plans">${privateAccounts ? planLink() : "Plans"}</a>` : ""}</div></header>
  <main id="main" tabindex="-1">${account && page !== "radar" ? '<div id="queue-link" hidden></div>' : ""}${body}</main></div>`;
 }
 function activeProject() {
@@ -179,6 +187,21 @@ function activeProject() {
 }
 function pageName() {
 	const page = location.hash.slice(1);
+	if (
+		(billingEnabled || !privateAccounts) &&
+		[
+			"plans",
+			"plans/return",
+			"plans/cancel",
+			"plans/login",
+			"plans/register",
+			"plans/recover",
+		].includes(page)
+	) {
+		if (page !== "plans" && !["plans/return", "plans/cancel"].includes(page))
+			history.replaceState(null, "", "#plans");
+		return "plans";
+	}
 	if (["radar", "vault", "settings"].includes(page)) return page;
 	if (page === "owner" && privateAccounts && account?.owner === true)
 		return page;
@@ -243,7 +266,7 @@ function landing(visitor = false) {
 	const duration = stamp(sampleSegments[sampleSegments.length - 1].end_ms);
 	return `<section class="hero"><div class="herocopy"><p class="tagline">Be first to the clip.</p><h1>${title}</h1>
   <p>${body}</p>
-  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
+  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") + (billingEnabled ? '<a class="btn" href="#plans">View plans</a>' : "") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
   <figure class="sourceproof"><figcaption><span>Sample transcript</span><span>${duration}</span></figcaption>
   <h2>${sampleName}</h2><div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
   <blockquote>${h(cue.text)}</blockquote></div><footer>Original transcript <span>WebVTT</span></footer></figure></section>
@@ -479,14 +502,19 @@ function render() {
 	}
 	if (privateAccounts && !account) {
 		const route = authRoute();
+		const plans =
+			billingEnabled &&
+			["#plans", "#plans/return", "#plans/cancel"].includes(location.hash);
 		app.innerHTML = route
 			? accountGate(route)
-			: `<div class="visitor"><header><span class="brand"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</span>${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${landing(true)}</main></div>`;
+			: `<div class="visitor"><header><a class="brand" href="#workspace" aria-label="FIRSTCUT home"><i class="brandmark" aria-hidden="true"></i>FIRSTCUT</a>${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
 		return;
 	}
 	const page = pageName();
 	const pages: Record<string, () => string> = {
 		workspace: landing,
+		plans: () =>
+			`<div class="plans">${plansIntro()}${privateAccounts ? '<div id="billing-content" role="status">Checking your plan…</div>' : comparePlans(undefined, true)}</div>`,
 		owner: () =>
 			`${heading("Owner dashboard", "Service health and activity across your private workspace.", '<a class="btn" href="#settings">Back to Settings</a>')}<div id="owner-panel"></div>`,
 		radar,
@@ -501,6 +529,13 @@ function render() {
 			location.reload();
 		});
 	}
+	if (page === "plans" && billingEnabled)
+		closeBillingPanel = mountBillingPanel(
+			required("#billing-content"),
+			dialog,
+			modal,
+			true,
+		);
 	if (page === "settings" && privateAccounts) {
 		if (billingEnabled)
 			closeBillingPanel = mountBillingPanel(
@@ -676,6 +711,7 @@ function recordingImporter() {
 		<fieldset class="recording-fields">
 			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
 			<small id="recording-limits">${recordingHint()}</small>
+			${billingEnabled && recordingMinutes() === maxRecordingMinutes ? button("plans", `Upgrade for ${starterRecordingMinutes}-minute recordings`, "", "plain recording-upgrade") : ""}
 			<label class="field">Project name<input required name="name" maxlength="100" placeholder="Uses the recording’s filename"></label>
 			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze this recording.</label>
 		</fieldset>
@@ -1037,7 +1073,8 @@ document.addEventListener("click", async (event) => {
 			act === "auth-register" ||
 			act === "auth-recover"
 		) {
-			go(act.slice("auth-".length));
+			const prefix = /^#plans(?:\/|$)/.test(location.hash) ? "plans/" : "";
+			go(prefix + act.slice("auth-".length));
 			app.querySelector<HTMLInputElement>("input")?.focus();
 		} else if (act === "sample-preview") {
 			const pick = preview[Number(index)];
@@ -1081,6 +1118,20 @@ document.addEventListener("click", async (event) => {
 			case "close":
 				recordingRequest?.abort();
 				dialog.close();
+				break;
+			case "plans":
+				if (!recordingRequest && billingEnabled) {
+					if (
+						dialog.querySelector<HTMLInputElement>("#recording-file")?.files
+							?.length
+					) {
+						// Leave the original tab and its file picker intact during checkout.
+						window.open("#plans", "_blank", "noopener,noreferrer");
+						break;
+					}
+					dialog.close();
+					go("plans");
+				}
 				break;
 			case "recording":
 				recordingImporter();
@@ -1288,7 +1339,7 @@ document.addEventListener("submit", async (event) => {
 					mode === "login" ? undefined : val("code").trim(),
 				);
 				if (mode === "recover") {
-					go("login");
+					go(location.hash === "#plans/recover" ? "plans/login" : "login");
 					const email = required<HTMLInputElement>('[name="email"]', app);
 					email.value = val("email");
 					required<HTMLInputElement>('[name="password"]', app).focus();
@@ -1472,10 +1523,14 @@ window.addEventListener("firstcut-project-conflict", () => {
 	void verifySession().catch(() => {});
 });
 window.addEventListener("firstcut-usage", () => {
+	const link = document.querySelector(".plan-link");
+	if (link && account) link.textContent = planLink();
 	const view = document.getElementById("account-usage");
 	if (view) view.innerHTML = usageDetails();
 	const hint = document.getElementById("recording-limits");
 	if (hint) hint.textContent = recordingHint();
+	const upgrade = dialog.querySelector<HTMLButtonElement>(".recording-upgrade");
+	if (upgrade) upgrade.hidden = recordingMinutes() === starterRecordingMinutes;
 });
 render();
 void startWorkspace()

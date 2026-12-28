@@ -7,9 +7,9 @@ Import an authorized recording or transcript. Open **Radar → View context** to
 
 ## Test subscriptions and hosting
 
-Use [the private workspace](https://127.0.0.1:44174/#settings) to try **Settings → Subscription → Review Starter**. The prepared private preview runs the local payment simulator. Trial allows 30 minutes per recording and 120 minutes per UTC month. Starter allows 90 and 600 respectively for $14.99 USD per month plus applicable tax. No card, subscription purchase or external account is needed. Run `npm ci` before restarting an older checkout. The account database upgrades automatically to version 5. [Billing walkthrough and Stripe test prerequisites](BILLING.md)
+On this prepared Mac open [Plans](https://127.0.0.1:44174/#plans) or choose **Upgrade** in the signed-in workspace. Compare Trial (30 minutes per recording, 120 per UTC month) and Starter (90 and 600 minutes, $14.99 USD per month plus applicable tax). Choose **Continue to Stripe** and use [Stripe test details](https://docs.stripe.com/testing) only. Billing is in test mode. Settings manages the test subscription.
 
-For a separate Stripe test workspace, see the [connected Stripe instructions](BILLING.md#connected-stripe-tests-on-the-prepared-mac). The ordinary private preview stays in local simulation.
+The regular launcher uses the approved Stripe test profile when the local Stripe executable is installed. If the executable is absent, billing defaults to off. The simulator is available explicitly with `npm run beta:local`. Stop any earlier preview before changing modes. Simulated plans do not transfer to Stripe. The same projects and used minutes stay available. [Setup and test instructions](BILLING.md)
 
 The [standalone private host](HOSTING.md) serves the production build on a separate loopback port, with browser-prepared speech audio and bounded CPU workers. See [benchmark and test results](STATUS.md), [hosting cost comparisons](HOST-COSTS.md) and [security and recovery checks](HOST-REVIEW.md).
 
@@ -114,7 +114,7 @@ Start-only lines use the next supplied timestamp as the boundary. Include a fina
 
 ## Rehearse the Phase 3 demand test
 
-Start with the [beta field guide](phase3/guide.md). In a signed-out window, open one of the [three visitor messages](phase3/demos.md) and try its sample passage. Signing in takes you to Radar. In Settings, choose **Write feedback** to download optional answers to your own device. Sharing that file is a separate choice. There is no automatic study enrollment or event collection.
+See the [community recruitment and affiliate proposal](phase3/community-pilot.md) for the approval sequence. Start with the [beta field guide](phase3/guide.md). In a signed-out window, open one of the [three visitor messages](phase3/demos.md) and try its sample passage. Signing in takes you to Radar. In Settings, choose **Write feedback** to download optional answers to your own device. Sharing that file is a separate choice. There is no automatic study enrollment or event collection.
 
 The [interview sheet](phase3/interview.md) walks the moderator through observing a timed task and asking about one proposed price. For an approved cohort, keep the completed CSV outside the repository. Run the following from the checkout to verify the blank template. To review real consented observations later, substitute the path to the private CSV. [Recording rules and denominators](phase3/metrics.md)
 
@@ -142,6 +142,7 @@ npm run test:editor
 # On macOS after speech setup (requires Swift, Chrome and the Samantha system voice):
 npm run test:recording
 npm run test:billing
+npm run test:plans
 npm run test:stripe-lifecycle
 npm run test:starter
 # Optional complete 90-minute recognition run
