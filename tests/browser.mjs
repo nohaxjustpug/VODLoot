@@ -55,6 +55,7 @@ async function checkAccessibility(page, name) {
 async function screenshot(page, name, fullPage = true) {
 	await checkAccessibility(page, name);
 	await page.screenshot({
+		animations: "disabled",
 		path: decodeURIComponent(new URL(name, evidence).pathname),
 		fullPage,
 	});

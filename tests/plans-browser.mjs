@@ -155,6 +155,12 @@ try {
 	}
 	await page.goto(base);
 	await link("View plans").waitFor();
+	const summary = page.getByRole("region", { name: "Memberships" });
+	assert.equal(await summary.locator("article").count(), 3);
+	assert.equal(await summary.locator("button").count(), 0);
+	assert.equal(await summary.locator("a").getAttribute("href"), "#plans");
+	for (const width of [320, 390, 1280]) await inspect(width);
+	assert.equal(posts, 0);
 	if (process.env.FIRSTCUT_SCREENSHOTS === "1")
 		await page.screenshot({
 			path: "evidence/visitor-home.png",

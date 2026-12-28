@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>VODLoot · Publish the marketing site</title>
+<style>
+*{box-sizing:border-box}body{background:#edecf0;color:#191820;margin:0;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+section{max-width:820px;margin:30px auto;background:white;padding:46px 54px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#514d5e;font:12px/1.5 Menlo,monospace}
+header{border-bottom:2px solid #211d29;padding-bottom:14px}
+header b{font-size:20px;letter-spacing:-1px;color:#191820}
+footer{border-top:1px solid #c9c5d3;margin-top:24px;padding-top:12px}
+h1{font-size:36px;letter-spacing:-.045em;line-height:1.12;margin:23px 0 10px}h2{font-size:18px;letter-spacing:-.02em;margin:21px 0 5px}
+p{margin:6px 0}a{color:#5934a2;text-underline-offset:2px}li+li{margin-top:8px}ul{list-style:square;padding-left:18px;margin:8px 0}
+li::marker{color:#6741b5}.band{padding:12px 16px;background:#f0ebfd;border-left:3px solid #7643cd;margin:18px 0}
+dl{display:grid;grid-template-columns:160px 1fr;margin:15px 0}
+dt,dd{border-top:1px solid #dedbe5;margin:0;padding:8px 0}dt{font-weight:650}
+button{font:inherit;font-size:14px;margin-top:10px;padding:7px 14px;color:white;background:#48208c;border:0;border-radius:3px;cursor:pointer}
+@media screen and (max-width:640px){section{margin:0;padding:24px 19px}dl{display:block}dd{border:0;padding-top:0}header,footer{flex-wrap:wrap}h1{font-size:31px}}
+@page{size:letter;margin:0}
+@media print{body{font:10.65pt/1.4 Arial,sans-serif;background:white;-webkit-print-color-adjust:exact}section{margin:0;padding:.52in .62in;break-after:page}section:last-child{break-after:auto}h1{font-size:25pt}h2{font-size:13pt;margin-top:16px}button{display:none}footer{font-size:8pt}a{color:#472184}}
+</style>
+</head>
+<body>
+<section>
+<header><b>VODLoot</b><span>OWNER GUIDE &nbsp; / &nbsp; 01</span></header>
+<h1>Open the two interest lists</h1>
+<p>Start here once you’re ready for people to see the site. The public pages can run independently of the video server. Neither form creates an account or starts a subscription.</p>
+<h2>1 &nbsp; Give visitors one working address</h2>
+<ul>
+<li>Open the <a href="https://mailadmin.zoho.com/">Zoho Mail Admin Console</a>. Choose <strong>Users → your existing user → Mailbox Settings → Email Alias → Add</strong>. Enter <strong>support</strong>, choose <strong>vodloot.com</strong> and leave <strong>Set as Mailbox Address</strong> unchecked. Click Add. <a href="https://www.zoho.com/mail/help/adminconsole/user-settings.html">Zoho instructions</a></li>
+<li>Send a message to <strong>support@vodloot.com</strong> from an outside account. Reply from the support alias. Check the name, signature and reply address the recipient sees. Optional aliases for billing, privacy and partners use the same steps.</li>
+<li>Review the site’s privacy, terms, plans and billing pages. Confirm your permissions, identity disclosures, contact handling and deletion practices before publishing. The page dates reflect copy revisions.</li>
+</ul>
+<div class="band"><strong>Uploading makes the pages public immediately.</strong> Only upload the <strong>marketing-dist</strong> folder. If using the ZIP, unzip it first and use the folder containing index.html. Keep the private application, repository, credentials and owner guides off Netlify.</div>
+<h2>2 &nbsp; Publish the public folder</h2>
+<ul>
+<li>Sign in to Netlify on the <a href="https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/">Free plan</a>. Open <a href="https://app.netlify.com/drop">Netlify Drop</a> and drag the folder into the upload area. Save the assigned address ending in <strong>.netlify.app</strong>. Free usage is capped and the site can pause if credits run out.</li>
+<li>Open the project’s <strong>Forms</strong> area. Choose <strong>Enable form detection</strong> if needed. After enabling, go to <strong>Deploys</strong> in this same project and drag in the same folder again. Wait for publication. Confirm both <strong>testers</strong> and <strong>affiliates</strong> appear in Forms. <a href="https://docs.netlify.com/manage/forms/setup/">Form setup</a></li>
+<li>In <strong>Forms → Submission notifications</strong>, add an email notification for both lists to support@vodloot.com. Confirm it in Zoho if prompted. <a href="https://docs.netlify.com/manage/forms/notifications/">Notification setup</a></li>
+</ul>
+<h2>3 &nbsp; Check both lists before pointing your domain</h2>
+<p>Open the assigned website on your phone. Submit each form with an email you control. Check the matching Netlify entry and the notification in Zoho. Check spam in both services. Remove test records from both. A disabled button usually means form detection needs another deploy.</p>
+<footer><span>Keep this guide private</span><a href="https://docs.netlify.com/deploy/create-deploys/">Netlify upload instructions</a></footer>
+</section>
+<section>
+<header><b>VODLoot</b><span>OWNER GUIDE &nbsp; / &nbsp; 02</span></header>
+<h1>Point vodloot.com at the site</h1>
+<p>Continue once the temporary Netlify address works and both forms deliver. Keep Spaceship in charge of DNS so Zoho can continue handling your mail.</p>
+<h2>4 &nbsp; Add your domain in Netlify first</h2>
+<p>Open the project’s <strong>Domain management → Add a domain</strong>. Use the domain you already own, <strong>vodloot.com</strong>. Keep external DNS and set vodloot.com as the primary address. Check that www.vodloot.com is included. Add any separate ownership TXT record Netlify requests.</p>
+<h2>5 &nbsp; Add two website records at Spaceship</h2>
+<p>Save a copy of the current records. In <a href="https://www.spaceship.com/knowledgebase/dns-records-types/">Spaceship</a> go to <strong>Launchpad → Advanced DNS → vodloot.com → DNS records → Custom records</strong>. Use the values shown by your Netlify project if different. Leave the default TTL.</p>
+<dl>
+<dt>A &nbsp; / &nbsp; @</dt><dd><strong>75.2.60.5</strong> is Netlify’s standard fallback for the root domain. Use one root method only. Skip this entry if using a Netlify root ALIAS instead.</dd>
+<dt>CNAME &nbsp; / &nbsp; www</dt><dd>Paste the exact hostname Netlify assigned, ending in <strong>.netlify.app</strong>. Omit https:// and any slash.</dd>
+</dl>
+<div class="band"><strong>Keep your mail records.</strong> Leave nameservers, Zoho MX, verification, SPF, DKIM and DMARC entries alone. Only replace conflicting website parking records. Keep <strong>app</strong> free for the future workspace. <a href="https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/">Netlify DNS instructions</a></div>
+<h2>6 &nbsp; Verify before sharing</h2>
+<ul>
+<li>Wait for DNS verification and the HTTPS certificate. In a private browser, check both domain variants, the sample, pricing, contact and policies. Retest both forms on the custom domain. Verify email still works.</li>
+<li>Share <strong>vodloot.com/testers.html</strong> for invitations and <strong>vodloot.com/affiliates.html</strong> for future referrals. Review each list separately. Don’t issue invitations until the private service is cleared for testers.</li>
+<li>When the site is reachable, use <strong>https://vodloot.com</strong> and the tested support address in <a href="https://dashboard.stripe.com/settings/public">Stripe’s public details</a>. Live payments stay off.</li>
+</ul>
+<h2>For the next update</h2>
+<p>Use the same project’s Deploys page. Keep a copy of each working release. If an update breaks the site, republish the last working version and check both forms. To undo the domain change, restore only the previous web records. Remove a custom domain mapping only after DNS has moved away.</p>
+<footer><span>Keep this guide private</span><a href="https://docs.netlify.com/manage/domains/secure-domains-with-https/https-ssl/">HTTPS help</a></footer>
+</section>
+</body></html>

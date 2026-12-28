@@ -127,3 +127,25 @@ Rename the existing test product in place. Keep the Price, tax code, lookup key,
 - Customers may abandon a pending checkout and select another offer once the server verifies its closure. Re-read the original session if expiry races payment. Keep a single active subscription. Immediate prorated changes remain future work.
 - Use one exact HTTPS origin for private hosting, redirects and invitations. Require direct loopback TLS behind the private proxy and continue ignoring forwarded headers. Keep the Mac defaults unchanged.
 - Prefer a $10 monthly US VPS-2 rehearsal if available and approved. The $8.50 advertised rate requires an annual term. A qualifying public business page can be prepared separately from the invite-only service. See [Stripe website requirements](https://support.stripe.com/questions/business-website-for-account-activation-faq).
+
+## Public site and business verification · 27 December 2026
+
+- Serve a standalone static marketing site on a separate origin. Its allowlist contains six pages, the sample, artwork, CSS and a local script. Generate suggestions from the same transcript and Radar logic as the app. Reuse plan definitions, brand assets and colors to reduce drift. This lets visitors understand the service without touching private accounts or media.
+- The founder selected US individual or sole proprietor and deferred a public inbox. Keep personal information and owner verification materials out of the site. Leave the public contact unset and refuse release builds until a business inbox, HTTPS origin and beta policy date are supplied. Check output for unrelated files and links before overwriting. Require manual review and separate publication approval.
+- Provide free Pro through private invitations. Show planned prices without checkout on the public pages. Keep paid refund proposals in internal notes until approved. Live Stripe approval, website publication and private tester access are separate decisions.
+
+## Interest lists on vodloot.com · 27 December 2026
+
+Use a Netlify Drop folder with external Spaceship DNS to preserve Zoho and avoid granting the host private repository access. Support is the only intended public alias. Its creation and delivery remain unverified. Display the copy revision date and handle owner approval as a separate publication decision.
+
+Keep program consent separate. Each form collects an email, one relevant selection and permission to follow up. Netlify stores submissions and filters spam. The owner must monitor Zoho and remove withdrawn or expired requests in both systems. No affiliate tracking, payment promise, shared mailing list or automatic tester account. On small screens keep the form directly below the description and move the full program steps underneath. Keep app links off until the app is ready at the fixed approved host.
+
+## Continuous delivery and membership visibility · 27 December 2026
+
+The public website and application share plan names, allowances and prices. Show the summary beneath the sample or program links. Provide a single comparison link where available and keep it off signed-in screens. Reserve checkout actions and the Pro crown for the detailed comparison.
+
+Use the existing Netlify project and the private repository’s main branch. Only marketing-dist is public. Netlify will need read access to this repository to build it. It needs no Stripe keys, account data or private server configuration. Use the project’s primary URL for canonical links. Skip unrelated pushes to conserve build credits. Build if the comparison is unavailable. The owner must connect Netlify and authorize automatic publication.
+
+## 28 December 2026 · Motion on both sites
+
+Use small CSS animations, native scroll timelines and one shared IntersectionObserver helper. No new dependencies, remote scripts or changes to media processing. The marketing build ships the helper and page selectors as two same-origin modules. Its trigger list includes both shared motion files. The app tracks the current view and project so rapid analysis waits for results before animating and edits do not repeat the entrance. Sequence movement uses row positions measured after a successful save. Reading progress and step marks are optional in older browsers. Reduced motion keeps the final styling and all feedback text.

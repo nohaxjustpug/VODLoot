@@ -1,4 +1,8 @@
 # Local MVP delivery
+## Automatic marketing releases
+Verify GitHub contributor recognition separately from preview branch failures. Check the public site before each Netlify build, skip internal documents when Git history is available, and verify a production push against the published revision and live site. Refresh the stale preview from main without bringing its drafts into production. Keep private hosting on hold.
+
+## Original milestones
 1. Inspect the supplied repository and authoritative documents. Use the mirrored contract when remote access is unavailable.
 2. Research competitor discovery features, costs and rights independently.
 3. Build local browser-only analysis and the responsive Radar and Vault interface in isolated worktrees. Integrate under one lead.
@@ -140,3 +144,26 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 2. Prepare the first approved server from a reviewed private GitHub revision. Run the long Linux rehearsal and test the private HTTPS address, backup restore to a second machine and owner verification. Keep billing off during the benchmark.
 3. Prepare a separately accessible business page for Stripe review with the correct business name, service description, contact, pricing and policies. Confirm the details and authorization before publication. The private workspace can remain invitation-only.
 4. Complete Stripe identity and payout verification in the owner dashboard. Before live billing, implement a separately reviewed live configuration with verified product and price IDs, event delivery, risk handling, refunds, registration and tax review. Require explicit launch approval.
+
+## Public business information and Stripe readiness
+
+1. Review US merchant verification and website requirements. Separate owner-only preparation from customer-facing copy and flag any information visible only in the live Dashboard.
+2. Prepare a standalone static site using the actual sample transcript, Radar output, prices and artwork. Include support, billing, privacy and terms pages. Keep hosting independent from account, media, payment and operator endpoints. Hold publication pending verified contact and policy decisions.
+3. Check content, page links, mobile layout, keyboard interaction, accessibility and isolation. Repeat app checks. Deliver the local preview and review checklist. No live Stripe changes, account submissions or public release.
+
+## vodloot.com interest site
+
+1. Verify public DNS and hosting setup, preserving Spaceship and Zoho. Keep deployment, messaging, payments and invitations on hold.
+2. Give testers and prospective affiliates distinct, accessible paths. Request only relevant details and consent, with a contact fallback. Add an explicit switch for the future app link.
+3. Build a standalone Netlify package, review disclosures, test local form behavior and release isolation, and document DNS, operator checks, rollback and launch steps.
+
+## Linked marketing builds and low-pressure pricing
+
+1. Check the existing vodloot.netlify.app deployment and form detection without sending submissions. Preserve the existing project and domain settings.
+2. Add one shared membership summary after the sample or program links on both visitor pages. Keep detailed comparisons optional and the signed-in workspace unchanged.
+3. Configure Git-triggered marketing builds only, verify the public output in a fresh directory and exercise both landing pages. Sync the reviewed project to private GitHub main and document the one-time owner connection in Netlify.
+
+## Motion across VODLoot
+1. Review all eight marketing pages, visitor and signed-in workflows against DESIGN.md. Keep existing Ultraviolet artwork, content and native scrolling.
+2. Add shared, optional scroll entrances and short interaction feedback. Give the sample timeline, workspace navigation, editing and results their own purposeful motion. Avoid repeating entrances during edits and progress updates.
+3. Test with normal and reduced motion, keyboard and touch, mobile and desktop, and the existing workflow suites. Keep the build local pending publication approval.

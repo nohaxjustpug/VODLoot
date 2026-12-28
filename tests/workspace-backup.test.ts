@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
+import { workspaceStatus } from "../server/operations.ts";
 import { createAccounts } from "../server/accounts.ts";
 import { generateBackupKey } from "../server/backup-envelope.ts";
 import { backupEvidence } from "../server/backup-evidence.ts";
@@ -47,6 +48,18 @@ function fixture(t: TestContext) {
 		restored: join(base, "restored"),
 	};
 }
+
+test("the operator status check accepts the migrated workspace and rejects unknown versions", (t) => {
+	const f = fixture(t);
+	assert.equal(workspaceStatus(f.root, f.live).schemaVersion, 6);
+	const db = new DatabaseSync(f.dbFile);
+	try {
+		db.exec("PRAGMA user_version=7");
+	} finally {
+		db.close();
+	}
+	assert.throws(() => workspaceStatus(f.root, f.live), /database migrations/);
+});
 
 test("online backup includes committed WAL data and restores only the saved point in time", async (t) => {
 	const f = fixture(t);

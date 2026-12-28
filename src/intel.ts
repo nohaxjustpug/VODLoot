@@ -1,3 +1,4 @@
+import { reveal } from "./reveal.js";
 import "./intel.css";
 import {
 	listPublications,
@@ -86,6 +87,7 @@ function postFields(item?: Publication) {
 
 export function mountIntel(root: HTMLElement, selected?: Clip) {
 	let closed = false;
+	let stopReveals: (() => void) | undefined;
 	let metric: Metric = "views";
 	let posts: Publication[] = [];
 	const projects = new Map(
@@ -311,6 +313,8 @@ export function mountIntel(root: HTMLElement, selected?: Clip) {
 				<button class="btn danger" data-remove="${index}" type="button">Remove</button></div></li>`;
 			})
 			.join("");
+		stopReveals?.();
+		stopReveals = reveal(list, "li");
 		list.onclick = (event) => {
 			const target = (event.target as Element).closest("button");
 			if (!target) return;
@@ -320,6 +324,7 @@ export function mountIntel(root: HTMLElement, selected?: Clip) {
 	}
 
 	function render(message = "") {
+		if (!posts.length) stopReveals?.();
 		const available = openSlots();
 		const prefill = selected;
 		selected = undefined;
@@ -376,6 +381,7 @@ export function mountIntel(root: HTMLElement, selected?: Clip) {
 	void load();
 	return () => {
 		closed = true;
+		stopReveals?.();
 		root.querySelector("dialog")?.close();
 		root.replaceChildren();
 	};

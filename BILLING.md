@@ -2,6 +2,24 @@
 
 Phase 3 evaluates pricing and demand. This is the first implementation of Phase 4, brought forward at the founder's request. **Real payment mode is unavailable.** There are no verified paying customers or recurring revenue observations.
 
+## Business verification and release decisions
+
+Use the [two-page owner guide](STRIPE-VERIFICATION.pdf) and [copyable description](STRIPE-VERIFICATION.html) for a US individual or sole proprietor. Only the test account was visible during preparation. Follow the prompts in the correct [live Dashboard](https://dashboard.stripe.com/account/onboarding). Enter identity, bank and tax information there directly. Verify the physical business address separately from any test settings. Review [public support details](https://docs.stripe.com/get-started/account/set-up) before submitting. Check [New Jersey registration](https://business.nj.gov/pages/register-your-business) and trade name requirements if applicable. Keep personal documents and numbers out of repository files, chat, receipts and email.
+
+**Before the website goes public**
+
+- Confirm the trading name, operator disclosures, contact details, supported locations and beta terms. Create a monitored business inbox. Send a test message and verify replies, then assign responsibility for support, rights complaints, privacy and billing requests. The two interest forms use Netlify Forms with separate consent and a support email fallback. Verify each notification in Zoho using the [publication guide](WEBSITE-LAUNCH.pdf).
+- Review the actual hosting provider, logs, location, processors, retention and deletion schedule including backups, as well as any age or jurisdiction limits. Update the notice to match the deployed service. Get appropriate legal and tax review. Record founder approval separately from the content revision date on the pages.
+- Follow [site setup](README.md) and get publication approval. Check the home, pricing, contact, terms, privacy and billing pages while signed out. Use the real public HTTPS address for [Stripe website review](https://support.stripe.com/questions/business-website-for-account-activation-faq). Keep the invitation-only product on its separate origin. Do not submit the local URL.
+- The free beta requires neither a card nor live payments. Keep paid checkout disabled. Check invitation handling, free Pro access, account deletion, recovery, capacity, security and support on the approved private host before requesting permission to invite anyone.
+
+**Before accepting money**
+
+- Obtain founder approval on pricing, renewals, sales regions, tax treatment, refunds and cancellation. Update the site, in-app disclosures and Checkout together. Confirm the contact method and policies against [Stripe’s website checklist](https://docs.stripe.com/get-started/checklist/website).
+- One proposal for review is to offer a refund on the first invoice when requested within seven days of purchase. Investigate duplicate and incorrect charges separately and preserve mandatory consumer rights. Decide how renewals, partial refunds, service outages and access after refunds work. This proposal is unpublished and unapproved.
+- For a request collect only the date, amount and invoice reference through support. Verify the requester, check the payment and any open dispute in Stripe, avoid duplicate credits and record the resolution. Reconcile access and future renewals separately. Never request card credentials. Test the complete procedure before committing to response or processing times.
+- Follow [Stripe's go-live checklist](https://docs.stripe.com/get-started/checklist/go-live). Confirm account approval and payouts, restricted credentials, correct live prices and tax settings, recognizable statement descriptor, receipts, signed event delivery with retries, subscription changes, refunds and dispute handling. Test-mode success does not verify live configuration. Live integration and launch still require separate authorization.
+
 ## What to expect on Stripe
 
 New hosted test checkouts use **VODLoot** as the heading and either **VODLoot Starter** or **VODLoot Pro** as the line item. The bolt and colors come from [Stripe branding](https://dashboard.stripe.com/settings/branding) in the approved test account. Use the [square PNG](public/vodloot-icon.png), background `#0B0B0D`, and accent `#B69BFF` when reproducing this setup. The checkout code supplies the display name. Keep the existing product, Price ID, lookup key and original CLI profile.

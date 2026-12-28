@@ -1,6 +1,46 @@
-# VODLoot readiness decision · 27 December 2026
+# VODLoot readiness decision · 28 December 2026
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
+
+## Published marketing update · 28 December 2026
+
+- Synced the tested tree to GitHub main at `29056c7`. The existing Netlify project is linked to that repository. Contributor verification blocked the Git-triggered build and a second remote build. No access controls were changed. The next Git-triggered publication still needs verification.
+- With the owner's Netlify CLI authorization, linked the existing vodloot project and published only the 20 reviewed marketing files via [production deploy 6b31f74c7ada9ff3feebaf15](https://app.netlify.com/projects/vodloot/deploys/6b31f74c7ada9ff3feebaf15). A fresh build from the tracked tree matched the output. Local connection state stays in ignored `.netlify/`.
+- Live Chrome checks passed for vodloot.com, www and the Netlify address. All eight pages returned 200. Four scripts and the stylesheet matched local bytes. Verified interactive cut selection, dialog, scroll entrances, reduced motion on a narrow viewport, security policy and both recognized forms. No submissions were made. Email delivery remains untested here.
+- The first local hosting rehearsal rejected an in-project temporary TLS directory. Repeated `npm run verify:host -- --mac-rehearsal` with private temporary storage outside the checkout. All 43 initial tests and the subsequent offline billing, account, queue, transcription and restore checks passed. Two sets of six synthetic jobs finished with zero failed jobs or requests. No new purchase, live charge, invitation or private-app publication. Next, review the InterServer checkout before purchasing. Linux load, security and off-device recovery checks remain open.
+
+## Motion across both sites · 28 December 2026
+
+Local main based on `a271493`. The eight marketing pages and app now share optional entrances. The sample uses its original timed intervals. Workspace navigation, dialog opening, sequence changes, saving, plans, Intel and owner reports give visual feedback. Long articles can show reading position in supported browsers. See [motion guidance](DESIGN.md) and [test instructions](README.md).
+
+- Earlier lint findings, contrast during entrance fades, and an intermittent loss of the Radar entrance on rapid analysis were corrected. Text now stays at full opacity. The entrance starts on completed analysis. Screenshot capture settles animations after accessibility checks.
+- Node 24.12 passed `npm run lint`, `npm run typecheck`, `npm test` (136 passed, zero skipped), `npm run build`, `npm run build:site -- --preview` (17 files) and `npm run build:site` (20 files, vodloot.com origin).
+- Chrome passed `test:motion`, `test:site`, `test:e2e` (8 flows), `test:accounts`, `test:plans`, `test:editor`, `test:intel` and `test:owner` through npm. Coverage included 320–1440 px viewports, keyboard focus, accessibility, reduced motion, one-shot scroll entrances, saving, sequence rearrangement, fixture MP4 exports and visible marketing content without scripts. Forms and checkout used local simulations. Also checked desktop and emulated touch sample selections, mid-transition motion preference changes, reading position and a timeline jump. No physical device or Safari testing.
+- Verified fresh local marketing and demo previews on ports 44178 and 44173. Older processes on 44177 and 44174 were left running. Restart those previews before using their usual addresses for this revision. No GitHub push, public deployment, hosting changes or spending. Next, review motion on the intended devices and obtain publication approval. The private beta stays on hold pending hosting, security, capacity and recovery checks.
+
+## GitHub publishing setup and memberships · 27 December 2026
+
+- The founder published the original manual upload at [vodloot.netlify.app](https://vodloot.netlify.app). Direct HTTPS reads returned 200 for the homepage, both programs and pricing. Initially both forms were disabled. A later live read found both injected form names and Chrome verified both submit buttons enabled. No form was submitted. Notification delivery is unverified. The custom domain did not resolve from this Mac at inspection.
+- Synced the marketing-only build to GitHub main at `b88053f`. See the [one-time connection steps](README.md). Verified two primary URLs from a clean temporary folder with 18 files each, plus skip behavior for an unrelated change and rebuilds for new, repeated and shared pricing commits. Actual Netlify linking and hosted build remain unverified. Owner GitHub authorization is required. No publication or DNS change performed by the agent. Cost incurred $0.
+- [Marketing](evidence/marketing-home.png) and [signed-out workspace](evidence/visitor-home.png) show a compact membership summary. No checkout actions in the summary. On phones the three plans stack with the price on each row. The full comparison and signed-in workspace remain separate.
+- Node 24.12 passed lint, type checking, 136 unit tests (zero skipped), the application and marketing builds, test:site, test:plans, test:e2e and test:accounts. Chrome included 320, 390 and 1280 px accessibility and overflow checks. Browser submissions and checkout used local fixtures.
+
+## Marketing release candidate for vodloot.com · 27 December 2026
+
+Local main based on bd03294. [Setup](WEBSITE-LAUNCH.pdf) · [Home](evidence/marketing-home.png) · [Testers](evidence/marketing-testers.png) · [Affiliate interest](evidence/marketing-affiliates.png)
+
+- Added distinct application and affiliate interest pages, support fallback, explicit opt-ins, privacy disclosures and the future app link switch. Netlify collects interest only after deployment and detection. Access, referrals, approval and money remain separate. The eight-page, 18-file package includes canonical URLs and a sitemap. Checked the local ZIP against every build file and found only the intended support address. A first check matched the JavaScript preview guard. Inspection confirmed neither release form has the preview attribute.
+- Node 24.12 passed lint, typecheck, all 135 unit tests, production build, both site builds, test:site and all eight test:e2e flows. Chrome tested navigation, keyboard, sample downloads, local-only preview, fallback, simulated Netlify detection, required choices, isolated consent, failure, retry, success, automated accessibility checks and horizontal overflow at 320/390/1280 px. Inspected desktop and mobile screenshots and both rendered setup pages. No real form submission was sent.
+- Public DNS showed Spaceship nameservers and Zoho MX and SPF. No web address was returned for the root or www. Confirm the support alias and replies, review disclosures, approve publication, enable both forms, check real submissions and notifications, then verify custom-domain HTTPS. Free tester invitations remain on hold for the private service checks. Affiliate payouts and sales remain off. No public deployment, account or DNS changes, email sent, GitHub push or new spending. Cost $0.
+
+## Marketing site and Stripe verification prep · 27 December 2026
+
+Local work based on `58ac8f8`. [Desktop](evidence/marketing-home.png) · [Mobile](evidence/marketing-mobile.png) · [Pricing](evidence/marketing-pricing.png) · [Owner checklist](STRIPE-VERIFICATION.pdf) · [Local setup](README.md)
+
+- Built six standalone pages for the free beta. Radar uses the project's original sample and actual ranking function. The site discloses planned pricing, manual Intel Lite metrics, beta limits, support and draft policies. No customer contact address has been supplied. The two-page guide includes official links and suggested profile text. Only the Stripe test account was visible. Live requirements and approval remain unverified.
+- Node 24.12 passed `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (135 passed, zero skipped), `npm run build:site -- --preview` (12 files), and `npm run print:verification` (two pages). Initial lint findings were fixed. The operator status reader still expected version 5 after the database moved to 6. Corrected it and tested rejection of a newer unsupported version.
+- Chrome passed `npm run test:site`, `test:plans`, `test:e2e` and `test:accounts`. Site coverage includes 320, 390 and 1280 px layouts, automated accessibility checks, keyboard sample interaction, download contents, links and separation from private routes. No site cookies or third-party requests observed. Plan tests used an intercepted checkout with fixtures. No live payment testing.
+- `npm run build:site` correctly refused the missing support inbox and created no release directory. Hold publication for the verified mailbox, public host, approved disclosures and [policy review](BILLING.md). Hold tester invitations for the private hosting, security, capacity and recovery checks. No real payment, account submission, external release, hosting purchase or tester contact. Cost incurred $0.
 
 ## Pro checkout, owner access and hosting decision · 27 December 2026
 
