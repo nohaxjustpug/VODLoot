@@ -5,7 +5,7 @@
 Recruit 5 active clippers for the first hosted beta, then expand to 20–30 after fixing blockers. Five real paid conversions is a later demand threshold, not a prediction. Invite candidates to express interest in affiliate opportunities, never require promotion. This kit extends phase3/community-pilot.md; the existing launch, privacy, hosting, rights and payment gates remain intact.
 
 ## Campaign workflow
-1. Founder confirms a brand-controlled contact address, form provider, privacy statement, exact post and first community. No external account creation, publication, outreach, payments, or invitations until appropriate approval.
+1. Founder approved Tally Free on 2026-12-27. Confirm brand-controlled contact address, privacy statement, exact post and first community before publication. No external account creation, publication, outreach, payments, or invitations until appropriate approval.
 2. Build and preview the separate opt-in application using FORM.md. Do not connect the production application or collect uploaded materials. Submit only an explicitly labeled dummy response, verify export and delete the dummy. Publish only after approval.
 3. Review the public prospect listings in prospects.csv. Listings are not proof of current invite validity, activity, permission, or audience size. Check each server's rules manually and use the designated partnership/modmail channel only. Wait for affirmative permission; record it. Skip competitors, irrelevant communities, servers requiring payment or any that prohibit this. No scraping members, DMs to strangers, automated joins, or mass posts. No repost without permission.
 4. Select ONE high-fit community first. Try smaller campaign-oriented communities such as ClipOfficial or Reachpoint before larger official hubs; ask approved moderators, not individual members. One post in the channel they authorize; record a community-only source code such as d001 and message variant. Do not build personal tracking or promise perks not approved.
@@ -28,7 +28,7 @@ Every day during the pilot: check new opt-ins, acknowledge within one business d
 - CAC = attributable approved cash spend + optionally separately tracked operator time / real paid customers. Do not calculate with denominator 0.
 
 ## Affiliate waitlist and later pilot
-Keep optional interest separate from tester acceptance. After actual product use and launch approval, invite 3–5 adult creators with an audience of editors/clippers, credible original content and appropriate platform rules. Do not condition compensation on positive opinions. Existing draft economics: 10% of first three paid monthly subscription fees net of discounts, refunds and tax. Current proposed Starter $14.99 = ~$1.50/month and ~$4.50 maximum across 3 full-price invoices; Pro $29.99 = ~$3/month or ~$9 total. These are internal proposals, not offers or guaranteed income. Founder must approve terms, budget, attribution, payout handling, refund reversals, tax and compliance. No payment until verified paid invoices and 30-day hold. Require clear disclosure of free access and paid referral commission where applicable. See phase3/community-pilot.md.
+Keep optional interest separate from tester acceptance. After actual product use and launch approval, invite 3–5 adult creators with an audience of editors/clippers, credible original content and appropriate platform rules. Do not condition compensation on positive opinions. Founder-approved proposed commission rate: 15% of first three paid monthly subscription fees net of discounts, refunds and tax. The three-month duration is unchanged and remains a proposed term. Current proposed Starter $14.99 = $2.25/month and $6.75 maximum across 3 full-price invoices; Pro $29.99 = $4.50/month or $13.50 total. These are internal proposals, not offers or guaranteed income. Founder must approve terms, budget, attribution, payout handling, refund reversals, tax and compliance. No payment until verified paid invoices and 30-day hold. Require clear disclosure of free access and paid referral commission where applicable. See phase3/community-pilot.md.
 
 ## Sources and limitations
 - Public listings: Discord Discovery and DISBOARD listing pages, researched 2026-12-27; specific URLs in prospects.csv. No server joined or permissions confirmed.
@@ -38,6 +38,6 @@ Keep optional interest separate from tester acceptance. After actual product use
 - Current product, invite restrictions and billing: README.md, VODLOOT_SPEC.md, BUILD_PLAN.md, STATUS.md, phase3/community-pilot.md.
 
 ## Founder decisions required
-1. Approve Tally free (or existing Google Forms account) and confirm a public VODLoot contact address for data/removal requests. Review provider privacy and terms.
+1. Tally Free approved. Confirm and register an approved domain, set up Zoho Mail and verify the public VODLoot contact address for data/removal requests. Review provider privacy and terms.
 2. Approve one community, exact copy, channel and public signup URL after private form testing. Moderator approval is independent.
 3. Approve external tester enrollment only after hosted review. Later approve affiliate and live billing terms separately.
