@@ -171,6 +171,8 @@ test("reconciles provider state, retries safely and scopes simulated and provide
 		},
 		setCancellation: async (_sub, cancel) => {
 			state.status = cancel ? "canceling" : "active";
+			// Emulate real Stripe delivery beating the button response.
+			assert.equal(await webhook(cancel ? "evt_cancel" : "evt_resume"), 200);
 		},
 	});
 	const webhook = (event: string, signature = "valid") =>

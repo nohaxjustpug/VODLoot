@@ -258,6 +258,57 @@ async function desktopFlow(page, base) {
 	assert.ok(!csv.includes("The midnight repair club"));
 }
 
+async function legacyCopyFlow(page, base) {
+	await page.goto(base);
+	await page.getByRole("button", { name: "Explore sample" }).click();
+	await page.getByRole("button", { name: "Skip", exact: true }).first().click();
+	await page.waitForFunction(() =>
+		Object.keys(localStorage).some(
+			(key) =>
+				key.startsWith("firstcut:v1:project:") &&
+				Object.keys(JSON.parse(localStorage.getItem(key)).annotations).length,
+		),
+	);
+	const original = await page.evaluate(() => {
+		const key = Object.keys(localStorage).find((k) =>
+			k.startsWith("firstcut:v1:project:"),
+		);
+		const record = JSON.parse(localStorage.getItem(key));
+		record.project.provider = "firstcut-local-rules/1";
+		localStorage.setItem(key, JSON.stringify(record));
+		return [key, localStorage.getItem(key)];
+	});
+	await page.reload();
+	const button = page.getByRole("button", {
+		name: "Analyze a copy with the new model",
+	});
+	await button.waitFor();
+	await checkWidth(page);
+	await button.click();
+	await page.getByText(/Local model · Experimental/).waitFor();
+	await page.getByRole("button", { name: "View context" }).first().waitFor();
+	assert.equal(
+		await page.evaluate((key) => localStorage.getItem(key), original[0]),
+		original[1],
+	);
+	const copy = await page.evaluate(
+		(old) =>
+			JSON.parse(
+				localStorage.getItem(
+					Object.keys(localStorage).find(
+						(key) => key !== old && key.startsWith("firstcut:v1:project:"),
+					),
+				),
+			),
+		original[0],
+	);
+	assert.equal(copy.project.provider, "firstcut-radar-linear/1");
+	assert.equal(copy.project.status, "succeeded");
+	assert.deepEqual(copy.annotations, {});
+	assert.equal(copy.project.text, JSON.parse(original[1]).project.text);
+	await checkWidth(page);
+}
+
 async function recoveryFlow(page, base) {
 	await page.goto(base);
 	await page.getByRole("button", { name: "Explore sample" }).click();
@@ -475,6 +526,7 @@ try {
 	for (const [test, viewport] of [
 		[desktopFlow, { width: 1440, height: 920 }],
 		[mobileFlow, { width: 390, height: 844 }],
+		[legacyCopyFlow, { width: 320, height: 700 }],
 		[recoveryFlow, { width: 1280, height: 800 }],
 		[narrowFlow, { width: 320, height: 640 }],
 		[studyFeedbackFlow, { width: 320, height: 640 }],

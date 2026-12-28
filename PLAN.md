@@ -97,3 +97,11 @@ The beta plan limits, local host runner, encrypted recovery rehearsal and initia
 ### Stripe connection follow-up
 
 Accept restricted sandbox keys. Keep Checkout retries stable and withhold access until payment is confirmed. Verify with synthetic signed deliveries and replay the sandbox records again. No live credentials or live settings.
+
+## Direct sandbox connection and local highlight detection
+
+Prepare a private credential handoff and verified webhook forwarder for the existing First Cut sandbox. Test renewal and recovery with isolated sandbox records when authorized credentials are available. Improve transcript selection using local evidence, version the ranking and protect existing saved work. Measure against a separate set of original test examples. No external inference, live billing, hosting or invitations.
+
+Completed the local Stripe connection and signed Checkout tests, the isolated renewal clock, versioned English model and non-destructive reranking. [Results](STATUS.md)
+
+Next, collect independent preferred boundaries and unacceptable cuts on founder-authorized recordings before scoring them. Keep whole recordings separate from training and compare the top three results, missed context, extra setup and repeated picks. Review transcripts against source timing. Hosting, trusted return, independent recovery and explicit release approval remain separate gates.

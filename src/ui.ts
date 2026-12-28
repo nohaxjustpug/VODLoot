@@ -29,7 +29,14 @@ import {
 	maxRecordingMinutes,
 	starterRecordingMinutes,
 } from "./recording-limits.ts";
-import { SAMPLE, MAX_BYTES, analyze, parseTranscript } from "./engine.ts";
+import {
+	SAMPLE,
+	MAX_BYTES,
+	analyze,
+	parseTranscript,
+	LEGACY_PROVIDER_VERSION,
+	PROVIDER_VERSION,
+} from "./engine.ts";
 import type { Moment } from "./engine.ts";
 import {
 	listProjects,
@@ -240,7 +247,7 @@ function landing(visitor = false) {
   <figure class="sourceproof"><figcaption><span>Sample transcript</span><span>${duration}</span></figcaption>
   <h2>${sampleName}</h2><div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
   <blockquote>${h(cue.text)}</blockquote></div><footer>Original transcript <span>WebVTT</span></footer></figure></section>
-  <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Deterministic mock · ${preview.length} candidates</span></div>
+  <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Local model · ${preview.length} candidates</span></div>
   <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>`;
 }
 function sourceDuration(p: Project) {
@@ -285,8 +292,8 @@ function radar() {
 	if (order === "time") moments.sort((a, b) => a.start_ms - b.start_ms);
 	const pending = p.status === "queued" || p.status === "running";
 	const busy = pending && isAnalysisActive(p.id);
-	return `${head}<div class="sourcebox"><div class="sourceicon">${icon("file")}</div><label class="field">Source project<select aria-label="Source project" id="project">${projectOptions(listProjects(), p.id)}</select></label><div class="sourcemeta"><span class="chip">${p.sample ? "Sample · " : ""}Mock analysis</span><small>${p.transcriptOrigin === "whisper-local" ? "Automatic transcript · " : ""}${h(p.status)} · ${p.segments.length} segments</small></div></div>
- <div class="actions">${button("sequence", "Open cut editor", "", "", `data-pid="${h(p.id)}"`)}</div>
+	return `${head}<div class="sourcebox"><div class="sourceicon">${icon("file")}</div><label class="field">Source project<select aria-label="Source project" id="project">${projectOptions(listProjects(), p.id)}</select></label><div class="sourcemeta"><span class="chip">${p.sample ? "Sample · " : ""}${p.provider === PROVIDER_VERSION ? "Local model · Experimental" : "Mock analysis"}</span><small>${p.transcriptOrigin === "whisper-local" ? "Automatic transcript · " : ""}${h(p.status)} · ${p.segments.length} segments</small></div></div>
+ <div class="actions">${button("sequence", "Open cut editor", "", "", `data-pid="${h(p.id)}"`)}${p.provider === LEGACY_PROVIDER_VERSION && p.status === "succeeded" ? button("reanalyze-copy", "Analyze a copy with the new model") : ""}</div>
  ${timeline(p)}<div class="sectionhead"><h2>Moment candidates <span class="count">${p.moments.length}</span></h2><label class="inline">Order <select id="order"><option value="ranked">Ranked</option><option value="time" ${order === "time" ? "selected" : ""}>Chronological</option></select></label></div>
  ${
 		busy
@@ -406,7 +413,7 @@ function settings() {
 	const projects = listProjects();
 	const details = privateAccounts
 		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
-		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, mock analysis, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local deterministic mock ranks the moments.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
+		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>FIRSTCUT stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
@@ -672,7 +679,7 @@ function recordingImporter() {
 			<label class="field">Project name<input required name="name" maxlength="100" placeholder="Uses the recording’s filename"></label>
 			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze this recording.</label>
 		</fieldset>
-		<small>Whisper estimates the words and timestamps. A separate mock analysis ranks potential cuts.</small>
+		<small>Whisper estimates the words and timestamps. An experimental local model ranks cuts from the English transcript.</small>
 		<div class="recording-progress" id="recording-progress" hidden>
 		<div class="progress-heading"><strong role="status" id="recording-status"></strong><span id="recording-percent" aria-hidden="true"></span></div>
 		<progress class="recording-meter" id="recording-meter" max="100" aria-labelledby="recording-status"></progress>
@@ -945,7 +952,10 @@ function edit(s: Saved) {
 		`<p>${h(s.moment.title)}</p><form id="edit" data-pid="${h(s.projectId)}" data-mid="${h(s.momentId)}"><label class="field">Status<select name="status">${["planned", "used", "skipped"].map((st) => `<option ${st === s.status ? "selected" : ""}>${st}</option>`).join("")}</select></label><label class="field">Tags (comma separated)<input name="tags" value="${h(s.tags.join(", "))}"></label><label class="field">Notes<textarea name="notes" rows="3">${h(s.notes)}</textarea></label><button class="btn primary">Save changes</button></form>`,
 	);
 }
-function context(p: Pick<Project, "segments" | "transcriptOrigin">, m: Moment) {
+function context(
+	p: Pick<Project, "segments" | "transcriptOrigin" | "provider">,
+	m: Moment,
+) {
 	const evidenceIds = new Set(m.evidence);
 	const start = p.segments.findIndex((cue) => evidenceIds.has(cue.id));
 	const end = p.segments.findIndex(
@@ -960,7 +970,7 @@ function context(p: Pick<Project, "segments" | "transcriptOrigin">, m: Moment) {
 		.join("");
 	modal(
 		"Transcript context",
-		`<span class="time">${range(m)}</span><h3>${h(m.title)}</h3>${p.transcriptOrigin === "whisper-local" ? "<h4>Automatic transcript</h4><p>Check words and timestamps against the recording before cutting.</p>" : "<h4>Verbatim evidence</h4>"}<ol class="transcript">${passage}</ol><h4>Editorial angle</h4><p>${h(m.angle)}</p><h4>Mock editorial rubric · ${h(m.score)}/100</h4><dl>${Object.entries(
+		`<span class="time">${range(m)}</span><h3>${h(m.title)}</h3>${p.transcriptOrigin === "whisper-local" ? "<h4>Automatic transcript</h4><p>Check words and timestamps against the recording before cutting.</p>" : "<h4>Verbatim evidence</h4>"}<ol class="transcript">${passage}</ol><h4>Editorial angle</h4><p>${h(m.angle)}</p><h4>${p.provider === PROVIDER_VERSION ? "Editorial" : "Mock editorial"} rubric · ${h(m.score)}/100</h4><dl>${Object.entries(
 			m.rubric,
 		)
 			.map(
@@ -1033,7 +1043,11 @@ document.addEventListener("click", async (event) => {
 			const pick = preview[Number(index)];
 			if (pick)
 				context(
-					{ segments: sampleSegments, transcriptOrigin: "supplied" },
+					{
+						segments: sampleSegments,
+						transcriptOrigin: "supplied",
+						provider: PROVIDER_VERSION,
+					},
 					pick,
 				);
 		} else if (act === "close") {
@@ -1102,6 +1116,33 @@ document.addEventListener("click", async (event) => {
 							?.focus();
 						context(current, pick);
 					}
+				}
+				break;
+			}
+			case "reanalyze-copy": {
+				if (
+					!p ||
+					p.provider !== LEGACY_PROVIDER_VERSION ||
+					p.status !== "succeeded" ||
+					el.disabled
+				)
+					return;
+				el.disabled = true;
+				try {
+					const copy = await createProject(
+						`${p.name.slice(0, 108)} · New model`,
+						p.text,
+						p.authorized,
+						p.sample,
+						p.duration,
+						p.transcriptOrigin,
+					);
+					await analyzeProject(copy);
+					say(
+						"New highlights ready. Your original project and edits are unchanged.",
+					);
+				} finally {
+					el.disabled = false;
 				}
 				break;
 			}

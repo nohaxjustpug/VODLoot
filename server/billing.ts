@@ -33,10 +33,11 @@ type Row = {
 	customer: string | null;
 	subscription: string | null;
 };
-type Provider = Pick<
+export type Provider = Pick<
 	ReturnType<typeof stripeProvider>,
 	"checkout" | "event" | "read" | "setCancellation"
->;
+> &
+	Partial<Pick<ReturnType<typeof stripeProvider>, "chargeCustomer">>;
 export class BillingError extends Error {
 	status: number;
 	constructor(status: number, message: string) {
@@ -150,19 +151,25 @@ export function billingStore(
 			subscription: null,
 		});
 	}
+	// A webhook can win the race with the Settings request which triggered
+	// it. Accept only an identical result for the same checkout attempt.
+	function matches(current: Row | undefined, old: Row, state: StripeState) {
+		return (
+			current?.attempt === old.attempt &&
+			current.checkout === old.checkout &&
+			current.status === state.status &&
+			current.ends_at === state.endsAt &&
+			current.subscription === state.subscription &&
+			current.customer === state.customer
+		);
+	}
 	function sync(old: Row, snapshot: StripeState) {
 		if (
 			(old.customer && snapshot.customer !== old.customer) ||
 			(old.subscription && snapshot.subscription !== old.subscription)
 		)
 			throw unavailable();
-		if (
-			old.status === snapshot.status &&
-			old.ends_at === snapshot.endsAt &&
-			old.subscription === snapshot.subscription &&
-			old.customer === snapshot.customer
-		)
-			return view(old.user_id);
+		if (matches(row(old.user_id), old, snapshot)) return view(old.user_id);
 		return store(old.user_id, old, {
 			...old,
 			status: snapshot.status,
@@ -265,10 +272,7 @@ export function billingStore(
 				current.attempt,
 			);
 			guard();
-			const result = transaction(() => {
-				if (row(owner)?.revision !== current.revision) conflict();
-				return sync(current, snapshot);
-			});
+			const result = transaction(() => sync(current, snapshot));
 			return action === "checkout" &&
 				snapshot.status === "pending" &&
 				snapshot.url
@@ -299,11 +303,16 @@ export function billingStore(
 		const seen = () =>
 			db.prepare("SELECT 1 FROM billing_events WHERE event_id=?").get(event.id);
 		if (seen()) return 200;
+		// Stripe's dispute object identifies a charge rather than a customer.
+		const customer =
+			event.disputeCharge && stripe.chargeCustomer
+				? await stripe.chargeCustomer(event.disputeCharge)
+				: event.customer;
 		const current = db
 			.prepare(
 				"SELECT * FROM subscriptions WHERE mode='stripe-test' AND (checkout=? OR customer=?)",
 			)
-			.get(event.session, event.customer) as Row | undefined;
+			.get(event.session, customer) as Row | undefined;
 		if (!current?.checkout) return 200;
 		// Deliveries can be concurrent and out of order. Read the provider's current
 		// record and use a revision check before applying it and recording delivery.
@@ -314,7 +323,12 @@ export function billingStore(
 		);
 		return transaction(() => {
 			if (seen()) return 200;
-			if (row(current.user_id)?.revision !== current.revision) return 503;
+			const latest = row(current.user_id);
+			if (
+				latest?.revision !== current.revision &&
+				!matches(latest, current, state)
+			)
+				return 503;
 			sync(current, state);
 			db.prepare("INSERT INTO billing_events VALUES(?,?,?)").run(
 				event.id,

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, realpathSync, statfsSync } from "node:fs";
 import { createServer } from "node:https";
 import { extname, join, sep } from "node:path";
 import { accountDirectory } from "./accounts.ts";
+import type { Provider } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { localOrigin } from "./local-origin.ts";
 import { checkSpeechSetup } from "./transcribe.ts";
@@ -40,7 +41,7 @@ function assets(root: string) {
 }
 
 // Standalone rehearsal service. No Vite source serving, proxy trust or public listener.
-export async function startHost(port = 0) {
+export async function startHost(port = 0, provider?: Provider) {
 	process.env.FIRSTCUT_PRIVATE_ACCOUNTS = "1";
 	process.env.FIRSTCUT_PORTABLE_AUDIO = "1";
 	const root = realpathSync(process.cwd());
@@ -57,7 +58,7 @@ export async function startHost(port = 0) {
 		requestTimeout: 600000,
 		headersTimeout: 15000,
 	});
-	const handle = workspace(root, httpServer);
+	const handle = workspace(root, httpServer, false, provider);
 	httpServer.on("request", (req, res) => {
 		if (!localOrigin(req)) {
 			res.writeHead(403).end();

@@ -82,3 +82,11 @@ Use Stripe Tax with exclusive tax per founder direction. Business-use SaaS is a 
 Keep Linux execution deferred until the founder names the host. The portable suite must identify its platform. The browser certificate trust warning is a launch blocker even when a pinned local test passes. [Actual evidence](STATUS.md)
 
 Use a dedicated restricted sandbox key for the service. Keep operator access separate. A completed but unpaid Checkout session stays pending, even with an otherwise valid invoice. Reconcile delayed success from verified events and current Stripe records.
+
+## 27 December 2026 · Local Stripe connection and experimental Radar
+
+Use the authorized firstcut CLI profile only for local test rehearsals. The Stripe SDK still constructs requests and verifies signed bytes. The CLI transport limits endpoints by command, requires a test identity, checks for profile changes and carries no API keys from the app. The listener keeps its signing secret in memory. Keep the test workspace, session name and checkout attempts separate from the ordinary private preview. The operator's CLI must stay off future hosts. Use restricted server credentials there.
+
+Checkout activation needs a matching paid invoice and current charge. Dispute events can identify a charge without a customer. Resolve that charge and reconcile the account against current provider records. Concurrent events and button responses can agree on the same new state. Accept that case only for the same attempt and checkout. Refuse a conflicting stale write. Limit automatic refunds and immediate cancellation to the dedicated checkout rehearsal and its verified disposable session.
+
+Use a small local English ranker with fixed pairwise logistic training on 35 authored comparisons. Scan up to 64 consecutive cues per start within the requested duration. Keep cue validation, source timestamps, surrounding context and overlap filtering. Preserve old completed and in-progress analyses. A fresh copy uses the existing transcript, starts with empty edits and leaves the original unchanged. No audio, frames, private examples or feedback are used to train the model. Separate synthetic regression results from validation with independent editors and recordings.

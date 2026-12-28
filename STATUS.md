@@ -2,6 +2,43 @@
 
 **Ready for founder testing on this Mac. Hold external private beta.** Phase 0 research, the Phase 1 local workflow, single-source clip editing, and the local Phase 2 account controls are implemented.
 
+## Connected Stripe tests and Radar · 27 December 2026
+
+**Local test billing verified. Keep live billing and external invitations off.** Added an isolated [Stripe workspace](BILLING.md#connected-stripe-tests-on-the-prepared-mac). [Normal private Radar](https://127.0.0.1:44174/#radar) retains local simulated billing. No paid services, live charges, invitations or deployment. Incremental cost **$0**. Older checkpoints below describe previous versions.
+
+### Verified in the First Cut sandbox
+
+- `npm run stripe:checkout` created an account-bound hosted checkout for the $14.99 monthly Starter price with automatic exclusive tax. A manual test payment led to a verified signed delivery and the temporary FIRSTCUT account changed to Starter without refresh. Scheduling cancellation and resuming worked. A full test refund restored trial access. An immediate test subscription cancellation then reached FIRSTCUT. The disposable local workspace was removed. Test records can remain visible in Stripe.
+- `npm run stripe:probe` confirmed signed expiry on a different unpaid checkout with no upgrade. `npm run stripe:clock` confirmed a paid first invoice, automatic failed renewal and successful retry of the same renewal invoice. The disposable clock was deleted. This separate clock checked provider behavior. The application's failed-renewal and restore paths used signed fixtures.
+- The paid run preceded a cleanup refactor, concurrent event handling fix and session cookie separation. Repeated the expiry and clock tests after those changes. The ordinary browser's certificate trust on return from checkout remains unverified. The operator CLI is for local testing only.
+
+### Highlight detection
+
+New imports use a local English model trained on 35 original paired examples. It considers alternative endings, incomplete thoughts, turns, repetition, promotions, pauses and microphone checks. Older projects offer **Analyze a copy with the new model**. This reuses saved text and preserves edits without new transcription. The model cannot see a silent play, hear crowd energy or judge comedic timing. Review each cut against the recording.
+
+`npm run test:radar` compared the highest-ranked cut with one preferred interval per original synthetic script. Complete allows extra material. Mean overlap is the intersection duration divided by union duration, averaged over ten scripts.
+
+| Version | Exact boundaries | Complete passage | Mean overlap | Included marked unwanted material |
+| --- | ---: | ---: | ---: | ---: |
+| Previous rules | 1/10 | 4/10 | 0.454 | 4/7 |
+| Initial model | 6/10 | 9/10 | 0.809 | 2/7 |
+| After addressing microphone checks | 7/10 | 10/10 | 0.909 | 1/7 |
+
+The first run missed the tournament play. Reviewing that miss led to the sound-check change, so these are regression cases. The race finish and workshop start early and the kitchen tip ends late. Independent quality, editor preferences and retention remain unknown.
+
+### Local verification
+
+Node 24.12 on this Mac passed `npm run lint`, `npm run typecheck`, `npm test` (112 passed, zero failures and skips) and `npm run build`. Early type errors in provider injection and certificate narrowing were corrected. Lint caught cleanup errors that could hide an earlier failure. Reworked cleanup and reran the checks.
+
+- `npm run test:e2e` passed eight Chrome flows including a 320 px copy test that compared the original saved record byte for byte. `test:editor`, `test:recording` and `test:queue` passed single and sequence exports with picture and sound checks, WAV and MP4 through local speech to JSON, two-account processing and closed-tab recovery.
+- `npm run test:stripe-lifecycle` passed signed synthetic events including delayed activation, dispute lookup, renewal failure, recovery, partial and full refunds, replay and isolation. `test:billing` passed simulated billing and accessibility checks. `test:host-browser` and `FIRSTCUT_TEST_HOST=1 FIRSTCUT_TEST_SPEECH=1 npm run test:restore` passed signed-in speech and encrypted local recovery with old sessions rejected.
+- An earlier preview still held port 44174. Confirmed no active transcription jobs, restarted that preview and verified both local workspaces served the final browser bundle over certificate-checked HTTPS. Each rejected a signed-out billing read with HTTP 401.
+- Next, measure independent cuts on authorized recordings. Await a founder-approved Linux host for performance, trusted HTTPS return, restricted test credentials, delivery during outages, independent restore and security review. Confirm tax treatment, support, policies and approval before live payments. No new tax registration was made. The earlier zero-tax test does not verify collection where tax applies.
+
+---
+
+## Historical checkpoints
+
 ## Starter and sandbox acceptance · 27 December 2026
 
 **Keep invitations and live billing on hold.** The founder requested local preparation until a Linux host is supplied. No deployment, live payment, new paid service, tax registration, outside invitation or unauthorized recording. Incremental spending was **$0**. Earlier checkpoints below are historical.

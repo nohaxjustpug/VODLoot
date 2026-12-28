@@ -1,3 +1,4 @@
+import { maxWindow, radar } from "./radar.ts";
 /** Offline transcript analysis. All source text, including instructions, is inert data. */
 export interface Segment {
 	id: string;
@@ -27,7 +28,8 @@ export interface Moment {
 	score: number;
 }
 
-export const PROVIDER_VERSION = "firstcut-local-rules/1";
+export const LEGACY_PROVIDER_VERSION = "firstcut-local-rules/1";
+export const PROVIDER_VERSION = "firstcut-radar-linear/1";
 export const MAX_BYTES = 1024 * 1024;
 const MAX_TIME = 4 * 60 * 60 * 1000;
 const MAX_SEGMENTS = 5000;
@@ -308,18 +310,45 @@ function shingles(words: string[]): Set<string> {
 	);
 }
 
-function nearDuplicate(a: Set<string>, b: Set<string>): boolean {
+function nearDuplicate(
+	a: Set<string>,
+	b: Set<string>,
+	detectRecap: boolean,
+): boolean {
+	// A longer recap often adds an introduction around the same quote.
+	if (detectRecap && Math.min(a.size, b.size) >= 10) {
+		const [shorter, longer] = a.size < b.size ? [a, b] : [b, a];
+		let matches = 0;
+		for (const phrase of shorter) if (longer.has(phrase)) matches++;
+		return matches / shorter.size >= 0.8;
+	}
 	if (Math.min(a.size, b.size) < Math.max(a.size, b.size) * 0.8) return false;
 	let common = 0;
 	for (const phrase of a) if (b.has(phrase)) common++;
 	return common / (a.size + b.size - common) >= 0.8;
 }
 
+type Options = { minMs?: number; maxMs?: number; provider?: Provider };
+export function legacyAnalyze(
+	segments: Segment[],
+	sourceId: string,
+	options: Options = {},
+): Moment[] {
+	return select(segments, sourceId, options, true);
+}
 export function analyze(
 	segments: Segment[],
 	sourceId: string,
-	options: { minMs?: number; maxMs?: number; provider?: Provider } = {},
+	options: Options = {},
 ): Moment[] {
+	return select(segments, sourceId, options, false);
+}
+function select(
+	segments: Segment[],
+	sourceId: string,
+	options: Options,
+	legacy: boolean,
+) {
 	const { minMs = 15000, maxMs = 90000, provider = mockProvider } = options;
 	if (
 		!sourceId.trim() ||
@@ -349,6 +378,12 @@ export function analyze(
 			return [cue.id, phrases.size ? unique / phrases.size : 0];
 		}),
 	);
+	// The built-in ranker scans forward independently from each start, up to
+	// maxWindow cues past the batch boundary. External providers only receive
+	// their frozen chunk. Both paths pass through the same validation below.
+	const model = legacy ? undefined : radar(segments, noveltyByCue);
+	const adaptive = model && !options.provider;
+	const extra = adaptive ? maxWindow - 1 : overlap;
 	const ranked: Moment[] = [];
 	const seen = new Set<string>();
 	for (
@@ -356,19 +391,27 @@ export function analyze(
 		offset < segments.length;
 		offset += chunkSize - overlap
 	) {
-		const chunk = segments.slice(offset, offset + chunkSize);
-		const proposed = provider.propose(
-			chunk.map((cue) => Object.freeze({ ...cue })),
-			minMs,
-			maxMs,
-		);
+		const chunk = segments.slice(offset, offset + chunkSize - overlap + extra);
+		const proposed = adaptive
+			? chunk.slice(0, chunkSize - overlap).flatMap((_, i) => {
+					const start = offset + i;
+					const end = model.window(start, minMs, maxMs);
+					return end < 0
+						? []
+						: [segments.slice(start, end + 1).map((c) => c.id)];
+				})
+			: provider.propose(
+					chunk.map((cue) => Object.freeze({ ...cue })),
+					minMs,
+					maxMs,
+				);
 		if (!Array.isArray(proposed) || proposed.length > chunkSize * (overlap + 1))
 			throw Error("Provider returned invalid candidate groups.");
 		for (const ids of proposed) {
 			if (
 				!Array.isArray(ids) ||
 				!ids.length ||
-				ids.length > overlap + 1 ||
+				ids.length > extra + 1 ||
 				ids.some((id) => typeof id !== "string")
 			)
 				throw Error("Invalid provider evidence.");
@@ -418,10 +461,12 @@ export function analyze(
 				start_ms: first.start_ms,
 				end_ms: last.end_ms,
 				evidence: [...ids],
-				...outline(group, noveltyByCue),
+				...(model
+					? model.explain(firstIndex, lastIndex)
+					: outline(group, noveltyByCue)),
 			});
 		}
-		if (offset + chunkSize >= segments.length) break;
+		if (!adaptive && offset + chunkSize >= segments.length) break;
 	}
 	ranked.sort(
 		(a, b) =>
@@ -437,7 +482,8 @@ export function analyze(
 		)
 			continue;
 		const signature = shingles(speech(pick.excerpt.toLowerCase()));
-		if (signatures.some((other) => nearDuplicate(signature, other))) continue;
+		if (signatures.some((other) => nearDuplicate(signature, other, !legacy)))
+			continue;
 		signatures.push(signature);
 		result.push(pick);
 		if (result.length === 30) break;

@@ -36,7 +36,14 @@
     "test:starter": "node tests/starter-live.mjs",
     "test:stripe-lifecycle": "node tests/stripe-lifecycle.mjs",
     "stripe:check": "node scripts/stripe-check.ts",
-    "verify:host": "node scripts/verify-host.mjs"
+    "verify:host": "node scripts/verify-host.mjs",
+    "test:radar": "node tests/radar-evaluation.mjs",
+    "stripe:renewal": "node scripts/stripe-renewal.ts",
+    "stripe:sandbox": "node scripts/stripe-sandbox.ts",
+    "stripe:probe": "node scripts/stripe-sandbox.ts probe",
+    "stripe:invite": "FIRSTCUT_ACCOUNT_DIR=../.firstcut-stripe-sandbox node scripts/account-access.ts invite",
+    "stripe:checkout": "node scripts/stripe-sandbox.ts checkout",
+    "stripe:clock": "node scripts/stripe-sandbox.ts clock"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

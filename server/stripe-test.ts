@@ -86,6 +86,13 @@ export function stripeProvider(
 		telemetry: false,
 		httpClient: Stripe.createFetchHttpClient(transport),
 	});
+	return sandboxProvider(stripe, price, secret);
+}
+
+export function sandboxProvider(stripe: Stripe, price: string, secret: string) {
+	requireMatch(
+		/^price_[a-zA-Z0-9]+$/.test(price) && /^whsec_[a-zA-Z0-9]+$/.test(secret),
+	);
 	const verifyOffer = async () => {
 		const offer = await stripe.prices.retrieve(price);
 		requireMatch(offer.active && starter(offer, price));
@@ -297,6 +304,12 @@ export function stripeProvider(
 					sub.cancel_at_period_end === cancel,
 			);
 		},
+		async chargeCustomer(chargeId: string) {
+			requireMatch(/^ch_[a-zA-Z0-9]+$/.test(chargeId));
+			const charge = await stripe.charges.retrieve(chargeId);
+			requireMatch(charge.id === chargeId && charge.livemode === false);
+			return id(charge.customer);
+		},
 		event(raw: Buffer, signature: string) {
 			const event = stripe.webhooks.constructEvent(raw, signature, secret, 300);
 			// The SDK enforces maximum age. Also reject implausibly future-dated deliveries.
@@ -313,6 +326,9 @@ export function stripeProvider(
 			// subscription state before committing an entitlement.
 			return {
 				id: event.id,
+				...(object.object === "dispute"
+					? { disputeCharge: id(object.charge) }
+					: {}),
 				customer: "customer" in object ? id(object.customer) : null,
 				session: object.object === "checkout.session" ? object.id : null,
 			};

@@ -1,9 +1,15 @@
 # FIRSTCUT
 Be first to the clip. FIRSTCUT is a local workspace for finding, trimming and assembling clips in authorized recordings or timestamped transcripts. Radar builds a reviewable cut list. Vault holds the moments you want to edit.
 
+## Try the new Radar model
+
+Import an authorized recording or transcript. Open **Radar → View context** to check the proposed cut against the surrounding lines. Older completed projects keep their saved moments and edits. Choose **Analyze a copy with the new model** to reuse the existing transcript in a new project without using transcription minutes. The copy counts toward project storage. Reattach the source recording to edit or export video.
+
 ## Test subscriptions and hosting
 
 Use [the private workspace](https://127.0.0.1:44174/#settings) to try **Settings → Subscription → Review Starter**. The prepared private preview runs the local payment simulator. Trial allows 30 minutes per recording and 120 minutes per UTC month. Starter allows 90 and 600 respectively for $14.99 USD per month plus applicable tax. No card, subscription purchase or external account is needed. Run `npm ci` before restarting an older checkout. The account database upgrades automatically to version 5. [Billing walkthrough and Stripe test prerequisites](BILLING.md)
+
+For a separate Stripe test workspace, see the [connected Stripe instructions](BILLING.md#connected-stripe-tests-on-the-prepared-mac). The ordinary private preview stays in local simulation.
 
 The [standalone private host](HOSTING.md) serves the production build on a separate loopback port, with browser-prepared speech audio and bounded CPU workers. See [benchmark and test results](STATUS.md), [hosting cost comparisons](HOST-COSTS.md) and [security and recovery checks](HOST-REVIEW.md).
 
@@ -90,7 +96,7 @@ The setup script downloads checksummed whisper.cpp 1.8.3 source and the English 
 
 ## First run
 
-1. Choose **Explore sample** for an original repair-club story. Radar runs the deterministic mock and displays real cue ranges. Selecting a timeline interval moves focus to the matching candidate. Open its context to check the surrounding lines.
+1. Choose **Explore sample** for an original repair-club story. Radar runs the experimental local model and displays real cue ranges. Selecting a timeline interval moves focus to the matching candidate. Open its context to check the surrounding lines.
 2. Choose **Import transcript**, give the project a name and paste timestamped text or choose a UTF-8 SRT, VTT or TXT file. The optional candidate duration controls default to 15–90 seconds. Confirm your permission to process the material, then choose **Analyze transcript**.
 3. Save a candidate to **Vault**. Edit its tags, notes and planned/used/skipped status. Search the saved queue or choose a project. Export CSV or JSON and open the downloaded file. Millisecond boundaries and source IDs support handoff to an editor.
 4. Give candidate feedback from Radar. Report your own estimate of time saved. A sample review is a demonstration and supplies no customer evidence.
@@ -125,6 +131,7 @@ npm ci
 npm run lint
 npm run typecheck
 npm test
+npm run test:radar
 npm run build
 npm run test:e2e
 npm run test:accounts
@@ -159,9 +166,9 @@ Open [the production preview](http://127.0.0.1:44173). Development and preview u
 - `server/recording-queue.ts` and `server/queue-store.ts` coordinate the SQLite queue, account-scoped reads, recovery, cancellation and worker processes. `src/recording-queue.ts` refreshes status and loads completed projects without replacing edits.
 
 - `server/transcribe.ts` handles rights-confirmed, same-origin loopback recording requests, uses macOS to decode audio and runs the local model. Exports include `transcript_origin` to distinguish supplied text from recognized speech.
-- `src/engine.ts` owns parsing, the original fixture, the provider interface and source-grounded candidate scoring. Providers nominate cue IDs. The engine validates contiguous evidence and constructs quotes, bounds and context from the normalized source. English lexical heuristics rank candidates on five ordinal dimensions. The score measures the rubric only. Review delivery and visual context in your authorized source.
+- `src/engine.ts` owns parsing, the original fixture, the provider interface and source-grounded candidate scoring. Providers nominate cue IDs. The engine validates contiguous evidence and constructs quotes, bounds and context from the normalized source. `src/radar.ts` learns a deterministic ranking from 35 original English cut comparisons. It scores alternative boundaries using transcript features, pauses and repetition. The five editorial grades explain aspects of each suggestion. Scores do not predict audience response. Review delivery and visual context in your authorized source.
 - `src/store.ts` persists versioned project records in browser storage or the signed-in account database. One transcript belongs to one project. It records authorization, processing status, provider version, saved annotations and feedback. A repeat run of a successful job reuses its result. JSON preserves original strings. CSV prefixes formula-like cells with an apostrophe for spreadsheet safety.
-- `src/ui.ts` renders the local workspace and its import, context, review and export controls. Sample and imported projects both use simulated editorial analysis. Imported transcript evidence, saved edits and downloaded files are real.
+- `src/ui.ts` renders the local workspace and its import, context, review and export controls. The sample is original synthetic material. New projects use local transcript ranking. Imported transcript evidence, saved edits and downloaded files are real.
 - `RESEARCH.md`, `PLAN.md`, `DECISIONS.md` and `STATUS.md` cover the evidence, acceptance criteria, architecture and readiness gate.
 
-Public video URL ingestion, hosted transcription, model-based moment ranking, hosted accounts and storage, live payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.
+Public video URL ingestion, hosted transcription, visual and audio highlight scoring, hosted accounts and storage, live payments, Intel and external alerts remain future work. Do not admit private beta users until the Phase 2 controls and rights review are complete.
