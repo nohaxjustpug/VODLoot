@@ -80,7 +80,7 @@ header {margin:20px auto 32px}
 <body>
 <header>
   <span class="brand"><svg aria-hidden="true" viewBox="0 0 64 64" fill="#B69BFF"><path d="M1 5h16l7 19-10 16zM41 3h22L40 28h13L18 62l9-23H18z"/></svg>VODLoot</span>
-  <small>INTERNAL / 0.2.6</small>
+  <small>INTERNAL / 0.2.7</small>
 </header>
 <main>
 <h1>First install</h1>
@@ -128,16 +128,16 @@ header {margin:20px auto 32px}
 "use strict";
 const versions = {
   mac: {
-    name:"VODLoot-0.2.6-arm64.dmg", bytes:435914326,
-    sha256:"bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa",
+    name:"VODLoot-0.2.7-arm64.dmg", bytes:435947850,
+    sha256:"91a89cf68ab8014e7d299ebed9c98674b7de92586d61e05f67125e9c581aac99",
     requirements:"Apple silicon with macOS 14 or later. Use a private APFS profile. Your Mac login protects the encrypted workspace. FileVault is recommended. This build has an ad hoc signature and lacks Apple notarization.",
     install:"Drag VODLoot to Applications, eject the disk image and open from Applications.",
     remove:"Quit VODLoot. Move VODLoot from Applications to the Trash. Keep the saved workspace intact.",
     controls:"Check the integrated window controls, dragging, full screen, menus and keyboard navigation."
   },
   windows: {
-    name:"VODLoot-0.2.6-x64.exe", bytes:413498635,
-    sha256:"c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf",
+    name:"VODLoot-0.2.7-x64.exe", bytes:413528551,
+    sha256:"92a33e40e8401fc2cb223ab3deb02dbfb3a26017476bcdf4a2f86883ab7e9a71",
     requirements:"Windows 11 x64 on Intel or AMD. Use a private NTFS profile. Your Windows login protects the encrypted workspace. Device Encryption or BitLocker is recommended. Setup is unsigned.",
     install:"Run Setup under your standard account and launch VODLoot Beta from Start.",
     remove:"Quit VODLoot. Reopen Setup, choose Uninstall and confirm. You can also remove VODLoot Beta in Settings → Apps → Installed apps. Keep the saved workspace intact.",
@@ -338,7 +338,7 @@ byId("export").onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
  const link=document.createElement("a");
  link.href=url;
- link.download=`VODLoot-0.2.6-${platform}-${report.mode}-${report.review}.json`;
+ link.download=`VODLoot-0.2.7-${platform}-${report.mode}-${report.review}.json`;
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),10000);
  byId("saved").textContent="Report prepared. Check your browser downloads.";

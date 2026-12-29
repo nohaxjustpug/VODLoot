@@ -2,12 +2,15 @@
 
 ## Reliability, desktop updates and guided reviews
 
-- [ ] Review and sync previously tested owner, licensing, notification and documentation changes. Exclude local deployment material, credentials and media.
-- [ ] Verify account backup timers. Add independent encrypted admin recovery, test restoration, preserve restart configuration and document supervised recovery.
-- [ ] Add five review topics while retaining optional sharing and compatibility with the running service.
-- [ ] Implement authenticated signed update checks, verified background downloads and a user-controlled installation for Windows and Mac. Keep OS protections and work in progress intact.
-- [ ] Build both 0.2.7 candidates, exercise the update and refusal paths, and verify both installers. Keep distribution gated on explicit release authorization and recovery checks.
-- [ ] Sync reviewed source changes to GitHub. Record actual tests, live status and outstanding physical device checks.
+- [x] Review and sync previously tested owner, licensing, notification and documentation changes. Exclude local deployment material, credentials and media.
+- [x] Verify account backup timers. Add independent encrypted admin recovery, test restoration, preserve restart configuration and document supervised recovery.
+- [x] Add five review topics while retaining optional sharing and compatibility with the running service.
+- [x] Implement authenticated signed update checks, verified background downloads and a user-controlled installation for Windows and Mac. Keep OS protections and work in progress intact.
+- [x] Build both 0.2.7 candidates, exercise the update and refusal paths, and verify both installers. Keep distribution gated on explicit release authorization and recovery checks.
+- [x] Sync reviewed source changes to GitHub. Record actual tests, live status and outstanding physical device checks.
+
+- [ ] Test an upgrade with a linked account and saved project on each operating system. Exercise the next signed release end to end on a small authorized cohort before broader distribution.
+- [ ] Observe the next calendar-triggered dashboard backup and Mac copy. Arrange a separate maintenance window for a supervised reboot and full recovery exercise. Keep the release and recovery keys independently recoverable.
 
 ## Email an invitation on tester approval
 

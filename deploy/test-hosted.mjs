@@ -4,6 +4,7 @@ import {
 	createHash,
 	generateKeyPairSync,
 	randomBytes,
+	sign,
 	X509Certificate,
 } from "node:crypto";
 import { once } from "node:events";
@@ -350,6 +351,32 @@ try {
 	assert.throws(() => validateManifest(dm, pub));
 	assert.throws(() => validateManifest(manifest, pub, "mac"));
 	writeFileSync(join(root, dm.name), dmg);
+	for (const [info, platform, arch] of [
+		[manifest, "windows", "x64"],
+		[dm, "mac", "arm64"],
+	]) {
+		const { name, bytes, sha256 } = info;
+		const payload = Buffer.from(
+			JSON.stringify({
+				aud: "vodloot-desktop-update-v1",
+				channel: "beta",
+				platform,
+				arch,
+				version: "0.2.0",
+				name,
+				bytes,
+				sha256,
+			}),
+		).toString("base64url");
+		const signature = sign(null, Buffer.from(payload), privateKey).toString(
+			"base64url",
+		);
+		writeFileSync(
+			join(root, name + ".update.json"),
+			JSON.stringify({ payload, signature }),
+			{ mode: 0o600 },
+		);
+	}
 	process.env.VODLOOT_MAC_INSTALLER = join(root, dm.name);
 	process.env.VODLOOT_MAC_SHA256 = dm.sha256;
 	await assert.rejects(startHosted(0, 0), /release and billing/);

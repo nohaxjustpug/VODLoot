@@ -1,3 +1,4 @@
+import { installUpdateView } from "./update-view.ts";
 import { parseTranscript, SAMPLE } from "../src/engine.ts";
 import "./workspace.css";
 import { activation, usage } from "../src/account-client.ts";
@@ -276,6 +277,7 @@ function shortcuts(event: KeyboardEvent) {
 }
 
 export function installDesktop() {
+	installUpdateView();
 	document.documentElement.classList.add("desktop");
 	document.documentElement.classList.toggle("windows", windows);
 	const root = document.getElementById("app");

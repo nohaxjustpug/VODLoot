@@ -1567,6 +1567,29 @@ export function createAccounts(
 	}
 	return {
 		licensing: !!devices,
+		async updateDevice(req: IncomingMessage) {
+			if (
+				!devices ||
+				!isTls(req) ||
+				!sameOrigin(req) ||
+				req.method !== "POST" ||
+				req.headers.cookie !== undefined
+			)
+				throw new AccountError(403, "Use the linked desktop.");
+			requireProtectedStorage();
+			const input = await body(req, 512);
+			const platform = input.platform;
+			if (
+				Object.keys(input).length !== 2 ||
+				(platform !== "mac" && platform !== "windows")
+			)
+				throw new AccountError(400, "Check update request.");
+			const id = devices.linkedAccount(input.token);
+			const access = billing.view(id);
+			if (!access.ownerAccess && !access.tester)
+				throw new AccountError(403, "Tester access required.");
+			return { id, platform };
+		},
 		billing,
 		hasOwner,
 		designateOwner: (rawEmail: string) => {

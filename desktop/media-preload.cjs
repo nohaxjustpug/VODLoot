@@ -2,6 +2,21 @@
 // Never take a path from the renderer, or return a path or IPC object to it.
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 if (process.isMainFrame) {
+	if (process.argv.includes("--vodloot-updates")) {
+		const command = (action, value) =>
+			ipcRenderer.invoke("vodloot:updates", action, value);
+		contextBridge.exposeInMainWorld("vodlootUpdates", {
+			status: () => command("status"),
+			check: () => command("check"),
+			install: () => command("install"),
+			automatic: (enabled) => command("automatic", enabled === true),
+			subscribe(listener) {
+				const receive = (_event, state) => listener(state);
+				ipcRenderer.on("vodloot:update-status", receive);
+				return () => ipcRenderer.off("vodloot:update-status", receive);
+			},
+		});
+	}
 	const call = (action, id, role, value) =>
 		ipcRenderer.invoke("vodloot:project-media", action, id, role, value);
 	contextBridge.exposeInMainWorld("vodlootMedia", {

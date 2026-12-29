@@ -15,7 +15,8 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { releaseFiles } from "../deploy/private-download.ts";
+import desktop from "./package.json" with { type: "json" };
+import pins from "./qualification-pins.json" with { type: "json" };
 
 process.umask(0o077);
 assert.equal(
@@ -37,12 +38,20 @@ if (sheet !== undefined) {
 	assert.equal(sheet.split('<html lang="en">').length, 2);
 	assert(sheet.includes("document.documentElement.dataset.trial"));
 }
-const version = "0.2.6";
+const { version, releaseFiles } = pins;
+assert.equal(
+	version,
+	desktop.version,
+	"Review pins for the current desktop release.",
+);
+assert.match(version, /^\d+\.\d+\.\d+$/);
+assert.equal(releaseFiles.length, 2);
 const origin = "https://app.vodloot.com";
 const keyHash =
 	"d195e5c918be35008ae6b21f6914c39b72d85049084d9a4240d885438707f98f";
 const handoff = join(output, `VODLoot Installers ${version}`);
-// Require the reviewed server pins independently of the installer sidecars.
+// Reviewed desktop pins are independent of candidate sidecars and of the
+// historical private-download service. Staging never changes hosted files.
 function reviewed(name) {
 	const matches = releaseFiles.filter((f) => f.name === name);
 	assert.equal(matches.length, 1, "Missing reviewed download record.");
@@ -166,8 +175,11 @@ for (const release of releases) {
 	assert.equal(readFileSync(`${installer}.sha256`, "utf8"), checksum);
 	if (sheet !== undefined)
 		assert(
-			sheet.includes(`name:"${name}", bytes:${bytes}`) &&
-				sheet.includes(`sha256:"${sha256}"`),
+			sheet.includes(`INTERNAL / ${version}`) &&
+				sheet.includes(
+					`name:"${name}", bytes:${bytes},\n    sha256:"${sha256}"`,
+				),
+			"Update the offline worksheet for the reviewed desktop release.",
 		);
 	await verify(installer, release);
 	Object.assign(release, { folder, checksum, installer });

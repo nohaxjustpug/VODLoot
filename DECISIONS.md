@@ -1,5 +1,13 @@
 # Decisions
 
+## Desktop updates and owner recovery · 29 December 2026
+
+Use separate keys for update authenticity, license issuance and dashboard recovery. Only the public update verification key ships in the app. The release signer stays with the owner. Require a linked device with an owner or tester grant, verify the release before and after downloading, and require the user to choose when to open the platform installer. Keep operating system file provenance and security checks intact. The current installer formats and signing status rule out silent replacement through the [standard Electron updater](https://www.electronjs.org/docs/latest/api/auto-updater).
+
+Keep review participation optional. Preserve the existing three-comment format for earlier apps. Keep the decision to pay separate from whether a tester would use the tool again. Keep sharing distinct from saving a local file.
+
+Retain 28 automatic dashboard archives on encrypted server storage and verify a second copy on the owner's Mac. Retain existing account backup schedules and manual copies. Use an operator-assisted restart after encrypted storage is unlocked. This release has no automatic recovery from total host loss.
+
 ## Tester invitations by email · 29 December 2026
 
 Use one owner action for one eligible, consenting request. The app supplies the email address from the stored form. An explicit approval creates a 24-hour link and sends the setup instructions. No mail on receipt, page load, editing notes, status changes alone or prior approvals. Only a successful provider response with a message identifier records the sent date. Never automatically resend or cancel a link following an uncertain response. Retain the manual invitation and revocation controls.

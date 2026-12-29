@@ -1,4 +1,6 @@
 import "./controls.css";
+import "./study-feedback.css";
+import { sharedReview } from "./study-feedback.ts";
 import "./motion.css";
 import "./workspace-motion.css";
 import { motion, reveal } from "./reveal.js";
@@ -616,17 +618,32 @@ function settings() {
 	return `${details}${activation ? `<section class="panel"><h2>Desktop access</h2><a class="btn" href="#desktop">${activation ? "Manage license" : "Download or link a device"}</a></section>` : ""}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}${ownerLink}`;
 }
 function studyFeedback() {
+	const canShare = licensing || activation;
+	const choices =
+		'<option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option>';
 	modal(
 		"Study feedback",
-		`<p class="sub">Answer any questions you like. Download your answers to review them and decide whether to share. Leave out names, links and private footage details.</p>
-		<form id="study-feedback" autocomplete="off">
-			<label class="field">What did you try?<select name="source"><option value="">Skip</option><option value="sample">The VODLoot sample</option><option value="own">My own authorized material</option><option value="both">Both</option></select></label>
-			<label class="field">What worked for you?<textarea name="worked" rows="2" maxlength="1000"></textarea></label>
-			<label class="field">Where did you get stuck?<textarea name="obstacle" rows="2" maxlength="1000"></textarea></label>
-			<label class="field">What would you change first?<textarea name="change" rows="2" maxlength="1000"></textarea></label>
-			<label class="field">Would you use VODLoot for your next cut?<select name="next_use"><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option></select></label>
-			${licensing || activation ? `<p>Sharing replaces your previous answers. The owner can read them for up to 90 days. Leave out identifying details. Remove shared answers from Desktop in your web account.</p>${activation ? '<label class="check"><input type="checkbox" name="includeUsage"> Include this month’s transcription time and current project count with shared answers.</label>' : ""}` : ""}
-<div class="actions"><button class="btn primary" type="submit">Download answers</button>${licensing || activation ? '<button class="btn" type="submit" value="share">Share with owner</button>' : ""}${button("close", "Cancel")}</div>
+		`<form id="study-feedback" autocomplete="off">
+			<div class="study-intro"><p>Answer any questions you like. Leave out names, links and private footage details.</p>
+			<label class="field">What did you try?<select name="source"><option value="">Skip</option><option value="sample">The VODLoot sample</option><option value="own">My own authorized material</option><option value="both">Both</option></select></label></div>
+			<div class="study-questions">
+				<div class="field"><label for="review-worked">What worked for you?</label>
+					<p id="review-radar">How long did transcription take? Did Radar find the right highlights or miss a moment?</p>
+					<textarea id="review-worked" aria-describedby="review-radar" name="worked" rows="2" maxlength="450"></textarea></div>
+				<div class="field"><label for="review-style">How did your clip look?</label>
+					<p id="review-visuals">Were the captions easy to read? Which styles and background videos fit your clip?</p>
+					<textarea id="review-style" aria-describedby="review-visuals" name="captions" rows="2" maxlength="450"></textarea></div>
+				<div class="field"><label for="review-obstacle">Where did you get stuck?</label>
+					<p id="review-edit">How easy was it to edit and export? How did the final video look and sound?</p>
+					<textarea id="review-obstacle" aria-describedby="review-edit" name="obstacle" rows="2" maxlength="1000"></textarea></div>
+				<div class="field"><label for="review-change">What would you change first?</label>
+					<p id="review-ux">How easy was VODLoot to use overall? Which steps felt unnecessarily complicated?</p>
+					<textarea id="review-change" aria-describedby="review-ux" name="change" rows="2" maxlength="950"></textarea></div>
+				<label class="field">Would you use VODLoot for your next cut?<select name="next_use">${choices}</select></label>
+				<label class="field">Would you pay for VODLoot after the beta?<select name="would_pay">${choices}</select></label>
+			</div>
+			${canShare ? `<p>Sharing replaces your previous answers. The owner can read them for up to 90 days. You can remove them from Desktop in your web account.</p>${activation ? '<label class="check"><input type="checkbox" name="includeUsage"> Include this month’s transcription time and current project count with shared answers.</label>' : ""}` : ""}
+			<div class="actions"><button class="btn${canShare ? "" : " primary"}" type="submit">Download answers</button>${canShare ? '<button class="btn primary" type="submit" value="share">Share with owner</button>' : ""}${button("close", "Cancel")}</div>
 		</form>`,
 	);
 }
@@ -1863,7 +1880,7 @@ document.addEventListener("submit", async (event) => {
 				try {
 					const result = await accountAction<{ shared: boolean }>("feedback", {
 						action: "share",
-						...answers,
+						...sharedReview(answers),
 						includeUsage,
 					});
 					if (!result.shared)

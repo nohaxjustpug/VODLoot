@@ -205,5 +205,11 @@ export function deviceClient(
 		const answer = await send(config, "feedback", state.token, input);
 		return { shared: answer.status === 200 && answer.result.shared === true };
 	}
-	return { current, status, share };
+	function updateCredential() {
+		const grant = current();
+		return grant && ["tester", "owner"].includes(grant.source)
+			? state.token
+			: null;
+	}
+	return { current, status, share, updateCredential };
 }

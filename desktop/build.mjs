@@ -108,6 +108,13 @@ try {
 	await mkdir(speech, { recursive: true });
 	await mkdir(source);
 	await copyFile("desktop/main.cjs", join(source, "main.cjs"));
+	for (const file of [
+		"update-client.cjs",
+		"update-flow.cjs",
+		"update-key.json",
+	]) {
+		await copyFile(join("desktop", file), join(source, file));
+	}
 	await copyFile(
 		"desktop/media-preload.cjs",
 		join(source, "media-preload.cjs"),

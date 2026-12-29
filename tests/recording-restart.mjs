@@ -29,6 +29,14 @@ const email = "restart@example.invalid";
 const password = "Workshop recovery drill 45!";
 let worker, closed, base, cookie, owner;
 let auditOutput = "";
+function auditRows() {
+	// stdout chunks can end partway through a row. Parse complete lines only.
+	return auditOutput
+		.split("\n")
+		.slice(0, -1)
+		.filter((line) => line.startsWith("{"))
+		.map((line) => JSON.parse(line));
+}
 async function start() {
 	worker = spawn(
 		process.execPath,
@@ -144,7 +152,20 @@ try {
 	await retry.arrayBuffer();
 	assert.equal((await outcome()).state, "succeeded");
 	assert.equal(await usage(), reserved);
-	assert.equal((await post()).status, 409);
+	const duplicate = await post();
+	assert.equal(duplicate.status, 409);
+	await duplicate.arrayBuffer();
+	// The server writes its audit on response close. Don't kill it while
+	// that event or the buffered stdout write is still pending.
+	const auditDeadline = Date.now() + 5000;
+	while (
+		!auditRows().some(
+			(row) => row.event === "recording.import" && row.status === 409,
+		)
+	) {
+		assert.ok(Date.now() < auditDeadline, "Missing duplicate import audit");
+		await delay(10);
+	}
 	await stop();
 	await start();
 	assert.equal(await usage(), reserved);
@@ -155,14 +176,7 @@ try {
 	assert.equal(projects[0].record.project.id, jobId);
 	assert.match(projects[0].record.project.text, /workshop|clock/i);
 	assert.equal(projects[0].record.project.status, "queued");
-	const rows = auditOutput
-		.trim()
-		.split("\n")
-		.filter((line) => line.startsWith("{"))
-		.map((line) => JSON.parse(line));
-	assert.ok(
-		rows.some((row) => row.event === "recording.import" && row.status === 409),
-	);
+	const rows = auditRows();
 	assert.ok(
 		rows.every(
 			(row) => Object.keys(row).sort().join(",") === "event,status,time",

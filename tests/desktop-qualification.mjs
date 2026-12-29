@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import pins from "../desktop/qualification-pins.json" with { type: "json" };
 
+const { version } = pins;
 const origin = pathToFileURL(resolve("desktop/qualification.html")).href;
 const folder = process.argv[2];
 const kits = process.argv[3];
@@ -41,10 +43,18 @@ try {
 			page.locator("#export").click(),
 		]);
 		const result = JSON.parse(readFileSync(await download.path(), "utf8"));
+		assert.equal(
+			download.suggestedFilename(),
+			`VODLoot-${version}-${result.platform}-${result.mode}-${result.review}.json`,
+		);
 		await download.delete();
 		return result;
 	};
 	await page.goto(origin);
+	assert.equal(
+		await page.locator("header small").textContent(),
+		`INTERNAL / ${version}`,
+	);
 	assert.equal((await save()).review, "pending");
 	assert.equal(await answer("install").isDisabled(), true);
 	await answer("computer", "hold").click();
@@ -82,11 +92,17 @@ try {
 	);
 	if (folder) {
 		for (const platform of ["Mac", "Windows"]) {
-			const dir = join(folder, `VODLoot ${platform} 0.2.6`);
+			const dir = join(folder, `VODLoot ${platform} ${version}`);
 			const expected = JSON.parse(
 				readFileSync(join(dir, "release.json"), "utf8"),
 			);
 			const key = platform.toLowerCase();
+			const name = `VODLoot-${version}-${key === "mac" ? "arm64.dmg" : "x64.exe"}`;
+			assert.equal(expected.name, name);
+			assert.deepEqual(
+				pins.releaseFiles.find((pin) => pin.name === name),
+				{ name, bytes: expected.bytes, sha256: expected.sha256 },
+			);
 			await page.goto(origin);
 			await page.locator(`[data-platform="${key}"]`).click();
 			assert.match(
@@ -137,8 +153,8 @@ try {
 				const kit = join(
 					kits,
 					platform === "Mac"
-						? "VODLoot Mac Check 0.2.6"
-						: "VODLoot Windows PC Check 0.2.6",
+						? `VODLoot Mac Check ${version}`
+						: `VODLoot Windows PC Check ${version}`,
 				);
 				const target = pathToFileURL(join(kit, "Start Here.html")).href;
 				pages.add(target);

@@ -82,6 +82,40 @@ export function workspace(
 		httpServer?.once("close", () => operations?.close());
 		httpServer?.once("close", () => accounts?.close());
 	}
+	function streamRelease(
+		download: NonNullable<typeof installer>,
+		id: string,
+		res: ServerResponse,
+	) {
+		if (
+			Array.from(activeDownloads.values()).reduce((total, n) => total + n, 0) >=
+				8 ||
+			(activeDownloads.get(id) ?? 0) >= 2
+		) {
+			res.setHeader("Retry-After", "30");
+			return json(res, 429, {
+				error: "Finish an existing download and try again.",
+			});
+		}
+		activeDownloads.set(id, (activeDownloads.get(id) ?? 0) + 1);
+		res.once("close", () => {
+			const left = (activeDownloads.get(id) ?? 1) - 1;
+			if (left) activeDownloads.set(id, left);
+			else activeDownloads.delete(id);
+		});
+		download.send(res);
+	}
+	async function update(req: IncomingMessage, res: ServerResponse) {
+		if (!installer?.windows || !mac || !accounts || operatorConnection(req))
+			return json(res, 404, { error: "Update unavailable." });
+		const { id, platform } = await accounts.updateDevice(req);
+		const release = platform === "mac" ? mac : installer;
+		if (!release.update)
+			return res.writeHead(204, { "Cache-Control": "no-store" }).end();
+		if (req.url === "/api/account/device/update")
+			return json(res, 200, release.update);
+		streamRelease(release, id, res);
+	}
 	return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
 		const path = req.url?.split("?")[0];
 		if (privateMode) {
@@ -133,6 +167,16 @@ export function workspace(
 			});
 		}
 		if (
+			req.url === "/api/account/device/update" ||
+			req.url === "/api/account/device/update/download"
+		) {
+			void update(req, res).catch(() => {
+				if (res.headersSent) res.destroy();
+				else json(res, 403, { error: "Connect an eligible tester device." });
+			});
+			return;
+		}
+		if (
 			path === "/api/account/installer" ||
 			path === "/api/account/installer/mac"
 		) {
@@ -150,25 +194,7 @@ export function workspace(
 				req.headers["sec-fetch-site"] !== "same-origin"
 			)
 				return json(res, 403, { error: "Sign in and use the Desktop page." });
-			if (
-				Array.from(activeDownloads.values()).reduce(
-					(total, n) => total + n,
-					0,
-				) >= 8 ||
-				(activeDownloads.get(id) ?? 0) >= 2
-			) {
-				res.setHeader("Retry-After", "30");
-				return json(res, 429, {
-					error: "Finish an existing download and try again.",
-				});
-			}
-			activeDownloads.set(id, (activeDownloads.get(id) ?? 0) + 1);
-			res.once("close", () => {
-				const left = (activeDownloads.get(id) ?? 1) - 1;
-				if (left) activeDownloads.set(id, left);
-				else activeDownloads.delete(id);
-			});
-			download.send(res);
+			streamRelease(download, id, res);
 			return;
 		}
 		if (path === "/api/billing/webhook" && accounts && localOrigin(req)) {

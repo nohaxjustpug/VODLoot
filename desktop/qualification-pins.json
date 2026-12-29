@@ -1,0 +1,15 @@
+{
+	"version": "0.2.7",
+	"releaseFiles": [
+		{
+			"name": "VODLoot-0.2.7-x64.exe",
+			"bytes": 413528551,
+			"sha256": "92a33e40e8401fc2cb223ab3deb02dbfb3a26017476bcdf4a2f86883ab7e9a71"
+		},
+		{
+			"name": "VODLoot-0.2.7-arm64.dmg",
+			"bytes": 435947850,
+			"sha256": "91a89cf68ab8014e7d299ebed9c98674b7de92586d61e05f67125e9c581aac99"
+		}
+	]
+}

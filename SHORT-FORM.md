@@ -1,4 +1,4 @@
-# VODLoot 0.2.6 · Desktop editor and video export
+# VODLoot 0.2.7 · Desktop editor and video export
 
 Windows and Mac share the same 20 built-in videos. Choose from 16 Mega Ramp clips and four Parkour clips, or pick a video from your device. Preview and export work locally.
 

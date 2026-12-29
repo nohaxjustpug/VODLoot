@@ -85,7 +85,45 @@ function openRelease(root: string, windows: boolean) {
 		}
 		if (sha.digest("hex") !== expected || !stat.size)
 			throw Error("desktop release verification failed.");
+		// Optional for pre-updater builds. Read only the fixed sibling of the pinned
+		// installer. The client authenticates its signature with its embedded key.
+		const meta = file + ".update.json";
+		const side = lstatSync(meta, { throwIfNoEntry: false });
+		let update: { payload: string; signature: string } | undefined;
+		if (side) {
+			if (
+				!side.isFile() ||
+				side.nlink !== 1 ||
+				side.size > 4096 ||
+				side.uid !== stat.uid ||
+				side.mode & 0o022
+			)
+				throw Error("Invalid release metadata.");
+			const { payload, signature } = JSON.parse(readFileSync(meta, "utf8"));
+			if (
+				typeof payload !== "string" ||
+				typeof signature !== "string" ||
+				!/^[a-zA-Z0-9_-]{86}$/.test(signature) ||
+				!/^[a-zA-Z0-9_-]{1,2048}$/.test(payload)
+			)
+				throw Error("Invalid release envelope.");
+			const info = JSON.parse(Buffer.from(payload, "base64url").toString());
+			if (
+				info.aud !== "vodloot-desktop-update-v1" ||
+				info.channel !== "beta" ||
+				info.name !== name ||
+				info.bytes !== stat.size ||
+				info.sha256 !== expected ||
+				info.platform !== (windows ? "windows" : "mac") ||
+				info.arch !== (windows ? "x64" : "arm64") ||
+				name !==
+					"VODLoot-" + info.version + (windows ? "-x64.exe" : "-arm64.dmg")
+			)
+				throw Error("Incorrect release metadata.");
+			update = { payload, signature };
+		}
 		return {
+			update,
 			windows,
 			info: { name, bytes: stat.size, sha256: expected },
 			send(res: ServerResponse) {

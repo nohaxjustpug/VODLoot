@@ -1,6 +1,8 @@
 # VODLoot
 
-**Mac and Windows · [0.2.6 desktop editor and QuickTime exports](SHORT-FORM.md).** [Tester setup and installer qualification](DESKTOP-BETA.md) · [Hosting and recovery](deploy/README.md) · [Tester links](TESTER-LINKS.md). The [account portal](https://app.vodloot.com/) accepts invited testers. Sign in for protected downloads. General registration and payments remain closed.
+**Already using 0.2.6?** [Install 0.2.7 once](DESKTOP-UPDATES.md) for automatic downloads and guided feedback. Finish installation when you are ready.
+
+**Mac and Windows · [0.2.7 desktop editor and QuickTime exports](SHORT-FORM.md).** [Tester setup and installer qualification](DESKTOP-BETA.md) · [Hosting and recovery](deploy/README.md) · [Tester links](TESTER-LINKS.md). The [account portal](https://app.vodloot.com/) accepts invited testers. Sign in for protected downloads. General registration and payments remain closed.
 
 [Public source repository](https://github.com/nohaxjustpug/VODLoot) · [Setup and billing](BILLING.md) · [Readiness](STATUS.md)
 

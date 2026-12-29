@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { verifyManifest } from "../desktop/update-client.cjs";
 import { deviceClient } from "../desktop/license-client.mjs";
 
 export async function testTesterJourney({
@@ -174,7 +175,35 @@ export async function testTesterJourney({
 				404,
 			);
 		}
+		const update = "/api/account/device/update";
+		for (const [platform, expected] of [
+			["windows", windows],
+			["mac", mac],
+		]) {
+			const job = { platform, token };
+			const envelope = JSON.parse(await call(update, 200, job));
+			const pinned = verifyManifest(
+				envelope,
+				publicKey.export({ type: "spki", format: "pem" }),
+				platform,
+			);
+			assert.equal(pinned.bytes, expected.length);
+			assert.equal(
+				await call(update + "/download", 200, job),
+				expected.toString(),
+			);
+			await call(update, 403, { ...job, token: "0".repeat(64) });
+			await call(update, 403, job, null, "edge", {
+				origin: "https://wrong.invalid",
+			});
+			await call(update + "/download", 403, { ...job, path: "/other" });
+		}
 		operator.endTest(email);
+		await call(update, 403, { platform: "mac", token });
+		await call(update + "/download", 403, { platform: "windows", token });
+		console.log(
+			"PASS signed update metadata and protected files for both platforms, invalid requests and revoked access.",
+		);
 		const ended = await device.status("refresh");
 		assert.equal(ended.linked, true);
 		assert.equal(ended.offline, false);

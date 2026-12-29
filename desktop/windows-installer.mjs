@@ -141,25 +141,45 @@ async function verifyFolder(folder, issuer) {
 		"PASS x64 Electron, Node, CPU probe, both speech engines, system dependencies, pinned model, archive integrity, release settings and issuer",
 	);
 }
+export function removalManifest(folder) {
+	const { files, dirs } = contents(folder);
+
+	const pathWin = (file) => `"$INSTDIR\\${file.replaceAll("/", "\\")}"`;
+	return `${[
+		// Refuse redirected subfolders before deleting any of the payload.
+		"!macro CheckManagedFolders",
+		...dirs.map((d) => `!insertmacro SafePath ${pathWin(d)} 0x10`),
+		"!macroend",
+		"!macro RemoveLegacy026",
+		// Only remove hashed files known to ship in the previous beta. Any
+		// unrecognized files stay in the previous folder for the user to review.
+		...[
+			"conversion-_mNmLR8I.js",
+			"extract-audio-BgMFq7kZ.js",
+			"finalize-video-BOU_fT9c.js",
+			"index-CkxzhQBh.css",
+			"index-D2ZBkCmC.js",
+			"index-VZjOgNN7.js",
+			"prepare-speech-Bw_oMBxx.js",
+			"ui-CGLnNjC-.js",
+			"ui-CL_lXKT9.css",
+		].map(
+			(asset) => `Delete ${pathWin(`resources/engine/dist/assets/${asset}`)}`,
+		),
+		"!macroend",
+		"!macro RemoveManagedAssets",
+		...files
+			.filter((f) => f !== "VODLoot.exe")
+			.map((f) => `Delete ${pathWin(f)}`),
+		...dirs.reverse().map((d) => `RMDir ${pathWin(d)}`),
+		"!macroend",
+	].join("\n")}\n`;
+}
 export async function buildInstaller(folder, issuer) {
 	assert.equal(resolve(folder), join(out, "VODLoot-win32-x64"));
 	await verifyFolder(folder, issuer);
-	const { files, dirs } = contents(folder);
 	const clean = join(root, "remove.nsh");
-	const pathWin = (file) => `"$INSTDIR\\${file.replaceAll("/", "\\")}"`;
-	writeFileSync(
-		clean,
-		`${[
-			// Refuse redirected subfolders before deleting any of the payload.
-			...dirs.map((d) => `!insertmacro SafePath ${pathWin(d)} 0x10`),
-			"!macro RemoveManagedAssets",
-			...files
-				.filter((f) => f !== "VODLoot.exe")
-				.map((f) => `Delete ${pathWin(f)}`),
-			...dirs.reverse().map((d) => `RMDir ${pathWin(d)}`),
-			"!macroend",
-		].join("\n")}\n`,
-	);
+	writeFileSync(clean, removalManifest(folder));
 	const art = join(root, "finish.bmp");
 	const pad = join(root, "padding.png");
 	run("/usr/bin/sips", [

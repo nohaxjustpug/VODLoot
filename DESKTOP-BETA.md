@@ -1,6 +1,8 @@
 # VODLoot desktop beta for Mac and Windows
 
-**Invite-only beta 0.2.6.** [Sign in](https://app.vodloot.com/) for the Windows and Mac installers. New testers need a personal invitation. The temporary download page has closed. The [quick tour and export guide](SHORT-FORM.md) covers the 20-video library, custom backgrounds, captions and QuickTime export. See [current verification](STATUS.md) for test results and signing limitations.
+**Already using 0.2.6?** [Install 0.2.7 once](DESKTOP-UPDATES.md) for automatic downloads and guided feedback. Finish installation when you are ready.
+
+**Invite-only beta 0.2.7.** [Sign in](https://app.vodloot.com/) for the Windows and Mac installers. New testers need a personal invitation. The temporary download page has closed. The [quick tour and export guide](SHORT-FORM.md) covers the 20-video library, custom backgrounds, captions and QuickTime export. See [current verification](STATUS.md) for test results and signing limitations.
 
 ## What a tester will do
 
@@ -27,14 +29,14 @@ One computer can be linked at a time. Use **Desktop → Unlink device** before m
 
 Use a browser on the computer you want to test. Create a tester account with the invitation first, then [sign in](https://app.vodloot.com/) on that computer to download the installer.
 
-1. Choose **Windows** for **VODLoot-0.2.6-x64.exe** or **Mac** for **VODLoot-0.2.6-arm64.dmg**. Once downloaded, select **Choose installer** under **Check downloaded file** and pick the saved installer. Proceed only if it matches. Sign out of the download page and follow the setup instructions above. Stop at a security warning, blocked launch or administrator request.
+1. Choose **Windows** for **VODLoot-0.2.7-x64.exe** or **Mac** for **VODLoot-0.2.7-arm64.dmg**. Once downloaded, select **Choose installer** under **Check downloaded file** and pick the saved installer. Proceed only if it matches. Sign out of the download page and follow the setup instructions above. Stop at a security warning, blocked launch or administrator request.
 2. Choose **Continue with Trial**. Use **Explore sample** to try suggestions and **Save to Vault**. This sample contains only text. Use a separate spoken recording for export.
 3. Select **Import recording**. Choose a short English MP4 you own or the project's [20-second speech sample](examples/clock-workshop.mp4). The sample has a solid background and synthesized speech. Confirm permission, select **Transcribe and analyze**, check progress and play a suggestion. Use **Edit clip** to trim the selection.
 4. Choose **Format → Split → Browse library**. Check 16 Mega Ramp and four Parkour videos. Select a background, preview it, choose **Use video** and adjust **Loop start**. Also try **My video** with a local file you can use. Save your edit, use **Add to sequence**, then **Export this clip**. Add another selection and choose **Export sequence**. Play both MP4s outside VODLoot, checking sound, cuts and sequence order. Quit, reopen and check the Vault and draft. Leave the original and any custom background in place. Confirm that both reconnect without a file picker and the style and background selection persist.
 5. Quit VODLoot. On Windows, reopen the same Setup, choose **Uninstall** and confirm, or use **Settings → Apps → Installed apps → VODLoot Beta → Uninstall**. On Mac, move VODLoot from Applications to the Trash. Leave the saved workspace intact. Reinstall using the same checked file and verify that your projects return under the same operating system login.
 6. Record the OS, hardware, elapsed times and any warning without personal details. Repeat with the account linked and confirm free Pro and review sharing.
 
-On the build Mac, `npm run stage:installers` puts both files in **VODLoot Installers 0.2.6** beside the checkout. The command verifies release identity, size and hash and refuses to overwrite an existing folder. Run `npm run test:installers` to check corrupt or substituted inputs. Separate optional internal worksheets use `npm run stage:qualification` and `npm run test:qualification`. Simulated worksheet answers never qualify a build.
+On the build Mac, `npm run stage:installers` puts both files in **VODLoot Installers 0.2.7** beside the checkout. The command verifies release identity, size and hash and refuses to overwrite an existing folder. Run `npm run test:installers` to check corrupt or substituted inputs. Separate optional internal worksheets use `npm run stage:qualification` and `npm run test:qualification`. Simulated worksheet answers never qualify a build.
 
 ### Full qualification after the private desktop check
 
@@ -44,8 +46,8 @@ Check the following against the independently retained release record before any
 
 | Candidate | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `VODLoot Mac 0.2.6/VODLoot-0.2.6-arm64.dmg` | 435914326 | `bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa` |
-| `VODLoot Windows 0.2.6/VODLoot-0.2.6-x64.exe` | 413498635 | `c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf` |
+| `VODLoot Mac 0.2.7/VODLoot-0.2.7-arm64.dmg` | 435947850 | `91a89cf68ab8014e7d299ebed9c98674b7de92586d61e05f67125e9c581aac99` |
+| `VODLoot Windows 0.2.7/VODLoot-0.2.7-x64.exe` | 413528551 | `92a33e40e8401fc2cb223ab3deb02dbfb3a26017476bcdf4a2f86883ab7e9a71` |
 
 - **Mac.** Run `npm run test:mac` from the release checkout to inspect the candidate, verify its manifest, rehearse a local browser transfer, mount the image and check a temporary copy. This does not launch the downloaded app. Use a separate clean Apple silicon Mac and a standard user profile for the real internet download. Test the minimum macOS version before claiming compatibility. Check Finder layout, Applications shortcut, launch, integrated traffic lights, dragging, full screen, keyboard shortcuts, relaunch and removal. Keep the private workspace at `~/Library/Application Support/VODLoot Beta/Workspace` intact. The older Preview, License Test and InterServer images are founder-only builds with separate profiles.
 - **Windows.** Follow [the PC checks](WINDOWS-BETA.md#first-run-on-a-controlled-pc). Inspect installation, scaling, controls, speech, profile permissions, relaunch, uninstall and reinstall on an actual Windows 11 x64 PC. Browser layout previews and payload inspection cannot substitute for these checks.
@@ -83,7 +85,7 @@ npm run build:windows
 npm run build:mac
 ```
 
-The current checkout builds locally into `VODLoot Windows 0.2.6` and `VODLoot Mac 0.2.6`. Prepare the [20-video library](SHORT-FORM.md#prepare-the-desktop-library) before either release build. Match the checksums below for the revised pair. The download page identifies this revision with **20 backgrounds**. Never substitute another build under the same hash. Each builder requires a fresh output directory for a new version. Keep both folders outside version control. Use the following checks with existing candidates.
+The current checkout builds locally into `VODLoot Windows 0.2.7` and `VODLoot Mac 0.2.7`. Prepare the [20-video library](SHORT-FORM.md#prepare-the-desktop-library) before either release build. Match the checksums above against both candidates and the signed release records. Never substitute another build under the same hash. Each builder requires a fresh output directory for a new version. Keep both folders outside version control. Use the following checks with existing candidates.
 
 ```sh
 npm run test:windows
@@ -93,8 +95,8 @@ npm run test:shorts
 npm run test:editor
 npm run test:onboarding
 VODLOOT_CHECK_UHD=1 npm run test:video-exports
-node tests/windows-download.mjs "$PWD/../VODLoot Windows 0.2.6/VODLoot-0.2.6-x64.exe" "$PWD/../VODLoot Mac 0.2.6/VODLoot-0.2.6-arm64.dmg"
-# Only with the reviewed private 0.2.6 pair present
+node tests/windows-download.mjs "$PWD/../VODLoot Windows 0.2.7/VODLoot-0.2.7-x64.exe" "$PWD/../VODLoot Mac 0.2.7/VODLoot-0.2.7-arm64.dmg"
+# Only with the reviewed private 0.2.7 pair present
 npm run test:desktop-downloads
 npm run test:issuer
 npm run test:issuer-host
@@ -106,4 +108,4 @@ npm run test:site
 npm run test:portal
 ```
 
-The private owner pair is blocked from tester staging. For a separately reviewed release with approved media, the operator-only `npm run stage:windows` command stages the shared account service for **both** platforms. It needs the reviewed host scripts, existing private bundle, known host and verified proxy archives. Confirm the fresh `.tools/windows-host.*` folder includes both `release.json` for Windows and `mac-release.json` for Mac. Keep its checksums with the matching staged files. Staging makes no deployment. Review the policy date and update the download tests and hashes on every new release.
+The retired owner download page remains closed. Use the [update procedure](DESKTOP-UPDATES.md) for the protected service. For a separately reviewed release with approved media, the operator-only `npm run stage:windows` command stages the shared account service for **both** platforms. It needs the reviewed host scripts, existing private bundle, known host and verified proxy archives. Confirm the fresh `.tools/windows-host.*` folder includes both `release.json` for Windows and `mac-release.json` for Mac. Keep its checksums with the matching staged files. Staging makes no deployment. Review the policy date and update the download tests and hashes on every new release.

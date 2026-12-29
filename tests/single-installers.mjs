@@ -21,6 +21,7 @@ import {
 	writeSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import pins from "../desktop/qualification-pins.json" with { type: "json" };
 
 process.umask(0o077);
 const script = resolve(
@@ -31,9 +32,10 @@ const work = mkdtempSync(
 	resolve(process.argv[2] ?? ".tools", "single-handoff."),
 );
 const source = realpathSync("..");
-const dest = join(work, "VODLoot Installers 0.2.6");
-const exe = "VODLoot-0.2.6-x64.exe",
-	dmg = "VODLoot-0.2.6-arm64.dmg";
+const { version } = pins;
+const dest = join(work, `VODLoot Installers ${version}`);
+const exe = `VODLoot-${version}-x64.exe`,
+	dmg = `VODLoot-${version}-arm64.dmg`;
 function run(input = source, cwd = process.cwd(), mode = true) {
 	return spawnSync(
 		process.execPath,
@@ -58,8 +60,8 @@ try {
 		JSON.stringify({ origin: "https://localhost:44240", publicKey: "fake" }),
 	);
 	refuse(run(source, work), /Review the pinned desktop and server identities/);
-	const windows = join(work, "VODLoot Windows 0.2.6");
-	const official = join(source, "VODLoot Windows 0.2.6");
+	const windows = join(work, `VODLoot Windows ${version}`);
+	const official = join(source, `VODLoot Windows ${version}`);
 	mkdirSync(windows);
 	const record = join(windows, "release.json");
 	const installer = join(windows, exe);
@@ -96,7 +98,7 @@ try {
 		["Windows", exe],
 		["Mac", dmg],
 	]) {
-		const original = join(source, `VODLoot ${platform} 0.2.6`, name),
+		const original = join(source, `VODLoot ${platform} ${version}`, name),
 			copy = join(dest, name);
 		assert.equal(lstatSync(copy).mode & 0o777, 0o600);
 		execFileSync("/usr/bin/cmp", ["-s", original, copy]);
@@ -124,7 +126,9 @@ try {
 		["Windows PC", exe],
 		["Mac", dmg],
 	]) {
-		const files = readdirSync(join(work, `VODLoot ${platform} Check 0.2.6`));
+		const files = readdirSync(
+			join(work, `VODLoot ${platform} Check ${version}`),
+		);
 		assert.deepEqual(
 			files.sort(),
 			[name, `${name}.sha256`, "README.txt", "Start Here.html"].sort(),

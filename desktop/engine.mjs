@@ -58,6 +58,18 @@ async function boot(key) {
 			15 * 60_000,
 		).unref();
 	}
+	if (local && issuer.origin === "https://app.vodloot.com") {
+		let linked = !!local.updateCredential();
+		const status = local.status;
+		local.status = async (action) => {
+			const result = await status(action);
+			const active = !!local.updateCredential();
+			if (active && !linked && process.connected)
+				process.send({ deviceLinked: true });
+			linked = active;
+			return result;
+		};
+	}
 	const gate = randomBytes(32).toString("hex");
 	let authorized = false;
 	let media;
@@ -156,6 +168,18 @@ async function boot(key) {
 	if (login.status !== 200 || !token) throw Error("unlock");
 	authorized = true;
 	process.on("message", async (message) => {
+		if (
+			message?.updateRequest &&
+			!closing &&
+			process.connected &&
+			issuer?.origin === "https://app.vodloot.com"
+		) {
+			process.send({
+				updateReply: message.updateRequest,
+				token: local?.updateCredential(),
+			});
+			return;
+		}
 		if (!message?.mediaRequest || closing) return;
 		const mediaReply = message.mediaRequest;
 		let result;

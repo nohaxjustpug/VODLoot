@@ -1,23 +1,23 @@
 # VODLoot Windows beta • PC qualification
 
-**Private 0.2.6 owner build.** The [quick tour and export guide](SHORT-FORM.md) covers first use, QuickTime, quality, frame rate and output size. Check the selection on the playback bar and the active sequence row. Confirm the tour appears on the first empty Radar, then use Settings to replay it. Check a MOV sequence and the default MP4 clip in an independent player.
+**Invite-only 0.2.7 build.** The [quick tour and export guide](SHORT-FORM.md) covers first use, QuickTime, quality, frame rate and output size. Check the selection on the playback bar and the active sequence row. Confirm the tour appears on the first empty Radar, then use Settings to replay it. Check a MOV sequence and the default MP4 clip in an independent player.
 
-**0.2.6 owner review.** This private pair includes the [20-video library, custom backgrounds, saved links, project deletion and captions](SHORT-FORM.md). Keep the founder’s download code private. The same video library is included in tester candidates. Check [current verification](STATUS.md) before downloading. Tester distribution is closed.
+**Updating from 0.2.6** — [Install 0.2.7 once](DESKTOP-UPDATES.md) to enable future background updates. Confirm that Setup offers Update and Uninstall. After updating, check saved projects, license status and the [20-video library](SHORT-FORM.md).
 
 Use the [Mac and Windows beta guide](DESKTOP-BETA.md) for both builds, file digests, security requirements and tester setup. The checks below are for an internal reviewer with an actual Windows PC. Testers use the normal installer and web account. The operator tools and commands stay private.
 
-The 0.2.6 EXE is unsigned. Stop if SmartScreen, your browser or Windows warns, blocks installation or requests administrator approval. Keep security protections enabled. Record the warning without personal details. A matching hash alone cannot establish a trusted publisher.
+The 0.2.7 EXE is unsigned. Stop if SmartScreen, your browser or Windows warns, blocks installation or requests administrator approval. Keep security protections enabled. Record the warning without personal details. A matching hash alone cannot establish a trusted publisher.
 
 ## First run on a controlled PC
 
 1. Use a standard personal account and a private local NTFS profile on Windows 11 x64 with an Intel or AMD processor. Allow at least 4 GiB free **after** installation, plus space for source material and exports. The Windows login protects the app’s encrypted workspace. Device Encryption or BitLocker is recommended for additional protection. Keep existing security settings on.
-2. During the approved 24-hour owner test, open [the private download page](https://download.vodloot.com) in your PC browser. Enter the private download code, choose Windows and download only `VODLoot-0.2.6-x64.exe`. Use the browser’s file check before opening the installer. See the [one-file Trial walkthrough](DESKTOP-BETA.md#first-pass-on-a-clean-computer). Internal reviewers can also compare the Windows result below with the independent record. The candidate is 413498635 bytes. Any new build needs its own review and hash.
+2. Sign in to [Desktop](https://app.vodloot.com/#desktop) in your PC browser. Choose Windows, download `VODLoot-0.2.7-x64.exe` and use **Check downloaded file** before opening it. For a separate local verification, compare the SHA-256 below.
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath '.\VODLoot-0.2.6-x64.exe'
+   Get-FileHash -Algorithm SHA256 -LiteralPath '.\VODLoot-0.2.7-x64.exe'
    ```
 
-   `c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf`
+   `92a33e40e8401fc2cb223ab3deb02dbfb3a26017476bcdf4a2f86883ab7e9a71`
 3. Only if Windows allows it, launch Setup normally and look for **VODLoot Beta** in Start. No separate download of Node or a speech model should be required. Review scaling at 100% and 150%, dragging the top bar, minimize, maximize, close, keyboard navigation, search and menus. If 0.2.3 is installed, close it, choose **Uninstall** in Setup, leave your workspace intact and launch the new Setup again.
 4. Choose **Continue with Trial**. Check the sample, then transcribe a short recording you own. Check progress, transcript timing, suggestions and editing. Play both a single MP4 and a sequence outside the app. Quit and reopen with the same Windows login. Confirm the project and trims remain.
 5. After testing, quit the app. Open the same Setup again, choose **Uninstall** and confirm. Alternatively, use **Settings → Apps → Installed apps → VODLoot Beta → Uninstall**. Check the Start shortcut and app folder are gone. Keep `%LOCALAPPDATA%\VODLoot Beta\Workspace` intact. Confirm saved projects survive reinstall on the protected profile.

@@ -1,4 +1,6 @@
-# VODLoot 0.2.6 tester links
+# VODLoot 0.2.7 tester links
+
+**Already using 0.2.6?** [Install 0.2.7 once](DESKTOP-UPDATES.md) for automatic downloads and guided feedback. Finish installation when you are ready.
 
 ## Review requests from a phone or computer
 
@@ -50,20 +52,20 @@ If health or backup checks pause new invitations, cancellation and revocation re
 
 ## Link the owner's installed app
 
-1. On your PC or Mac, open VODLoot 0.2.6 and select **License → Connect account**. Keep the displayed code private. If the app opens the public tester sign-in page, close that tab. Owner sign-in is private.
+1. On your PC or Mac, open VODLoot 0.2.7 and select **License → Connect account**. Keep the displayed code private. If the app opens the public tester sign-in page, close that tab. Owner sign-in is private.
 2. On the connected owner Mac, sign in on the [private Desktop page](https://127.0.0.1:44240/#desktop). Enter the 12-character code from your own app in **Link code** and choose **Approve device** within ten minutes. Only one computer can be linked at a time. Use **Unlink device** here before switching.
 3. Return to VODLoot and look for **Owner · Free Pro**. Choose **Refresh license** if needed. To test reviews, go to **Settings → Write feedback**, answer a question, then choose **Share with owner**. Usage sharing is optional.
 
 ## Approved installer files
 
-The founder confirmed permission to include the 20 supplied videos on Windows and Mac. Both refreshed 0.2.6 packages include 16 Mega Ramp and four Parkour choices. Match the full hash before use. Older builds with the same filenames contained either 22 videos or two. They are retired. Both files are protected by a tester account.
+The founder confirmed permission to include the 20 supplied videos on Windows and Mac. Both refreshed 0.2.7 packages include 16 Mega Ramp and four Parkour choices. Match the full hash before use. Older builds with the same filenames contained either 22 videos or two. They are retired. Both files are protected by a tester account.
 
 | Standard installer | Bytes | SHA-256 |
 | --- | ---: | --- |
-| VODLoot-0.2.6-x64.exe | 413498635 | `c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf` |
-| VODLoot-0.2.6-arm64.dmg | 435914326 | `bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa` |
+| VODLoot-0.2.7-x64.exe | 413528551 | `92a33e40e8401fc2cb223ab3deb02dbfb3a26017476bcdf4a2f86883ab7e9a71` |
+| VODLoot-0.2.7-arm64.dmg | 435947850 | `91a89cf68ab8014e7d299ebed9c98674b7de92586d61e05f67125e9c581aac99` |
 
-Windows remains unsigned. The Mac app has an ad hoc signature and lacks notarization. Stop on a browser or system block. Keep protections enabled. The founder reports successful tests on Windows and Mac. Record clean-machine checks separately.
+Windows remains unsigned. The Mac app has an ad hoc signature and lacks notarization. Stop on a browser or system block. Keep protections enabled. The founder tested the previous 0.2.6 release on Windows and Mac. Record native 0.2.7 checks separately.
 
 ## Rehearse with temporary accounts
 

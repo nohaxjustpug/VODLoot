@@ -240,6 +240,10 @@ async function showWorkspace({ origin, gate, token, cert }, firstLaunch) {
 		webPreferences: {
 			session: isolated,
 			preload: path.join(__dirname, "media-preload.cjs"),
+			additionalArguments:
+				!qa && licenseOrigin === "https://app.vodloot.com"
+					? ["--vodloot-updates"]
+					: [],
 			nodeIntegration: false,
 			contextIsolation: true,
 			sandbox: true,
@@ -249,6 +253,16 @@ async function showWorkspace({ origin, gate, token, cert }, firstLaunch) {
 			spellcheck: false,
 		},
 	});
+	if (!qa && licenseOrigin === "https://app.vodloot.com") {
+		require("./update-flow.cjs").attachUpdates({
+			electron: require("electron"),
+			main,
+			origin,
+			engine,
+			target,
+			version: require("./package.json").version,
+		});
+	}
 	const requests = new Map();
 	engine.on("message", ({ mediaReply, ok, result }) => {
 		requests.get(mediaReply)?.(ok, result);
