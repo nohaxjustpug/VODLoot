@@ -4,9 +4,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import { accountDirectory, createAccounts } from "./accounts.ts";
 import type { Provider } from "./billing.ts";
+import { desktopInstaller, issuerKey, macInstaller } from "./distribution.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
+import type { LicenseOptions } from "./licensing.ts";
 import { localCertificate } from "./local-certificate.ts";
-import { isTls, localOrigin } from "./local-origin.ts";
+import { isTls, localOrigin, operatorConnection } from "./local-origin.ts";
 import { auditOperation } from "./operations.ts";
 import { openOperations } from "./owner-metrics.ts";
 import { portableAudio } from "./portable.ts";
@@ -27,21 +29,56 @@ export function workspace(
 	httpServer: EventEmitter | null,
 	dev = false,
 	provider?: Provider,
+	options?: LicenseOptions,
+	sealedDesktop?: ReturnType<typeof createAccounts>,
 ) {
 	const privateMode = process.env.FIRSTCUT_PRIVATE_ACCOUNTS === "1";
 	let accounts: ReturnType<typeof createAccounts> | undefined;
 	let tempPrefix: string | undefined;
 	let queue: ReturnType<typeof recordingQueue> | undefined;
 	let operations: ReturnType<typeof openOperations> | undefined;
+	const activeDownloads = new Map<string, number>();
+	let installer: ReturnType<typeof desktopInstaller>;
+	let mac: ReturnType<typeof macInstaller>;
 	if (privateMode) {
-		const directory = accountDirectory(root);
-		assertEncryptedVolume(directory);
-		tempPrefix = recordingWorkPrefix(directory);
-		accounts = createAccounts(directory, Date.now, provider);
-		accounts.recoverTranscriptions();
-		operations = openOperations(directory);
-		queue = recordingQueue(root, tempPrefix, accounts, operations.observe);
-		httpServer?.once("close", () => queue?.close());
+		if (sealedDesktop) {
+			if (
+				provider ||
+				options?.signingKey ||
+				sealedDesktop.licensing ||
+				sealedDesktop.billing.enabled ||
+				!portableAudio()
+			)
+				throw Error("Expected an isolated encrypted desktop session.");
+			accounts = sealedDesktop;
+		} else {
+			const directory = accountDirectory(root);
+			assertEncryptedVolume(directory);
+			accounts = createAccounts(
+				directory,
+				Date.now,
+				provider,
+				options ?? { signingKey: issuerKey(root) },
+			);
+			if (accounts.licensing && !options) {
+				installer = desktopInstaller(root);
+				if (installer) httpServer?.once("close", installer.close);
+				if (installer?.windows) mac = macInstaller(root);
+				if (mac) httpServer?.once("close", mac.close);
+			}
+			operations = openOperations(directory);
+			if (!accounts.licensing) tempPrefix = recordingWorkPrefix(directory);
+		}
+		if (!accounts.licensing) {
+			accounts.recoverTranscriptions();
+			queue = recordingQueue(
+				root,
+				tempPrefix ?? null,
+				accounts,
+				operations?.observe ?? (() => {}),
+			);
+			httpServer?.once("close", () => queue?.close());
+		}
 		httpServer?.once("close", () => operations?.close());
 		httpServer?.once("close", () => accounts?.close());
 	}
@@ -67,9 +104,72 @@ export function workspace(
 				return json(res, 405, { error: "Use GET to read the workspace mode." });
 			return json(res, 200, {
 				privateAccounts: privateMode,
+
+				...(accounts?.licensing ? { licensing: true } : {}),
+				...(options?.local ? { activation: true } : {}),
+				...(installer && !operatorConnection(req)
+					? {
+							installer: installer.info,
+							...(mac ? { macInstaller: mac.info } : {}),
+						}
+					: {}),
 				...(accounts?.billing.enabled ? { billing: true } : {}),
-				...(privateMode && portableAudio() ? { portableAudio: true } : {}),
+				// Linux supports portable audio even with no speech worker. Advertise
+				// that capability only to workspaces that can actually import audio.
+				...(privateMode && !accounts?.licensing && portableAudio()
+					? { portableAudio: true }
+					: {}),
 			});
+		}
+		if (
+			accounts?.licensing &&
+			(path?.startsWith("/api/transcribe") ||
+				path?.startsWith("/api/account/projects") ||
+				path === "/api/account/intel" ||
+				path === "/api/account/recording-jobs")
+		) {
+			return json(res, 404, {
+				error: "Open the desktop app to work on projects.",
+			});
+		}
+		if (
+			path === "/api/account/installer" ||
+			path === "/api/account/installer/mac"
+		) {
+			const download = path.endsWith("/mac") ? mac : installer;
+			if (!download || !accounts || operatorConnection(req))
+				return json(res, 404, { error: "Installer unavailable." });
+			const id = accounts.userId(req);
+			const access = id ? accounts.billing.view(id) : undefined;
+			if (
+				req.method !== "GET" ||
+				!id ||
+				!(access?.ownerAccess || access?.tester) ||
+				(req.headers.origin !== undefined &&
+					req.headers.origin !== localOrigin(req)) ||
+				req.headers["sec-fetch-site"] !== "same-origin"
+			)
+				return json(res, 403, { error: "Sign in and use the Desktop page." });
+			if (
+				Array.from(activeDownloads.values()).reduce(
+					(total, n) => total + n,
+					0,
+				) >= 8 ||
+				(activeDownloads.get(id) ?? 0) >= 2
+			) {
+				res.setHeader("Retry-After", "30");
+				return json(res, 429, {
+					error: "Finish an existing download and try again.",
+				});
+			}
+			activeDownloads.set(id, (activeDownloads.get(id) ?? 0) + 1);
+			res.once("close", () => {
+				const left = (activeDownloads.get(id) ?? 1) - 1;
+				if (left) activeDownloads.set(id, left);
+				else activeDownloads.delete(id);
+			});
+			download.send(res);
+			return;
 		}
 		if (path === "/api/billing/webhook" && accounts && localOrigin(req)) {
 			void accounts.billing.webhook(req).then(
@@ -122,7 +222,7 @@ export function workspace(
 					? (jobId) => api.transcriptionStatus(ownerId, jobId)
 					: undefined,
 			);
-		if (accounts && portableAudio())
+		if (sealedDesktop || (accounts && portableAudio()))
 			return json(res, 400, { error: "Submit a queued WAV recording." });
 		const workspace =
 			api && ownerId && tempPrefix

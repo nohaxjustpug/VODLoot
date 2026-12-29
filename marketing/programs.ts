@@ -2,7 +2,7 @@ import { platforms, systems, platformIcon } from "./platforms.ts";
 const programs = {
 	testers: {
 		title: "Test VODLoot",
-		heading: "Bring your next <em>rough cut.</em>",
+		heading: "Bring your next <em>rough cut</em>",
 		intro:
 			"We’re preparing invitations for Windows 11 x64 and Apple silicon Macs. Invited testers get Pro for free, including Intel Lite. No card or subscription required.",
 		steps: [
@@ -16,7 +16,7 @@ const programs = {
 			],
 			[
 				"Tell us what got in the way",
-				"Tell us what Radar missed or what took too long. No public review or promotion required.",
+				"Point out anything Radar missed or that took too long. No public review or promotion required.",
 			],
 		],
 		label: "What do you usually clip?",
@@ -35,7 +35,7 @@ const programs = {
 	},
 	affiliates: {
 		title: "Affiliate interest list",
-		heading: "Show clippers <em>your process.</em>",
+		heading: "Show clippers <em>your process</em>",
 		intro:
 			"We’re planning a referral program for creators who teach editing, run clipping communities or share their own workflow.",
 		steps: [

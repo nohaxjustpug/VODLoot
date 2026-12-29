@@ -530,7 +530,7 @@ test("version one workspaces keep accounts and projects after migration", async 
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		legacy.exec(
-			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
+			"DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1;",
 		);
 	} finally {
 		legacy.close();
@@ -695,7 +695,7 @@ test("migrating version two preserves settled usage and expiring invitations", a
 	const legacy = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		legacy.exec(
-			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; PRAGMA user_version=2",
+			"DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; PRAGMA user_version=2",
 		);
 		legacy.prepare("INSERT INTO usage VALUES (?,?,?)").run(id, "2026-01", 87);
 	} finally {
@@ -1184,7 +1184,7 @@ test("migrating a v3 database retains the account, job history and committed min
 	const db = new DatabaseSync(join(f.dir, "accounts.sqlite"));
 	try {
 		db.exec(
-			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3",
+			"DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; PRAGMA user_version=3",
 		);
 	} finally {
 		db.close();

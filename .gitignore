@@ -20,3 +20,17 @@ dist/
 
 # Local Netlify folder
 .netlify
+
+# The public tree includes the application, protocol, tests and page assets.
+# Per-host launchers, privileged maintenance, transfer plans and notes stay local.
+/deploy/*
+!/deploy/*.ts
+!/deploy/*.mjs
+!/deploy/Caddyfile
+!/deploy/README.md
+!/deploy/download/
+/deploy/download/*
+!/deploy/download/web/
+!/deploy/download/Caddyfile
+!/deploy/download/check-direct.mjs
+!/deploy/download/check-live.mjs

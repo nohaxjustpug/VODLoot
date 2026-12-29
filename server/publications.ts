@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { postLink, platforms, type Publication } from "../src/intel-model.ts";
+import { type Publication, platforms, postLink } from "../src/intel-model.ts";
 
 export const proSchema = `
  ALTER TABLE subscriptions ADD COLUMN tier TEXT NOT NULL DEFAULT 'starter' CHECK(tier IN ('starter','pro'));
@@ -26,7 +26,7 @@ function validDate(value: unknown, now: number) {
 		date.toISOString().slice(0, 10) === value
 	);
 }
-function validPost(
+export function validPost(
 	input: Record<string, unknown>,
 	now: number,
 ): input is Record<string, unknown> & Publication {

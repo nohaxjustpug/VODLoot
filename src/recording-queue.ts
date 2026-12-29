@@ -8,6 +8,12 @@ import {
 	type RecordingJob,
 } from "./account-client.ts";
 import { forgetRecording } from "./cut-editor.ts";
+import { unlinkVideo } from "./desktop-media.ts";
+import {
+	desktopImports,
+	type LocalRecording,
+	type SubmitRecording,
+} from "./desktop-imports.ts";
 
 export function active(job: RecordingJob) {
 	return job.state === "queued" || job.state === "running";
@@ -48,6 +54,7 @@ export function createRecordingQueue(
 	open: (id: string) => void,
 	say: (message: string, error?: boolean) => void,
 	onCompletion: () => void,
+	desktopSubmit?: SubmitRecording,
 ) {
 	const jobs = new Map<string, RecordingJob>();
 	const dismissed = new Set<string>();
@@ -60,6 +67,35 @@ export function createRecordingQueue(
 	let stopped = false;
 	let polling = false;
 	let refreshRequested = false;
+	const local =
+		desktopSubmit &&
+		desktopImports(
+			desktopSubmit,
+			(item, canceled) => {
+				if (item.owner !== account?.id) return;
+				submitted(item.id, item.name, false);
+				if (canceled) void cancel(item.id);
+			},
+			(job) => {
+				jobs.set(job.id, job);
+				finish(job);
+			},
+			paint,
+			() => void poll(),
+		);
+
+	function enqueue(items: LocalRecording[]) {
+		if (
+			!local ||
+			!items.length ||
+			items.some((item) => item.owner !== account?.id)
+		)
+			throw new Error("Reopen your workspace to queue recordings.");
+		const busy = local.rows().length || [...jobs.values()].some(active);
+		if (!busy && items.length === 1) autoOpen = items[0].id;
+		else keepView();
+		local.add(items);
+	}
 
 	function keepView() {
 		autoOpen = "";
@@ -70,8 +106,8 @@ export function createRecordingQueue(
 		if (autoOpen === id) keepView();
 		paint();
 	}
-	function submitted(id: string, name: string) {
-		autoOpen = id;
+	function submitted(id: string, name: string, openWhenReady = true) {
+		if (openWhenReady) autoOpen = id;
 		jobs.set(id, {
 			id,
 			name,
@@ -89,6 +125,10 @@ export function createRecordingQueue(
 	}
 
 	async function cancel(id: string) {
+		if (local?.cancel(id)) {
+			if (autoOpen === id) keepView();
+			return;
+		}
 		if (canceling.has(id)) return;
 		canceling.add(id);
 		paint();
@@ -125,7 +165,12 @@ export function createRecordingQueue(
 	function finish(job: RecordingJob) {
 		const done = job.state === "succeeded";
 		const canceled = job.state === "canceled";
-		if (!done) forgetRecording(job.id);
+		if (!done) {
+			forgetRecording(job.id);
+			void unlinkVideo(job.id).catch(() =>
+				say("A local video link could not be cleared.", true),
+			);
+		}
 		const message = done
 			? "Recording ready in Radar."
 			: canceled
@@ -135,7 +180,10 @@ export function createRecordingQueue(
 		if (notify && !canceled && document.hidden) {
 			// Keep project names and content off the lock screen.
 			try {
-				new Notification("VODLoot", { body: message, icon: "/vodloot-icon.png" });
+				new Notification("VODLoot", {
+					body: message,
+					icon: "/vodloot-icon.png",
+				});
 			} catch {
 				notify = false;
 			}
@@ -164,7 +212,7 @@ export function createRecordingQueue(
 		window.clearTimeout(timer);
 		try {
 			const prior = [...jobs.values()].filter(active);
-			const { jobs: latest } = await recordingQueue();
+			const { jobs: latest, desktopReady } = await recordingQueue();
 			if (stopped || owner !== account?.id) return;
 			notice = "";
 			// A different tab can complete and delete a project between polls.
@@ -180,6 +228,7 @@ export function createRecordingQueue(
 			}
 			let completed = false;
 			for (const job of latest) {
+				if (local?.owns(job.id)) continue;
 				if (dismissed.has(job.id)) continue;
 				const prev = jobs.get(job.id);
 				if (prev && !active(prev)) continue;
@@ -212,13 +261,20 @@ export function createRecordingQueue(
 				onCompletion();
 				void verifySession().catch(() => {});
 			}
+			if (!stopped && account?.id === owner)
+				void local?.advance(
+					owner,
+					desktopReady === true &&
+						!latest.some(active) &&
+						![...jobs.values()].some(active),
+				);
 		} catch {
 			notice = "Queue status unavailable. Retrying automatically…";
 		} finally {
 			polling = false;
 			if (!stopped && owner === account?.id) {
 				paint();
-				const busy = [...jobs.values()].some(active);
+				const busy = local?.rows().length || [...jobs.values()].some(active);
 				timer = window.setTimeout(
 					poll,
 					refreshRequested ? 0 : notice ? 4000 : busy ? 1200 : 20000,
@@ -228,6 +284,7 @@ export function createRecordingQueue(
 		}
 	}
 	return {
+		enqueue,
 		submitted,
 		dismiss,
 		cancel,
@@ -236,16 +293,27 @@ export function createRecordingQueue(
 		poll,
 		stop() {
 			stopped = true;
+			local?.stop();
 			window.clearTimeout(timer);
 			jobs.clear();
 		},
 		view() {
+			const preparingCancel = local?.canceling();
+			const ordered = [...jobs.values()].sort(
+				(a, b) =>
+					Number(active(b)) - Number(active(a)) || b.created - a.created,
+			);
 			return {
-				jobs: [...jobs.values()].sort(
-					(a, b) =>
-						Number(active(b)) - Number(active(a)) || b.created - a.created,
-				),
-				canceling,
+				jobs: local
+					? [
+							...ordered.filter(active),
+							...local.rows(),
+							...ordered.filter((job) => !active(job)),
+						]
+					: ordered,
+				canceling: preparingCancel
+					? new Set([...canceling, preparingCancel])
+					: canceling,
 				notice,
 				notify,
 			};

@@ -419,10 +419,17 @@ async function narrowFlow(page, base) {
 	await button("Analyze transcript").click();
 	const save = button("Save to Vault").first();
 	await save.waitFor();
-	await page
-		.getByText(/03:59:12.*03:59:36/)
-		.first()
-		.waitFor();
+	// A brief highlight at the end of four hours has no room for an inline
+	// ruler label. Its times must still be readable in the candidate row.
+	const time = page.locator(".candidate .cuetime").first();
+	await time.waitFor({ state: "visible" });
+	assert.match(await time.innerText(), /03:59:12.*03:59:36/);
+	const marker = page.locator('.track [data-act="jump"]').first();
+	assert.match(await marker.getAttribute("title"), /03:59:12.*03:59:36/);
+	await marker.focus();
+	await page.keyboard.press("Enter");
+	assert.equal(await page.locator(".candidate:focus").count(), 1);
+	assert.ok(await marker.evaluate((item) => item.classList.contains("chosen")));
 	await checkWidth(page);
 	await checkActionLabel(save);
 	await save.click();

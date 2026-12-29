@@ -219,8 +219,25 @@ test("desktop setup never publishes an installer and only links an approved acco
 		);
 		assert.match(guide, /Public downloads are closed/);
 		assert.match(guide, /free Pro access/);
-		assert.match(guide, /code shown on your PC/);
-		assert.match(guide, /Approve device<\/strong> within 10 minutes/);
+		for (const computer of ["Mac", "PC"]) {
+			const step = guide
+				.split(`On your ${computer}, open VODLoot`)[1]
+				?.split("</li>")[0];
+			assert.ok(step, computer);
+			assert.match(step, /License → Connect account/);
+			assert.match(
+				step,
+				/Approve this device<\/strong> within 10 minutes only if the codes match/,
+			);
+			assert.match(step, /Pro activates automatically/);
+			assert.match(step, /href="#manual-link"/);
+			assert.doesNotMatch(step, /paste|Get link code|Terminal|PowerShell/i);
+		}
+		assert.match(
+			guide,
+			/id="manual-link".*Copy code.*12-character code from your own app/,
+		);
+		assert.match(guide, /Never use a code someone sent you/);
 		assert.match(guide, /Refresh license/);
 		assert.match(guide, /Unlink device/);
 		assert.match(String(files.get("testers.html")), /installer is unsigned/);

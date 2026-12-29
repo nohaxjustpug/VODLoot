@@ -10,8 +10,8 @@ export function recordingWorkPrefix(directory: string) {
 	const info = lstatSync(root);
 	if (
 		!info.isDirectory() ||
-		info.uid !== process.getuid?.() ||
-		(info.mode & 0o077) !== 0
+		(process.platform !== "win32" &&
+			(info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0))
 	)
 		throw new Error("Invalid recording work directory.");
 	assertEncryptedVolume(root);

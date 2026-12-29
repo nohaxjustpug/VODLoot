@@ -4,5 +4,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"], "allowJs": true, "strict": true, "noEmit": true,
     "erasableSyntaxOnly": true, "allowImportingTsExtensions": true, "skipLibCheck": true
   },
-  "include": ["src", "tests/*.ts", "scripts/*.ts", "server", "vite.config.ts"]
+  "include": ["src", "tests/*.ts", "scripts/*.ts","deploy/*.ts", "server", "vite.config.ts"]
 }

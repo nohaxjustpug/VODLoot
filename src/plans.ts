@@ -124,7 +124,7 @@ export function comparePlans(plan?: Subscription, demo = false, status = "") {
 			? '<a class="btn" href="#register">Start free</a>'
 			: '<a class="btn" href="#radar">Back to Radar</a>';
 	const note = demo
-		? "This demo has no checkout. Open the private workspace on this Mac to test a paid plan."
+		? "This demo has no checkout. Open the private workspace on this computer to test a paid plan."
 		: !plan
 			? `Private beta · Invitation required. Already have an account? <a href="#plans/${first === "pro" ? "pro/" : ""}login">Sign in to choose a plan</a>.`
 			: local

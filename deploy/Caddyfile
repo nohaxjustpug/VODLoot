@@ -1,0 +1,43 @@
+{
+	admin off
+	persist_config off
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 1m
+		}
+	}
+}
+
+app.vodloot.com {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		X-Robots-Tag "noindex, nofollow"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=()"
+		Cross-Origin-Resource-Policy same-origin
+		Cross-Origin-Opener-Policy same-origin
+	}
+	@unsupported not method GET HEAD POST
+	respond @unsupported 405
+	@internal path /api/account/owner* /api/transcribe* /api/account/projects* /api/billing* /api/account/billing* /api/account/intel* /api/account/recording-jobs*
+	respond @internal 404
+	request_body {
+		max_size 32KB
+	}
+	reverse_proxy https://127.0.0.1:44241 {
+		header_up Host app.vodloot.com
+		header_up X-VODLoot-Peer {http.request.remote.host}
+		transport http {
+			tls_server_name localhost
+			tls_trust_pool file /etc/vodloot/issuer-cert.pem
+			response_header_timeout 15s
+		}
+	}
+}

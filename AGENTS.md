@@ -3,6 +3,8 @@
 Read VODLOOT_SPEC.md and BUILD_PLAN.md before making changes. Treat them as the product contract. VODLoot is the approved product name. Trademark clearance remains open. Preserve the original configuration, data identifiers and Stripe profile as documented in DECISIONS.md. The founder wants a public-facing faceless, low-cost SaaS for independent clippers, not a virtual-device or account-management product.
 
 ## Product and website design
+For future interface work, also follow [Damir Sokolovsky’s Unslop](https://github.com/heydamir/unslop) and our [VODLoot adaptations](DESIGN.md#interface-review--29-december-2026). Review real screens, keep the founder’s graphite and ultraviolet palette, and prioritize footage, timecodes, and editing actions.
+
 Use the founder’s [Instagram reel by @charles.unemployed](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) as the standing design reference for every VODLoot product and website change. Read [the timestamped design guide](DESIGN.md) before designing a screen. During review, apply the relevant examples to the actual desktop and mobile workflow. Keep VODLoot’s branding, accessibility and product requirements from VODLOOT_SPEC.md.
 
 ## Execution rules

@@ -17,8 +17,8 @@
 .intel-totals {
 	display: grid;
 	grid-template-columns: repeat(6, minmax(0, 1fr));
-	gap: 15px;
-	padding: 22px 0;
+	gap: 16px;
+	padding: 24px 0;
 	border-block: 1px solid var(--edge);
 }
 .intel-totals div {
@@ -29,12 +29,12 @@
 .intel-totals dd {
 	color: var(--fg);
 	font:
-		640 clamp(21px, 2.45cqw, 32px) / 1.2 -apple-system,
+		550 clamp(20px, 2.45cqw, 28px) / 1.2 -apple-system,
 		BlinkMacSystemFont,
 		"Segoe UI",
 		sans-serif;
-	letter-spacing: -0.04em;
-	margin: 6px 0 0;
+	letter-spacing: -0.02em;
+	margin: 8px 0 0;
 }
 .intel-totals div:first-child dd {
 	color: var(--accent);
@@ -46,7 +46,7 @@
 	line-height: 1.45;
 }
 .intel-note summary {
-	color: var(--accent);
+	color: var(--body);
 	cursor: pointer;
 	width: fit-content;
 }
@@ -62,10 +62,10 @@
 }
 .intel-results li {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 25%) 232px;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 25%) 248px;
 	align-items: center;
 	gap: 12px 28px;
-	padding: 18px 0;
+	padding: 20px 0;
 	border-top: 1px solid var(--edge);
 	overflow-wrap: anywhere;
 }
@@ -101,12 +101,22 @@
 .intel-bar div {
 	grid-column: 1 / -1;
 	background: var(--edge);
-	height: 5px;
+	height: 4px;
 }
 .intel-bar i {
 	display: block;
 	height: 100%;
+	background: var(--muted);
+}
+.intel-results li:first-child .intel-bar i,
+.intel-results li:focus-within .intel-bar i {
 	background: var(--accent);
+}
+.intel-pair tbody tr:is(:hover, :focus-within) {
+	background: var(--inset);
+}
+.intel-pair thead {
+	background: var(--rail);
 }
 .intel-fields {
 	display: grid;
@@ -130,7 +140,7 @@
 }
 .intel-pair th,
 .intel-pair td {
-	padding: 10px 3px;
+	padding: 12px 4px;
 	vertical-align: top;
 	border-bottom: 1px solid var(--edge);
 }

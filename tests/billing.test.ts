@@ -129,13 +129,13 @@ test("v4 accounts migrate with no paid access or usage loss", (t) => {
 	createAccounts(dir).close();
 	const db = new DatabaseSync(join(dir, "accounts.sqlite"));
 	db.exec(
-		"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE subscriptions; DROP TABLE billing_events; PRAGMA user_version=4; INSERT INTO users VALUES('test','test@example.invalid','x','y');INSERT INTO usage VALUES('test','2026-11',321);",
+		"DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE subscriptions; DROP TABLE billing_events; PRAGMA user_version=4; INSERT INTO users VALUES('test','test@example.invalid','x','y');INSERT INTO usage VALUES('test','2026-11',321);",
 	);
 	const api = createAccounts(dir);
 	try {
 		assert.equal(api.billing.maxSeconds("test"), 7200);
 		assert.equal(db.prepare("SELECT seconds FROM usage").get()?.seconds, 321);
-		assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 6);
+		assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 7);
 	} finally {
 		api.close();
 		db.close();

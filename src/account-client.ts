@@ -26,6 +26,30 @@ interface Entry {
 	revision: number;
 }
 
+export let licensing = false;
+export let activation = false;
+type Release = { name: string; bytes: number; sha256: string };
+export let installer: Release | undefined;
+export let macInstaller: Release | undefined;
+function releaseInfo(release?: Release) {
+	return licensing &&
+		release &&
+		typeof release.name === "string" &&
+		/^VODLoot-\d+\.\d+\.\d+-(?:x64\.exe|arm64\.dmg)$/.test(release.name) &&
+		Number.isSafeInteger(release.bytes) &&
+		release.bytes > 0 &&
+		release.bytes <= 512 * 1024 ** 2 &&
+		typeof release.sha256 === "string" &&
+		/^[a-f0-9]{64}$/.test(release.sha256)
+		? release
+		: undefined;
+}
+export function accountAction<T>(
+	path: "devices" | "activation" | "feedback",
+	input?: object,
+) {
+	return json<T>(`/api/account/${path}`, input ? "POST" : "GET", input, true);
+}
 export let billingEnabled = false;
 export let portableAudio = false;
 export let privateAccounts = false;
@@ -72,6 +96,9 @@ async function requestJson(
 		method,
 		signal,
 		headers,
+		// Preserve Origin on API writes even when the page suppresses referrers.
+		mode: "same-origin",
+		referrerPolicy: "same-origin",
 		credentials: "same-origin",
 		cache: "no-store",
 		redirect: "error",
@@ -124,17 +151,29 @@ export async function startWorkspace() {
 		privateAccounts: boolean;
 		portableAudio?: boolean;
 		billing?: boolean;
+		licensing?: boolean;
+		activation?: boolean;
+		installer?: typeof installer;
+		macInstaller?: Release;
 	}>("/api/workspace-mode");
 	if (typeof mode.privateAccounts !== "boolean")
 		throw new Error("The workspace mode is unavailable.");
 	privateAccounts = mode.privateAccounts;
+	licensing = privateAccounts && mode.licensing === true;
+	activation = privateAccounts && mode.activation === true;
+	installer = releaseInfo(mode.installer);
+	const secondary = releaseInfo(mode.macInstaller);
+	macInstaller =
+		installer?.name.endsWith(".exe") && secondary?.name.endsWith(".dmg")
+			? secondary
+			: undefined;
 	billingEnabled = privateAccounts && mode.billing === true;
 	portableAudio = mode.portableAudio === true;
 	if (!privateAccounts) return;
 	const session = await json<Session>("/api/account/session");
 	account = session.account;
 	usage = session.usage;
-	if (account) {
+	if (account && !licensing) {
 		const { projects } = await json<{ projects: Entry[] }>(
 			"/api/account/projects",
 			"GET",
@@ -170,7 +209,7 @@ export async function verifySession() {
 	if (
 		next.account?.id !== expected ||
 		next.account?.owner !== account?.owner ||
-		next.usage?.tester !== usage?.tester
+		(!activation && next.usage?.tester !== usage?.tester)
 	)
 		return resetWorkspace();
 	usage = next.usage;
@@ -182,10 +221,31 @@ export async function authenticate(
 	email: string,
 	password: string,
 	code?: string,
+	continueLink = false,
 ) {
-	await json(`/api/account/${action}`, "POST", { email, password, code });
+	const session = await json<Session>(`/api/account/${action}`, "POST", {
+		email,
+		password,
+		code,
+	});
 	changes?.postMessage("changed");
+	// Only the signed-out licensing page can continue in place. The handoff
+	// survives this sign-in without writing its code to browser storage.
+	if (
+		continueLink &&
+		action === "login" &&
+		licensing &&
+		!activation &&
+		!account &&
+		!resetting &&
+		session.account
+	) {
+		account = session.account;
+		usage = session.usage;
+		return true;
+	}
 	if (action !== "recover") resetWorkspace();
+	return false;
 }
 function leaveAccount() {
 	history.replaceState(null, "", location.pathname + location.search);
@@ -237,7 +297,7 @@ export interface RecordingJob {
 }
 
 export function recordingQueue() {
-	return json<{ jobs: RecordingJob[] }>(
+	return json<{ jobs: RecordingJob[]; desktopReady?: boolean }>(
 		"/api/transcribe/queue",
 		"GET",
 		undefined,

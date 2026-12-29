@@ -1,70 +1,79 @@
+import "./controls.css";
 import "./motion.css";
 import "./workspace-motion.css";
 import { motion, reveal } from "./reveal.js";
 import "./plan-summary.css";
+import {
+	account,
+	accountAction,
+	accountHeaders,
+	activation,
+	authenticate,
+	billingEnabled,
+	checkAccountResponse,
+	deleteAccount,
+	exportWorkspace,
+	installer,
+	licensing,
+	listPublications,
+	logout,
+	portableAudio,
+	privateAccounts,
+	recentRecordingJobs,
+	startWorkspace,
+	usage,
+	verifySession,
+} from "./account-client.ts";
+import { mountBillingPanel } from "./billing-panel.ts";
+import {
+	clearRecordings,
+	forgetRecording,
+	openCutEditor,
+	rememberRecording,
+} from "./cut-editor.ts";
+import type { SubmitRecording } from "./desktop-imports.ts";
+import { linkVideo, unlinkVideo } from "./desktop-media.ts";
+import { mountDesktop } from "./desktop-panel.ts";
+import type { Moment } from "./engine.ts";
+import {
+	analyze,
+	LEGACY_PROVIDER_VERSION,
+	MAX_BYTES,
+	PROVIDER_VERSION,
+	parseTranscript,
+	SAMPLE,
+} from "./engine.ts";
 import { mountIntel } from "./intel.ts";
+import { openTour } from "./onboarding.ts";
+import { mountOwnerPanel } from "./owner-panel.ts";
 import {
 	comparePlans,
 	planSummary,
 	plansIntro,
 	testerAccess,
 } from "./plans.ts";
-import { mountBillingPanel } from "./billing-panel.ts";
-import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
-import { mountOwnerPanel } from "./owner-panel.ts";
-import {
-	openCutEditor,
-	rememberRecording,
-	forgetRecording,
-	clearRecordings,
-} from "./cut-editor.ts";
-import {
-	account,
-	billingEnabled,
-	usage,
-	privateAccounts,
-	portableAudio,
-	startWorkspace,
-	authenticate,
-	logout,
-	exportWorkspace,
-	deleteAccount,
-	verifySession,
-	listPublications,
-	recentRecordingJobs,
-	accountHeaders,
-	checkAccountResponse,
-} from "./account-client.ts";
 import {
 	maxRecordingBytes,
-	recordingSizeLabel,
 	maxRecordingMinutes,
+	recordingSizeLabel,
 	starterRecordingMinutes,
 } from "./recording-limits.ts";
+import { active, createRecordingQueue, jobStatus } from "./recording-queue.ts";
+import type { Project, Saved } from "./store.ts";
 import {
-	SAMPLE,
-	MAX_BYTES,
-	analyze,
-	parseTranscript,
-	LEGACY_PROVIDER_VERSION,
-	PROVIDER_VERSION,
-} from "./engine.ts";
-import type { Moment } from "./engine.ts";
-import {
-	listProjects,
-	getCutDraft,
-	saveCutDraft,
 	createProject,
-	runAnalysis,
-	isAnalysisActive,
-	removeProject,
-	listSaved,
-	saveMoment,
-	unsaveMoment,
 	exportSaved,
 	feedback,
+	getCutDraft,
+	isAnalysisActive,
+	listProjects,
+	listSaved,
+	removeProject,
+	runAnalysis,
+	saveCutDraft,
+	saveMoment,
+	unsaveMoment,
 } from "./store.ts";
-import type { Project, Saved } from "./store.ts";
 
 function required<T extends Element>(
 	selector: string,
@@ -84,26 +93,42 @@ let closeBillingPanel: (() => void) | undefined;
 let closeIntel: (() => void) | undefined;
 let intelClip: { projectId: string; momentId: string } | undefined;
 let testerCode: string | undefined;
-function captureInvitation() {
+let deviceCode: string | undefined;
+function captureLinks() {
 	// A fragment never goes into the HTTP request. Scrub it before rendering,
 	// and keep the single-use credential in memory only.
+	deviceCode = undefined;
+	if (location.hash.startsWith("#desktop/link")) {
+		testerCode = undefined;
+		deviceCode = /^#desktop\/link\/([A-Z2-9]{12})$/.exec(location.hash)?.[1];
+		history.replaceState(null, "", "#desktop");
+		return;
+	}
 	if (!location.hash.startsWith("#tester/")) return;
 	testerCode = /^#tester\/([A-Za-z0-9_-]{43})$/.exec(location.hash)?.[1];
 	history.replaceState(null, "", "#register");
 }
-captureInvitation();
+captureLinks();
+let closeDesktop: (() => void) | undefined;
 let closeOwnerPanel: (() => void) | undefined;
 type AuthAction = "login" | "register" | "recover";
 function authRoute(): AuthAction | null {
+	// Rendering and form submission must use the same action, including
+	// direct visits and old invitation links while enrollment is closed.
+	if (privateAccounts && location.hash === "#owner") return "login";
 	switch (location.hash) {
+		case "#desktop/register":
 		case "#plans/pro/register":
 		case "#plans/register":
 		case "#register":
-			return "register";
+			return hostedSignInOnly() ? "login" : "register";
+		case "#desktop/recover":
 		case "#plans/pro/recover":
 		case "#plans/recover":
 		case "#recover":
 			return "recover";
+		case "#desktop":
+		case "#desktop/login":
 		case "#plans/pro/login":
 		case "#plans/login":
 		case "#login":
@@ -113,7 +138,7 @@ function authRoute(): AuthAction | null {
 		case "#settings":
 			return "login";
 		default:
-			return null;
+			return hostedSignInOnly() ? "login" : null;
 	}
 }
 let selected = "";
@@ -186,12 +211,14 @@ function say(message: string, error = false) {
 	}, 4500);
 }
 function navItem(key: string, label: string, page: string) {
-	return `<a href="#${key}" ${page === key ? 'aria-current="page"' : ""}>${icon(key)}<span>${label}</span></a>`;
+	return `<a href="#${key}" ${page === key ? 'aria-current="page"' : ""}>${icon(key === "desktop" ? "local" : key)}<span>${label}</span></a>`;
 }
 function includedAccess() {
 	return !!account?.owner || !!usage?.tester;
 }
 function freePlan() {
+	if (licensing)
+		return `<div class="plan-info"><p>Pro · Free ${account?.owner ? "owner" : "tester"} access</p><p>Intel Lite and the full Pro allowance are included on your linked device. No payment required.</p><a href="#desktop">Open Desktop</a></div>`;
 	return account?.owner
 		? '<div class="plan-info"><p>Pro · Free owner access</p><p>All Pro features are included with your owner account. No payment required.</p><a href="#intel">Open Intel Lite</a></div>'
 		: testerAccess();
@@ -211,12 +238,15 @@ function shell(page: string, body: string) {
 		plans: "Plans",
 		settings: "Settings",
 		owner: "Owner dashboard",
+		desktop: activation ? "License" : "Desktop",
 	};
-	return `<aside>${privateAccounts ? brand("radar", "Radar") : brand("workspace", "overview")}
- <nav aria-label="Main navigation">${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}
- ${navItem("intel", "Intel", page)}<div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
+	const editorLinks = licensing
+		? ""
+		: `${privateAccounts ? "" : navItem("workspace", "Overview", page)}${navItem("radar", "Radar", page)}${navItem("vault", "Vault", page)}${navItem("intel", "Intel", page)}`;
+	return `<aside>${licensing ? brand("desktop", "account") : privateAccounts ? brand("radar", "Radar") : brand("workspace", "overview")}
+ <nav aria-label="Main navigation">${editorLinks}${licensing || activation ? navItem("desktop", activation ? "License" : "Desktop", page) : ""}<div class="navline"></div>${navItem("settings", "Settings", page)}</nav>
  <div class="railfoot">${icon("local")}<div>${privateAccounts ? "Private account" : "Stored on this device"}</div></div></aside>
- <div class="frame"><header><div class="crumb">${icon("workspace")} Workspace <span>/</span> <strong>${names[page]}</strong></div><div class="workspace-actions"><span class="local"><b></b>${account?.owner ? "PRO · OWNER" : usage?.tester ? "PRO · TESTER" : privateAccounts ? "PRIVATE WORKSPACE" : "LOCAL DEMO"}</span>${!includedAccess() && (billingEnabled || !privateAccounts) && page !== "plans" ? `<a class="btn plan-link" href="#plans">${privateAccounts ? planLink() : "Plans"}</a>` : ""}</div></header>
+ <div class="frame"><header><div class="crumb">${icon("workspace")} ${licensing ? "Account" : "Workspace"} <span>/</span> <strong>${names[page]}</strong></div><div class="workspace-actions"><span class="local"><b></b>${account?.owner ? "Pro · Owner" : usage?.tester ? "Pro · Tester" : privateAccounts ? "Private workspace" : "Local demo"}</span>${!includedAccess() && (billingEnabled || !privateAccounts) && page !== "plans" ? `<a class="btn plan-link" href="#plans">${privateAccounts ? planLink() : "Plans"}</a>` : ""}</div></header>
  <main id="main" tabindex="-1">${account && page !== "radar" ? '<div id="queue-link" hidden></div>' : ""}${body}</main></div>`;
 }
 function activeProject() {
@@ -225,6 +255,13 @@ function activeProject() {
 }
 function pageName() {
 	const page = location.hash.slice(1);
+	if (
+		(licensing || activation) &&
+		/^desktop(?:\/(?:login|register|recover))?$/.test(page)
+	) {
+		if (page !== "desktop") history.replaceState(null, "", "#desktop");
+		return "desktop";
+	}
 	if (
 		(billingEnabled || !privateAccounts || includedAccess()) &&
 		[
@@ -247,6 +284,14 @@ function pageName() {
 				page.startsWith("plans/pro") ? "#plans/pro" : "#plans",
 			);
 		return "plans";
+	}
+	if (
+		licensing &&
+		page !== "settings" &&
+		!(page === "owner" && account?.owner)
+	) {
+		history.replaceState(null, "", "#desktop");
+		return "desktop";
 	}
 	if (["radar", "vault", "intel", "settings"].includes(page)) return page;
 	if (page === "owner" && privateAccounts && account?.owner === true)
@@ -308,10 +353,33 @@ function sampleProof(visitor: boolean) {
 		<figcaption>Sample transcript<span>WebVTT</span></figcaption>
 		<h2>${sampleName}</h2>
 		<div class="proofscale" aria-hidden="true"><div>${blocks}</div><span>00:00</span><span>${stamp(total)}</span></div>
-		<div class="proofquote"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
+		<div class="proofquote" aria-live="polite" aria-atomic="true"><span class="cuetime">${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}</span>
 		<blockquote>${h(cue.text)}</blockquote></div>
+		<div class="proof-actions">
 		<button type="button" class="proof-link" data-act="${visitor ? "sample-preview" : "sample"}" data-index="0">Read in context ${icon("arrow")}</button>
+        <button type="button" class="proof-step" data-act="sample-prev" aria-label="Previous sample highlight">${icon("arrow")}</button>
+        <button type="button" class="proof-step" data-act="sample-next" aria-label="Next sample highlight">${icon("arrow")}</button>
+        </div>
 	</figure>`;
+}
+// Only change the selected quote. Preserve the keyboard focus and keep the
+// context action tied to the same evidence, including for signed-out readers.
+function stepSample(delta: number) {
+	const link = required<HTMLButtonElement>(".proof-link");
+	const index =
+		(Number(link.dataset.index) + delta + preview.length) % preview.length;
+	const evidence = preview[index].evidence;
+	const cue = sampleSegments.find(
+		(item) => item.id === (evidence[1] ?? evidence[0]),
+	);
+	if (!cue) return;
+	link.dataset.index = String(index);
+	document.querySelectorAll(".proofscale i").forEach((bar, i) => {
+		bar.classList.toggle("selected", sampleSegments[i] === cue);
+	});
+	required(".proofquote .cuetime").textContent =
+		`${stamp(cue.start_ms)} – ${stamp(cue.end_ms)}`;
+	required(".proofquote blockquote").textContent = cue.text;
 }
 function landing(visitor = false) {
 	const message = visitor
@@ -320,18 +388,17 @@ function landing(visitor = false) {
 			)
 		: undefined;
 	const title =
-		message?.title ??
-		"Stop watching hours of footage to find <em>one moment.</em>";
+		message?.title ?? "Stop watching hours of footage to find one moment";
 	const body =
 		message?.body ??
 		(visitor
-			? "VODLoot finds highlights in your recording. Check the transcript, trim your picks, and export a clip or a sequence."
-			: "VODLoot transcribes your recording on this Mac and suggests highlights. Review each one, trim it, and export your cut.");
+			? "Turn a stream into clips on your computer. Find a highlight in the transcript, trim the recording and export it with captions."
+			: "Find highlights in your transcript, trim your recording and export clips with captions. Your footage stays on this computer.");
 	return `<section class="hero"><div class="herocopy"><p class="tagline">The stream ended. The hunt starts now.</p><h1>${title}</h1>
   <p>${body}</p>
-  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play") + button("import", "Import transcript", "", "plain")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
+  <div class="actions">${visitor ? button("auth-register", "Create account", "arrow", "primary") : button("recording", "Import recording", "plus", "primary") + button("sample", "Explore sample", "play")}</div>${visitor ? '<small class="admission-note">Private beta · Invitation code required</small>' : ""}</div>
   ${sampleProof(visitor)}</section>
-  <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Local model · ${preview.length} candidates</span></div>
+  <section class="samplelist"><div class="sectionhead"><h2>Sample cut list</h2><span class="analysislabel">Local model · ${preview.length} candidates</span>${visitor ? "" : button("import", "Import transcript", "", "plain")}</div>
   <ol>${preview.map((m, i) => `<li><button class="samplepick" type="button" data-act="${visitor ? "sample-preview" : "sample"}" data-index="${i}"><span class="cuetime">${range(m)}</span><span>${h(m.title)}</span>${icon("arrow")}</button></li>`).join("")}</ol></section>
   ${planSummary(!visitor || billingEnabled ? "#plans" : undefined)}`;
 }
@@ -340,7 +407,15 @@ function sourceDuration(p: Project) {
 }
 function timeline(p: Project) {
 	const total = sourceDuration(p);
-	return `<div class="timeline"><div class="eyebrow">${icon("clock")} SOURCE TIMELINE</div><div class="track">${p.moments.map((m, i) => `<button data-act="jump" data-index="${i}" style="left:${(100 * m.start_ms) / total}%;width:${(100 * (m.end_ms - m.start_ms)) / total}%" title="${h(m.title)}" aria-label="Jump to ${h(m.title)}"></button>`).join("")}</div><div class="ends"><span>00:00</span><span>${stamp(total)}</span></div></div>`;
+	const bars = p.moments.map((m, i) => {
+		const start = (100 * m.start_ms) / total;
+		const length = (100 * (m.end_ms - m.start_ms)) / total;
+		return `<button data-act="jump" data-index="${i}" style="left:${start}%;width:${length}%" title="${range(m)} · ${h(m.title)}" aria-label="Jump to ${h(m.title)}"><span>${i + 1}</span><span class="track-time">${range(m)}</span></button>`;
+	});
+	const ticks = [0, 1, 2, 3, 4].map(
+		(t) => `<span>${stamp(Math.floor((total * t) / 4))}</span>`,
+	);
+	return `<div class="timeline"><div class="eyebrow">${icon("clock")} Source timeline</div><div class="track">${bars.join("")}</div><div class="ends" aria-hidden="true">${ticks.join("")}</div></div>`;
 }
 function projectOptions(projects: Project[], id: string) {
 	return projects
@@ -355,7 +430,7 @@ function radar() {
 	const head =
 		heading(
 			"Radar",
-			"Review timestamped candidates against the source transcript.",
+			"Select a range to review the transcript and trim a clip.",
 			`<div class="actions">${button("recording", "Import recording", "plus", "primary")}${button("import", "Import transcript")}</div>`,
 		) +
 		(account
@@ -377,8 +452,9 @@ function radar() {
 	if (order === "time") moments.sort((a, b) => a.start_ms - b.start_ms);
 	const pending = p.status === "queued" || p.status === "running";
 	const busy = pending && isAnalysisActive(p.id);
-	return `${head}<div class="sourcebox"><div class="sourceicon">${icon("file")}</div><label class="field">Source project<select aria-label="Source project" id="project">${projectOptions(listProjects(), p.id)}</select></label><div class="sourcemeta"><span class="chip">${p.sample ? "Sample · " : ""}${p.provider === PROVIDER_VERSION ? "Local model · Experimental" : "Mock analysis"}</span><small>${p.transcriptOrigin === "whisper-local" ? "Automatic transcript · " : ""}${h(p.status)} · ${p.segments.length} segments</small></div></div>
- <div class="actions">${button("sequence", "Open cut editor", "", "", `data-pid="${h(p.id)}"`)}${p.provider === LEGACY_PROVIDER_VERSION && p.status === "succeeded" ? button("reanalyze-copy", "Analyze a copy with the new model") : ""}</div>
+	return `${head}<div class="sourcebox"><div class="sourceicon">${icon("file")}</div><label class="field">Source project<select aria-label="Source project" id="project">${projectOptions(listProjects(), p.id)}</select></label><div class="sourcemeta"><span class="chip">${p.sample ? "Sample · " : ""}${p.provider === PROVIDER_VERSION ? "Local model · Experimental" : "Mock analysis"}</span><small>${p.transcriptOrigin === "whisper-local" ? "Automatic transcript · " : ""}${h(p.status)} · ${p.segments.length} segments</small></div>
+ ${button("sequence", "Open cut editor", "", "", `data-pid="${h(p.id)}"`)}</div>
+ ${p.provider === LEGACY_PROVIDER_VERSION && p.status === "succeeded" ? button("reanalyze-copy", "Analyze a copy with the new model") : ""}
  ${timeline(p)}<div class="sectionhead"><h2>Moment candidates <span class="count">${p.moments.length}</span></h2><label class="inline">Order <select id="order"><option value="ranked">Ranked</option><option value="time" ${order === "time" ? "selected" : ""}>Chronological</option></select></label></div>
  ${
 		busy
@@ -452,7 +528,7 @@ function vaultRows() {
 			query ? "No matching moments" : "Your saved queue is empty",
 			query
 				? "Try another title, tag or status."
-				: "Save a candidate from Radar to plan an edit and export its evidence.",
+				: "Choose Save to Vault in Radar to keep a clip here.",
 			query ? "" : button("radar", "Open Radar", "arrow"),
 		);
 	return filtered
@@ -464,7 +540,7 @@ function vaultRows() {
 }
 function vault() {
 	const rows = listSaved(vaultScope || undefined);
-	return `${heading("Vault", "Organize your saved cuts and export a project’s full queue.")}<div class="filters"><label class="field">Project<select aria-label="Project" id="scope"><option value="">All projects</option>${projectOptions(listProjects(), vaultScope)}</select></label><label class="field">Search saved moments<input id="search" placeholder="Title, tag or status" type="search" value="${h(query)}"></label></div><div class="sectionhead"><h2>Saved queue <span class="count">${rows.length}</span></h2><div class="actions">${vaultScope ? button("sequence", "Open cut editor", "", "", `data-pid="${h(vaultScope)}"`) : ""}${["CSV", "JSON"].map((fmt) => button("export", `Export ${fmt}`, "download", "", `data-format="${fmt.toLowerCase()}" ${rows.length ? "" : "disabled"}`)).join("")}</div></div><div id="rows">${vaultRows()}</div>`;
+	return `${heading("Vault", "Find your saved clips and export a project’s cut list.")}<div class="filters"><label class="field">Project<select aria-label="Project" id="scope"><option value="">All projects</option>${projectOptions(listProjects(), vaultScope)}</select></label><label class="field">Search saved moments<input id="search" placeholder="Title, tag or status" type="search" value="${h(query)}"></label></div><div class="sectionhead"><h2>Saved queue <span class="count">${rows.length}</span></h2><div class="actions">${vaultScope ? button("sequence", "Open cut editor", "", "", `data-pid="${h(vaultScope)}"`) : ""}${["CSV", "JSON"].map((fmt) => button("export", `Export ${fmt}`, "download", "", `data-format="${fmt.toLowerCase()}" ${rows.length ? "" : "disabled"}`)).join("")}</div></div><div id="rows">${vaultRows()}</div>`;
 }
 function recordingMinutes() {
 	return account && usage?.maxRecordingMinutes === starterRecordingMinutes
@@ -511,11 +587,19 @@ async function showRecentImports(container: HTMLElement) {
 			"Recent imports could not be loaded. Reopen Settings to retry.";
 	}
 }
+const desktopPreview = document.documentElement.classList.contains("desktop");
+// New desktop profiles open on License. Existing profiles and restarts open
+// directly on Radar. The isolated renderer has a fresh origin on every launch.
+let firstTour = desktopPreview && location.hash === "#desktop";
+
 function settings() {
 	const projects = listProjects();
+	const tour = desktopPreview
+		? button("tour", "Replay quick tour", "play")
+		: "";
 	const details = privateAccounts
-		? `${heading("Settings", "Manage your private workspace.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${includedAccess() ? `<section class="panel"><h2>${account?.owner ? "Owner" : "Tester"} access</h2>${freePlan()}</section>` : billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
-		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>VODLoot stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this Mac. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
+		? `${heading("Settings", "Manage your private workspace.", tour)}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><p>Your transcripts, saved moments and sequence drafts are stored under this account on the local server.</p></section>${includedAccess() ? `<section class="panel"><h2>${account?.owner ? "Owner" : "Tester"} access</h2>${freePlan()}</section>` : billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}<section class="panel"><h2>Account usage</h2><div id="account-usage">${usageDetails()}</div></section><section class="panel"><h2>Recent recording imports</h2><div id="recording-jobs" aria-live="polite">Loading recent imports…</div></section>`
+		: `${heading("Settings", "Manage the data stored in this browser.")}<section class="panel"><h2>Local processing</h2><p>VODLoot stores transcripts, ranked highlights, saved moments and feedback on this device until you delete the project or clear browser storage. Anyone using this browser profile can access them. Whisper transcribes recordings on this computer. Recording files are used temporarily during processing. The saved project contains the transcript, and a local model trained on original English examples ranks new projects. It uses the transcript only. Review each clip for timing and context.</p><dl><div><dt>Source projects</dt><dd>${projects.length}</dd></div><div><dt>Saved moments</dt><dd>${listSaved().length}</dd></div><div><dt>Total source duration</dt><dd>${stamp(projects.reduce((sum, p) => sum + sourceDuration(p), 0))}</dd></div></dl></section>`;
 	const privacy = privateAccounts
 		? `<section class="panel"><h2>Workspace privacy</h2><p>Download a JSON copy of your transcripts, saved cuts, post metrics, notes and usage. Original recordings stay with you.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${button("account-delete", "Delete account", "", "danger")}</div></section>`
 		: "";
@@ -523,8 +607,10 @@ function settings() {
 		privateAccounts && account?.owner === true
 			? '<section class="panel"><h2>Site operations</h2><a class="btn owner-link" href="#owner">Owner dashboard</a></section>'
 			: "";
-	const study = `<section class="panel"><h2>Study feedback</h2><p>Make a copy of your feedback to share with the person running your session.</p>${button("study-feedback", "Write feedback")}</section>`;
-	return `${details}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}${ownerLink}`;
+	const study = `<section class="panel"><h2>Study feedback</h2><p>${licensing || activation ? "Keep a copy or share your answers with the owner. Sharing is optional." : "Make a copy of your feedback to share with the person running your session."}</p>${button("study-feedback", "Write feedback")}</section>`;
+	if (licensing)
+		return `${heading("Settings", "Manage your account and desktop plan.")}<section class="panel"><h2>Account</h2><div class="datarow"><span>${h(account?.email)}</span>${button("logout", "Sign out")}</div><a class="btn" href="#desktop">Download or link a device</a></section>${includedAccess() ? `<section class="panel"><h2>Pro access</h2>${freePlan()}</section>` : billingEnabled ? '<section class="panel" id="billing-panel" aria-labelledby="billing-title"><h2 id="billing-title" tabindex="-1">Subscription</h2><div id="billing-content" role="status">Checking subscription…</div></section>' : ""}${ownerLink}${study}<section class="panel"><h2>Account data</h2><p>Your copy includes voluntarily shared summaries and any previous web projects. Desktop projects stay on your computer.</p><div class="actions">${button("workspace-export", "Export workspace", "download")}${account?.owner ? "" : button("account-delete", "Delete account", "", "danger")}</div></section>`;
+	return `${details}${activation ? `<section class="panel"><h2>Desktop access</h2><a class="btn" href="#desktop">${activation ? "Manage license" : "Download or link a device"}</a></section>` : ""}<section class="panel"><h2>Project data</h2>${projects.length ? projects.map((p) => `<div class="datarow"><span>${h(p.name)}</span>${button("delete", "Delete project", "", "", `data-pid="${h(p.id)}"`)}</div>`).join("") : "<p>Your projects will appear here after import.</p>"}</section>${privacy}${study}${ownerLink}`;
 }
 function studyFeedback() {
 	modal(
@@ -536,11 +622,18 @@ function studyFeedback() {
 			<label class="field">Where did you get stuck?<textarea name="obstacle" rows="2" maxlength="1000"></textarea></label>
 			<label class="field">What would you change first?<textarea name="change" rows="2" maxlength="1000"></textarea></label>
 			<label class="field">Would you use VODLoot for your next cut?<select name="next_use"><option value="">Skip</option><option value="yes">Yes</option><option value="no">No</option><option value="unsure">Unsure</option></select></label>
-			<div class="actions"><button class="btn primary" type="submit">Download answers</button>${button("close", "Cancel")}</div>
+			${licensing || activation ? `<p>Sharing replaces your previous answers. The owner can read them for up to 90 days. Leave out identifying details. Remove shared answers from Desktop in your web account.</p>${activation ? '<label class="check"><input type="checkbox" name="includeUsage"> Include this month’s transcription time and current project count with shared answers.</label>' : ""}` : ""}
+<div class="actions"><button class="btn primary" type="submit">Download answers</button>${licensing || activation ? '<button class="btn" type="submit" value="share">Share with owner</button>' : ""}${button("close", "Cancel")}</div>
 		</form>`,
 	);
 }
+// Only the hosted portal is sign-in only while downloads are closed.
+// The private operator setup and disposable local accounts stay independent.
+function hostedSignInOnly() {
+	return licensing && location.hostname === "app.vodloot.com" && !installer;
+}
 function accountGate(authAction: AuthAction = "login") {
+	const restricted = hostedSignInOnly();
 	const signingIn = authAction === "login";
 	const registering = authAction === "register";
 	const title = signingIn
@@ -549,14 +642,20 @@ function accountGate(authAction: AuthAction = "login") {
 			? "Create account"
 			: "Reset password";
 	const detail = signingIn
-		? "Open your private VODLoot workspace."
+		? licensing && deviceCode
+			? "Sign in to connect VODLoot on your computer. You’ll check the code from the app before approving."
+			: restricted
+				? "Sign in to manage your VODLoot account. New invitations and downloads are closed."
+				: "Open your private VODLoot workspace."
 		: registering
 			? "Use the invitation code issued for your email address."
 			: "Ask your workspace operator for a recovery code, then choose a new password.";
 	const linked = registering && testerCode;
 	const tokenLabel = registering ? "Invitation code" : "Recovery code";
 	const actions = signingIn
-		? button("auth-register", "Create account", "", "plain") +
+		? (restricted
+				? ""
+				: button("auth-register", "Create account", "", "plain")) +
 			button("auth-recover", "Reset password", "", "plain")
 		: button("auth-login", "Sign in", "", "plain");
 	const content = ready
@@ -573,8 +672,9 @@ function accountGate(authAction: AuthAction = "login") {
 }
 function intel() {
 	if (usage?.plan === "pro") return '<div id="intel-root"></div>';
-	const link =
-		billingEnabled || !privateAccounts
+	const link = activation
+		? '<a href="#desktop" class="btn primary">Connect Pro</a>'
+		: billingEnabled || !privateAccounts
 			? '<a class="btn primary" href="#plans/pro">View Pro</a>'
 			: '<a class="btn" href="#radar">Back to Radar</a>';
 	return `${heading("Intel Lite", "Available with Pro and free tester access.")}<section class="panel"><h2>Compare your published clips</h2><p>Save a clip in Vault, then log its post link, views, likes, comments, shares and retention. Rank your clips or compare two posts side by side.</p><div class="actions">${link}</div></section>`;
@@ -628,11 +728,14 @@ function render() {
 	closeBillingPanel = undefined;
 	closeOwnerPanel?.();
 	closeOwnerPanel = undefined;
+	closeDesktop?.();
+	closeDesktop = undefined;
 	if (!ready) {
 		lastView = "";
 		app.innerHTML = accountGate();
 		return;
 	}
+	if (!licensing || location.hash !== "#desktop") deviceCode = undefined;
 	if (privateAccounts && !account) {
 		const route = authRoute();
 		const plans =
@@ -642,13 +745,15 @@ function render() {
 			);
 		app.innerHTML = route
 			? accountGate(route)
-			: `<div class="visitor"><header>${brand()}${button("auth-login", "Sign in")}</header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
+			: `<div class="visitor"><header>${brand()}<div class="actions">${licensing ? '<a class="btn" href="#desktop">Desktop app</a>' : ""}${button("auth-login", "Sign in")}</div></header><main id="main" tabindex="-1">${plans ? `<div class="plans">${plansIntro()}${comparePlans()}</div>` : landing(true)}</main></div>`;
 		enterView(route ?? (plans ? "public-plans" : "visitor"));
 		return;
 	}
 	const page = pageName();
 	const pages: Record<string, () => string> = {
 		workspace: landing,
+		desktop: () =>
+			`${heading(activation ? "License" : "VODLoot Desktop", activation ? "Projects stay on this computer." : "Install the app and activate your plan.")}<div id="desktop-panel" aria-live="polite"></div>`,
 		intel,
 		plans: () =>
 			includedAccess()
@@ -660,11 +765,25 @@ function render() {
 		vault,
 		settings,
 	};
-	app.innerHTML = shell(page, pages[page]());
+	app.innerHTML = shell(
+		page,
+		pages[page]() +
+			(page === "plans" && licensing
+				? '<section class="panel"><h2>Use your plan on desktop</h2><a class="btn" href="#desktop">Download or link a device</a></section>'
+				: ""),
+	);
+	if (page === "desktop") {
+		closeDesktop = mountDesktop(required("#desktop-panel"), deviceCode);
+		deviceCode = undefined;
+	}
 	// Fast analyses can replace the pending screen before its first frame.
 	// Start the entrance on the actual results, once per project.
 	if (page !== "radar" || !isAnalysisActive(selected)) enterView(page);
-	if (account) paintQueue();
+	if (account && !licensing) paintQueue();
+	if (firstTour && activation && page === "radar") {
+		firstTour = false;
+		if (!listProjects().length) openTour();
+	}
 	if (page === "vault" && usage?.plan === "pro") {
 		const rows = required("#rows");
 		void loadPublished(rows).catch(() => {
@@ -695,7 +814,7 @@ function render() {
 				dialog,
 				modal,
 			);
-		void showRecentImports(required("#recording-jobs"));
+		if (!licensing) void showRecentImports(required("#recording-jobs"));
 		void verifySession().catch(() => {
 			const detail = document.getElementById("account-usage");
 			if (detail)
@@ -718,20 +837,81 @@ function openQueuedProject(id: string) {
 	go("radar");
 }
 
-const queue = createRecordingQueue(paintQueue, openQueuedProject, say, () => {
-	// Keep a user's current selection and any open editor intact.
-	const picker = document.querySelector<HTMLSelectElement>("#project, #scope");
-	if (picker) {
-		const existing = new Set(
-			Array.from(picker.options, (option) => option.value),
+const submitDesktop: SubmitRecording = async (
+	{ id, name, owner, file, detailed },
+	signal,
+	report,
+) => {
+	await verifySession();
+	signal.throwIfAborted();
+	if (owner !== account?.id)
+		throw Error("Workspace changed. Select this recording again.");
+	if (usage && usage.projects >= usage.maxProjects)
+		throw Error("Project limit reached. Free a project slot before retrying.");
+	if (usage && usage.usedSeconds >= usage.maxSeconds)
+		throw Error(
+			"No transcription minutes left this month. Check your plan in Settings.",
 		);
-		for (const project of listProjects())
-			if (!existing.has(project.id))
-				picker.add(new Option(project.name, project.id));
+	const { prepareSpeech } = await import("./prepare-speech.ts");
+	const audio = await prepareSpeech(file, signal, report, recordingMinutes());
+	signal.throwIfAborted();
+	if (owner !== account?.id)
+		throw Error("Workspace changed. Select this recording again.");
+	// Once the local engine starts accepting bytes, wait for its job ID before
+	// forwarding a cancellation. Dropping the response can orphan a running job.
+	const response = await fetch("/api/transcribe", {
+		method: "POST",
+		mode: "same-origin",
+		referrerPolicy: "same-origin",
+		redirect: "error",
+		headers: {
+			...accountHeaders(),
+			"Content-Type": "application/octet-stream",
+			"X-Firstcut-Project": encodeURIComponent(name),
+			"X-Firstcut-Queue": "1",
+			"X-Firstcut-Rights": "confirmed",
+			"X-Firstcut-Job": id,
+			"X-Firstcut-Format": "wav",
+			"X-VODLoot-Speech": detailed ? "detailed" : "fast",
+		},
+		body: audio,
+		signal: AbortSignal.timeout(25 * 60 * 1000),
+	});
+	checkAccountResponse(response);
+	const result = await response.json();
+	if (!response.ok && typeof result?.error === "string")
+		throw Error(result.error);
+	if (response.status !== 202 || result?.id !== id || account?.id !== owner)
+		throw Error(
+			"Couldn’t confirm this recording. Check Radar before retrying.",
+		);
+	if (!signal.aborted && /\.(mp4|mov)$/i.test(file.name)) {
+		rememberRecording(id, file);
+		await linkVideo(id, "source", file);
 	}
-	const history = document.getElementById("recording-jobs");
-	if (history) void showRecentImports(history);
-});
+};
+
+const queue = createRecordingQueue(
+	paintQueue,
+	openQueuedProject,
+	say,
+	() => {
+		// Keep a user's current selection and any open editor intact.
+		const picker =
+			document.querySelector<HTMLSelectElement>("#project, #scope");
+		if (picker) {
+			const existing = new Set(
+				Array.from(picker.options, (option) => option.value),
+			);
+			for (const project of listProjects())
+				if (!existing.has(project.id))
+					picker.add(new Option(project.name, project.id));
+		}
+		const history = document.getElementById("recording-jobs");
+		if (history) void showRecentImports(history);
+	},
+	desktopPreview ? submitDesktop : undefined,
+);
 // Stay on the current project if the user starts working on it during an import.
 app.addEventListener(
 	"click",
@@ -743,7 +923,14 @@ app.addEventListener(
 );
 app.addEventListener("change", queue.keepView);
 window.addEventListener("hashchange", queue.keepView);
-window.addEventListener("online", () => void queue.poll());
+if (desktopPreview) {
+	window.addEventListener("beforeunload", (event) => {
+		if (queue.view().jobs.some(active)) event.preventDefault();
+	});
+}
+window.addEventListener("online", () => {
+	if (!licensing) void queue.poll();
+});
 
 function paintQueue() {
 	const section = document.getElementById("recording-queue");
@@ -751,8 +938,13 @@ function paintQueue() {
 	if (!section && !link) return;
 	const { jobs, canceling, notice, notify } = queue.view();
 	const count = jobs.filter(active).length;
+	const waiting = jobs.filter((job) => job.state === "queued").length;
 	const summary = count
-		? `${count} active`
+		? desktopPreview
+			? [count > waiting && "1 running", waiting && `${waiting} waiting`]
+					.filter(Boolean)
+					.join(" · ")
+			: `${count} active`
 		: jobs.length
 			? "Review imports"
 			: "Status unavailable";
@@ -770,7 +962,7 @@ function paintQueue() {
 		return;
 	}
 	if (!section.firstChild) {
-		section.innerHTML = `<div class="queue-heading"><h2 id="queue-title">Recording queue</h2><span class="count" role="status"></span>${button("queue-notify", "Notify me", "", "plain", 'aria-pressed="false"')}</div>
+		section.innerHTML = `<div class="queue-heading"><h2 id="queue-title">Recording queue</h2><span class="count" role="status"></span>${desktopPreview ? button("recording", "Add recording", "plus") : ""}${button("queue-notify", "Notify me", "", "plain", 'aria-pressed="false"')}</div>
 		<small class="queue-hint"></small><small role="alert"></small><div class="queue-list"></div>`;
 	}
 	function update(element: Element, value: string) {
@@ -780,14 +972,16 @@ function paintQueue() {
 		'[data-act="queue-notify"]',
 		section,
 	);
-	notifyButton.hidden = !count || !("Notification" in window);
+	notifyButton.hidden = desktopPreview || !count || !("Notification" in window);
 	notifyButton.setAttribute("aria-pressed", String(notify));
 	update(notifyButton, notify ? "Notifications on" : "Notify me");
 	update(required(".count", section), count ? summary : "");
 	update(
 		required(".queue-hint", section),
 		count
-			? "Keep editing or close this tab. Leave VODLoot running on the host." +
+			? desktopPreview
+				? "One at a time on this computer. Keep VODLoot open and your files in place."
+				: "Keep editing or close this tab. Leave VODLoot running on the host." +
 					(notify ? " Browser alerts work while the tab stays open." : "")
 			: "",
 	);
@@ -812,7 +1006,7 @@ function paintQueue() {
 			list.insertBefore(row, list.children[index] ?? null);
 		const meter = required<HTMLProgressElement>("progress", row);
 		const processing = active(job);
-		meter.hidden = !processing;
+		meter.hidden = !processing || (desktopPreview && job.state === "queued");
 		const pct =
 			job.state === "running" &&
 			job.percent !== null &&
@@ -823,7 +1017,15 @@ function paintQueue() {
 		else meter.value = pct;
 		update(
 			required("small", row),
-			jobStatus(job) + (pct === null ? "" : ` · ${pct}%`),
+			desktopPreview && job.state === "queued" && job.position
+				? `Waiting · ${job.position === 1 ? "Up next" : `Position ${job.position}`}`
+				: jobStatus(job) +
+						(pct === null ? "" : ` · ${pct}%`) +
+						(desktopPreview &&
+						job.state === "running" &&
+						job.stage === "transcribing"
+							? ` · ${stamp(Math.max(0, Date.now() - job.created))} elapsed`
+							: ""),
 		);
 		const actions = required(".actions", row);
 		if (row.dataset.state !== job.state) {
@@ -851,21 +1053,31 @@ function recordingHint() {
 	const remaining = usage
 		? ` ${Math.floor(Math.max(0, usage.maxSeconds - usage.usedSeconds) / 60)} full minutes left this month (UTC).`
 		: "";
-	return `WAV, MP3, M4A, MP4 or MOV with a supported audio track. ${portableAudio ? "Only speech audio goes to the server. " : ""}Up to ${recordingMinutes()} minutes and ${recordingSizeLabel} per file.${remaining}`;
+	return `WAV, MP3, M4A, MP4 or MOV with a supported audio track. ${portableAudio && !desktopPreview ? "Only speech audio goes to the server. " : ""}Up to ${recordingMinutes()} minutes and ${recordingSizeLabel} per file.${remaining}`;
 }
 
+function defaultRecordingName(file: File) {
+	return (
+		file.name
+			.replace(/\.[^.]+$/, "")
+			.trim()
+			.slice(0, 100)
+			.replace(/[\uD800-\uDBFF]$/, "") || "Recording"
+	);
+}
 function recordingImporter() {
 	const accept = recordingFormats.map((ext) => `.${ext}`).join(",");
 	modal(
 		"Import recording",
-		`<p class="sub">${account ? "Keep this tab open until your recording joins the queue. VODLoot will transcribe English speech in the background." : "Generate a timestamped English transcript on this Mac, then review the suggested moments in Radar."}</p>
+		`<p class="sub">${desktopPreview ? "Keep VODLoot open during transcription. Your recording stays on this computer." : account ? "Keep this tab open until your recording joins the queue. VODLoot will transcribe English speech in the background." : "Generate a timestamped English transcript on this computer, then review the suggested moments in Radar."}</p>
 	<form id="recording">
 		<fieldset class="recording-fields">
-			<label class="field">Recording file<input required type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
-			<small id="recording-limits">${recordingHint()}</small>
+			<label class="field">Recording${desktopPreview ? "s" : " file"}<input required ${desktopPreview ? "multiple" : ""} type="file" name="file" id="recording-file" accept="${accept}" aria-describedby="recording-limits"></label>
+			<small id="recording-limits">${recordingHint()}</small>${desktopPreview ? '<small id="recording-batch" hidden></small>' : ""}
 			${billingEnabled && recordingMinutes() === maxRecordingMinutes ? button("plans", `Upgrade for ${starterRecordingMinutes}-minute recordings`, "", "plain recording-upgrade") : ""}
 			<label class="field">Project name<input required name="name" maxlength="100" placeholder="Uses the recording’s filename"></label>
-			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze this recording.</label>
+			${desktopPreview ? '<label class="field">Transcription<select name="speech"><option value="fast">Fast · Everyday speech</option><option value="detailed">Detailed · Slower, for difficult audio</option></select></label>' : ""}
+			<label class="check"><input required type="checkbox" name="rights"> I have permission to transcribe and analyze ${desktopPreview ? "all selected recordings" : "this recording"}.</label>
 		</fieldset>
 		<small>Whisper estimates the words and timestamps. An experimental local model ranks cuts from the English transcript.</small>
 		<div class="recording-progress" id="recording-progress" hidden>
@@ -873,7 +1085,7 @@ function recordingImporter() {
 		<progress class="recording-meter" id="recording-meter" max="100" aria-labelledby="recording-status"></progress>
 		<div class="progress-footer"><span>Elapsed time</span><span id="recording-elapsed" role="timer">00:00</span></div>
 		</div>
-		<div class="actions"><button class="btn primary" type="submit">Transcribe and analyze</button>${button("close", "Cancel")}</div>
+		<div class="actions"><button class="btn primary" type="submit">${desktopPreview && queue.view().jobs.some(active) ? "Add to queue" : "Transcribe and analyze"}</button>${button("close", "Cancel")}</div>
 	</form>`,
 	);
 }
@@ -955,11 +1167,23 @@ function trackRecordingProgress(
 	);
 	return {
 		extract(percent: number) {
-			show("Extracting audio in your browser", percent);
+			show(
+				desktopPreview
+					? "Extracting audio on this computer"
+					: "Extracting audio in your browser",
+				percent,
+			);
 		},
 		upload(audioOnly: boolean) {
 			sending = true;
-			show(audioOnly ? "Sending audio" : "Reading recording", null);
+			show(
+				audioOnly
+					? desktopPreview
+						? "Preparing speech"
+						: "Sending audio"
+					: "Reading recording",
+				null,
+			);
 		},
 	};
 }
@@ -975,6 +1199,39 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 		);
 	if (!data.has("rights"))
 		throw new Error("Confirm permission before transcription.");
+	if (desktopPreview && account && portableAudio) {
+		const owner = account.id;
+		const files = data.getAll("file");
+		if (!files.length) throw Error("Choose at least one recording.");
+		const items = files.map((file) => {
+			if (!(file instanceof File) || file.size === 0)
+				throw Error("Choose nonempty recordings with an audio track.");
+			if (
+				!recordingFormats.includes(
+					file.name.split(".").pop()?.toLowerCase() ?? "",
+				) ||
+				file.size > maxRecordingBytes
+			)
+				throw Error(
+					`Choose WAV, MP3, M4A, MP4 or MOV recordings of ${recordingSizeLabel} or less each.`,
+				);
+			const name =
+				files.length === 1
+					? String(data.get("name") ?? "").trim()
+					: defaultRecordingName(file);
+			if (!name) throw Error("Give this recording a project name.");
+			return {
+				id: crypto.randomUUID(),
+				file,
+				owner,
+				name,
+				detailed: data.get("speech") === "detailed",
+			};
+		});
+		queue.enqueue(items);
+		dialog.close();
+		return;
+	}
 	const file = data.get("file");
 	if (!(file instanceof File) || file.size === 0)
 		throw new Error("Choose a recording with an audio track.");
@@ -1031,7 +1288,7 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 			if (audio) source = audio;
 			else if (
 				!window.confirm(
-					"This browser could not extract the audio. Send the full video to the local VODLoot server on this Mac for transcription?",
+					"This browser could not extract the audio. Send the full video to the local VODLoot server on this computer for transcription?",
 				)
 			)
 				return;
@@ -1039,6 +1296,8 @@ async function transcribeRecording(form: HTMLFormElement, data: FormData) {
 		progress.upload(source !== file);
 		const response = await fetch("/api/transcribe", {
 			method: "POST",
+			mode: "same-origin",
+			referrerPolicy: "same-origin",
 			headers: {
 				...accountHeaders(),
 				...(owner
@@ -1219,17 +1478,21 @@ document.addEventListener("click", async (event) => {
 	const { act, index, pid, mid, format } = el.dataset;
 	if (act === "reload") return location.reload();
 	if (!ready) return;
+	if (act === "sample-next" || act === "sample-prev")
+		return stepSample(act === "sample-next" ? 1 : -1);
 	if (privateAccounts && !account) {
 		if (
 			act === "auth-login" ||
 			act === "auth-register" ||
 			act === "auth-recover"
 		) {
-			const prefix = location.hash.startsWith("#plans/pro")
-				? "plans/pro/"
-				: /^#plans(?:\/|$)/.test(location.hash)
-					? "plans/"
-					: "";
+			const prefix = location.hash.startsWith("#desktop")
+				? "desktop/"
+				: location.hash.startsWith("#plans/pro")
+					? "plans/pro/"
+					: /^#plans(?:\/|$)/.test(location.hash)
+						? "plans/"
+						: "";
 			go(prefix + act.slice("auth-".length));
 			app.querySelector<HTMLInputElement>("input")?.focus();
 		} else if (act === "sample-preview") {
@@ -1256,6 +1519,13 @@ document.addEventListener("click", async (event) => {
 			return;
 		}
 		switch (act) {
+			case "tour":
+				if (desktopPreview) {
+					firstTour = false;
+					go("radar");
+					openTour();
+				}
+				break;
 			case "queue-cancel":
 				if (pid) await queue.cancel(pid);
 				break;
@@ -1386,6 +1656,9 @@ document.addEventListener("click", async (event) => {
 				if (p && m) context(p, m);
 				break;
 			case "jump": {
+				document.querySelectorAll('[data-act="jump"]').forEach((bar) => {
+					bar.classList.toggle("chosen", bar === el);
+				});
 				const target = document.getElementById(`moment-${index}`);
 				target?.focus({ preventScroll: true });
 				target?.scrollIntoView({
@@ -1470,20 +1743,37 @@ document.addEventListener("click", async (event) => {
 				download(format as "csv" | "json");
 				break;
 			case "delete":
+				if (!pid || !listProjects().some((item) => item.id === pid)) break;
+				if (isAnalysisActive(pid))
+					throw Error(
+						"Wait for analysis to finish before deleting this project.",
+					);
 				modal(
 					"Delete project?",
-					`<p>This removes the transcript, moments, linked Intel posts and feedback for <strong>${h(listProjects().find((v) => v.id === pid)?.name)}</strong> from this ${privateAccounts ? "account" : "browser"}.</p>${button("confirm-delete", "Delete permanently", "", "danger", `data-pid="${h(pid)}"`)} ${button("close", "Cancel")}`,
+					`<p>Delete <strong>${h(listProjects().find((v) => v.id === pid)?.name)}</strong> and its transcript, saved clips, edits, linked Intel posts and feedback? This cannot be undone.</p><p>Your original videos and exported files will stay on disk.</p><div class="actions">${button("close", "Cancel")} ${button("confirm-delete", "Delete permanently", "", "danger", `data-pid="${h(pid)}"`)}</div>`,
 				);
 				break;
 			case "confirm-delete":
 				if (pid) {
 					await removeProject(pid);
 					forgetRecording(pid);
+					let linksCleared = true;
+					try {
+						await unlinkVideo(pid);
+					} catch {
+						linksCleared = false;
+					}
 					queue.dismiss(pid);
+					if (selected === pid) selected = "";
 					if (vaultScope === pid) vaultScope = "";
 					dialog.close();
 					render();
-					say("Project deleted.");
+					say(
+						linksCleared
+							? "Project deleted."
+							: "Project deleted, but some local editing settings could not be cleared.",
+						!linksCleared,
+					);
 				}
 				break;
 		}
@@ -1507,7 +1797,7 @@ document.addEventListener("submit", async (event) => {
 			try {
 				const mode = authRoute();
 				if (!mode) return;
-				await authenticate(
+				const continueLink = await authenticate(
 					mode,
 					val("email"),
 					val("password"),
@@ -1516,14 +1806,22 @@ document.addEventListener("submit", async (event) => {
 						: mode === "register" && testerCode
 							? testerCode
 							: val("code").trim(),
+					!!deviceCode,
 				);
+				if (continueLink) {
+					render();
+					window.scrollTo(0, 0);
+					return;
+				}
 				if (mode === "recover") {
 					go(
-						location.hash === "#plans/pro/recover"
-							? "plans/pro/login"
-							: location.hash === "#plans/recover"
-								? "plans/login"
-								: "login",
+						location.hash === "#desktop/recover"
+							? "desktop/login"
+							: location.hash === "#plans/pro/recover"
+								? "plans/pro/login"
+								: location.hash === "#plans/recover"
+									? "plans/login"
+									: "login",
 					);
 					const email = required<HTMLInputElement>('[name="email"]', app);
 					email.value = val("email");
@@ -1541,11 +1839,39 @@ document.addEventListener("submit", async (event) => {
 			return;
 		}
 		if (f.id === "study-feedback") {
+			const includeUsage = data.has("includeUsage");
+			data.delete("includeUsage");
 			const answers = Object.fromEntries(
 				Array.from(data, ([key, value]) => [key, String(value).trim()]).filter(
 					([, value]) => value.length > 0,
 				),
 			);
+			if (
+				(licensing || activation) &&
+				(event as SubmitEvent).submitter?.getAttribute("value") === "share"
+			) {
+				const submit = f.querySelector<HTMLButtonElement>(
+					'button[value="share"]',
+				);
+				if (!submit || submit.disabled) return;
+				submit.disabled = true;
+				try {
+					const result = await accountAction<{ shared: boolean }>("feedback", {
+						action: "share",
+						...answers,
+						includeUsage,
+					});
+					if (!result.shared)
+						throw new Error("Could not share. Check your account connection.");
+					if (f.isConnected) {
+						dialog.close();
+						say("Shared with the owner.");
+					}
+				} finally {
+					submit.disabled = false;
+				}
+				return;
+			}
 			if (!Object.keys(answers).length)
 				throw new Error("Answer at least one question to download a copy.");
 			const json = JSON.stringify(
@@ -1644,13 +1970,29 @@ document.addEventListener("change", async (event) => {
 			document.getElementById(field.id)?.focus();
 		}
 		if (field.id === "recording-file" && field.files?.[0]) {
-			const defaultName = field.files[0].name
-				.replace(/\.[^.]+$/, "")
-				.slice(0, 100);
+			const defaultName = defaultRecordingName(field.files[0]);
 			const name = required<HTMLInputElement>('[name="name"]', dialog);
 			if (!name.value || name.value === name.dataset.suggested)
 				name.value = defaultName;
 			name.dataset.suggested = defaultName;
+			if (desktopPreview) {
+				const multi = field.files.length > 1;
+				name.disabled = multi;
+				const label = name.closest("label");
+				if (label) label.hidden = multi;
+				const summary = required<HTMLElement>("#recording-batch", dialog);
+				summary.hidden = !multi;
+				summary.textContent = multi
+					? `${field.files.length} recordings · Each file becomes a project named after the file.`
+					: "";
+				required<HTMLButtonElement>(
+					'button[type="submit"]',
+					dialog,
+				).textContent =
+					multi || queue.view().jobs.some(active)
+						? "Add to queue"
+						: "Transcribe and analyze";
+			}
 			required("#formerror", dialog).textContent = "";
 		}
 		if (field.id === "upload" && field.files?.[0]) {
@@ -1680,7 +2022,7 @@ document.addEventListener("input", (event) => {
 	}
 });
 window.addEventListener("hashchange", () => {
-	captureInvitation();
+	captureLinks();
 	if (privateAccounts && !account && dialog.open) dialog.close();
 	render();
 	window.scrollTo(0, 0);
@@ -1693,6 +2035,7 @@ window.addEventListener("storage", () => {
 	render();
 });
 function lockView(message: string) {
+	deviceCode = undefined;
 	queue.stop();
 	clearRecordings();
 	ready = false;
@@ -1731,7 +2074,7 @@ void startWorkspace()
 	.then(() => {
 		ready = true;
 		render();
-		if (account) void queue.poll();
+		if (account && !licensing) void queue.poll();
 	})
 	.catch((error) => {
 		lockView(

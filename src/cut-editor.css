@@ -1,27 +1,27 @@
 .cut-editor {
-	width: min(56rem, calc(100% - 1.25rem));
+	width: min(932px, calc(100% - 24px));
 	max-height: 94svh;
 	overflow: auto;
-	padding: clamp(1rem, 3vw, 2rem);
+	padding: 24px;
+	border-radius: 16px;
+	overscroll-behavior: contain;
 }
 .cut-editor h2,
 .cut-editor h3 {
 	margin: 0;
+	font-weight: 550;
+	letter-spacing: -0.01em;
 }
 .cut-editor .cut-head,
-.cut-editor .cut-row,
-.cut-editor .cut-tools {
+.cut-editor .cut-row {
 	display: flex;
 	align-items: center;
-	gap: 0.65rem;
+	gap: 12px;
 	flex-wrap: wrap;
 }
 .cut-editor .cut-head {
 	justify-content: space-between;
-	margin-bottom: 1rem;
-}
-.cut-editor .cut-title {
-	overflow-wrap: anywhere;
+	margin-bottom: 16px;
 }
 .cut-editor video {
 	width: 100%;
@@ -29,7 +29,7 @@
 	background: var(--bg);
 	display: block;
 	border-radius: 4px;
-	margin: 0.5rem 0 1rem;
+	margin: 0;
 }
 .cut-editor video:not([src]) {
 	display: none;
@@ -37,10 +37,13 @@
 .cut-editor .cut-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-	gap: 1.4rem;
+	gap: 24px;
 }
 .cut-editor .cut-tools {
-	margin: 0.6rem 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	margin: 4px 0 16px;
 }
 .cut-editor .cut-tools .btn,
 .cut-editor .cut-row .btn {
@@ -48,18 +51,17 @@
 }
 .cut-editor .cut-actions {
 	display: flex;
-	gap: 0.5rem;
+	gap: 8px;
 	flex-wrap: wrap;
 }
 .cut-editor .cut-row {
-	border-bottom: 1px solid var(--edge);
-	padding: 0.6rem 0;
+	padding: 8px 0;
 }
 .cut-editor .cut-row strong {
 	overflow-wrap: anywhere;
 }
 .cut-editor ol {
-	margin: 0.5rem 0;
+	margin: 8px 0;
 	padding: 0;
 	list-style: none;
 }
@@ -69,13 +71,14 @@
 }
 .cut-editor .cut-row small,
 .cut-editor .cut-total {
-	font-variant-numeric: tabular-nums;
+	font: 400 13px / 20px var(--mono);
+	font-variant-numeric: tabular-nums slashed-zero;
 	color: var(--muted);
 }
 .cut-editor .cut-range {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 0.6rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
 }
 .cut-editor .field {
 	min-width: 0;
@@ -84,40 +87,34 @@
 	max-width: 100%;
 	width: 100%;
 }
-.cut-editor label,
-.cut-editor .cut-total {
-	font-size: 0.9rem;
+.cut-editor label {
+	font-size: 14px;
 }
 .cut-editor .cut-trim {
 	width: 100%;
 	accent-color: var(--accent);
 }
 .cut-editor .cut-message {
-	min-height: 1.5em;
-	margin: 0.5rem 0;
+	min-height: 20px;
+	color: var(--muted);
+	font-size: 14px;
+	overflow-wrap: anywhere;
+	margin: 8px 0;
 }
 .cut-editor .cut-source input {
 	max-width: 100%;
 }
-@media (max-width: 660px) {
-	.cut-editor .cut-body {
-		grid-template-columns: 1fr;
-	}
-	.cut-editor video {
-		max-height: 30svh;
-	}
-}
 .cut-export {
 	border-top: 1px solid var(--edge);
-	margin-top: 0.8rem;
-	padding-top: 0.65rem;
+	margin-top: 12px;
+	padding-top: 12px;
 }
 .cut-export-heading {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 0.7rem;
-	font-size: 0.9rem;
+	gap: 12px;
+	font-size: 14px;
 }
 .cut-export [data-export-percent] {
 	font-family: var(--mono);
@@ -128,8 +125,8 @@
 	display: block;
 	appearance: none;
 	width: 100%;
-	height: 0.4rem;
-	margin: 0.55rem 0;
+	height: 6px;
+	margin: 8px 0;
 	overflow: hidden;
 	border: 0;
 	border-radius: 2px;
@@ -163,19 +160,437 @@
 }
 .cut-export [data-stop] {
 	display: block;
-	margin-top: 0.55rem;
+	margin-top: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
 	.cut-export progress:indeterminate,
 	.cut-export progress:indeterminate::-webkit-progress-bar {
 		animation: cut-export-activity 1.1s linear infinite;
 	}
-	.cut-export progress::-webkit-progress-value {
-		transition: inline-size 100ms linear;
-	}
 }
 @keyframes cut-export-activity {
 	to {
 		background-position: 24px 0;
+	}
+}
+
+.cut-editor :is(.cut-bounds, .short-controls, .cut-monitor, canvas)[hidden] {
+	display: none;
+}
+.cut-editor .cut-stage {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	display: grid;
+	place-items: center;
+	background: #060608;
+	overflow: hidden;
+}
+.cut-editor .cut-stage canvas:not([hidden]) {
+	display: block;
+	cursor: pointer;
+	width: 100%;
+	height: clamp(240px, 39svh, 520px);
+	object-fit: contain;
+}
+.cut-editor .cut-stage:has(canvas:not([hidden])) video {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+.cut-editor .cut-monitor:fullscreen {
+	display: flex;
+	flex-direction: column;
+}
+.cut-editor .cut-monitor:fullscreen .cut-stage {
+	flex: 1;
+	min-height: 0;
+}
+.cut-editor .cut-monitor:fullscreen .cut-stage :is(canvas, video) {
+	height: 100%;
+	max-height: 100%;
+	min-height: 0;
+	object-fit: contain;
+}
+.cut-modes {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 4px;
+	padding: 4px;
+	background: var(--bg);
+	border-radius: 10px;
+	margin-bottom: 12px;
+}
+.cut-modes button {
+	background: transparent;
+	min-height: 40px;
+	padding: 4px;
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--muted);
+	border: 1px solid transparent;
+	border-radius: 6px;
+}
+.cut-modes button:is(:hover, :focus-visible) {
+	color: var(--fg);
+	border-color: var(--line);
+}
+.cut-modes button[aria-pressed="true"] {
+	color: var(--accent);
+	background: var(--inset);
+	border-color: var(--edge);
+}
+.cut-inspector .short-panel {
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+.cut-inspector .short-controls:not([hidden]) {
+	margin-bottom: 16px;
+}
+.cut-sequence-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.cut-editor .cut-sequence-head :is(h3, .cut-total) {
+	margin-block: 0;
+}
+.cut-sequence-head .cut-actions {
+	margin-left: auto;
+}
+.cut-sequence-head .cut-export {
+	flex: 1 0 100%;
+}
+.cut-editor .cut-inspector {
+	container: inspector / inline-size;
+	min-width: 0;
+}
+html:where(:not(.desktop)) .cut-editor .transport {
+	display: flex;
+	gap: 8px;
+	padding: 8px;
+	flex-wrap: wrap;
+	align-items: center;
+	background: var(--rail);
+}
+html:where(:not(.desktop)) .cut-editor .transport .cut-trim {
+	min-width: 64px;
+	flex: 1;
+}
+.cut-editor .transport svg {
+	width: 18px;
+	height: 18px;
+}
+@media (min-width: 875px) {
+	.desktop
+		.cut-editor
+		.cut-monitor
+		.cut-stage:has(canvas:not([hidden]))
+		canvas {
+		height: clamp(232px, 44svh, 648px);
+	}
+	.desktop .cut-editor .cut-inspector .short-controls:not([hidden]) {
+		max-height: clamp(240px, 44svh, 600px);
+		overflow-y: auto;
+		scrollbar-gutter: stable;
+		padding: 2px 6px 4px 2px;
+	}
+	.desktop
+		.cut-editor
+		.cut-monitor:fullscreen
+		.cut-stage:has(canvas:not([hidden]))
+		canvas {
+		height: 100%;
+	}
+}
+
+/* Align every in/out control, including the mark buttons, to its time. */
+.cut-editor .cut-bounds .field {
+	font-size: 13px;
+	color: var(--body);
+	gap: 4px;
+	margin: 0 0 8px;
+}
+.cut-editor .cut-range input[type="number"],
+.cut-editor .playhead {
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-weight: 500;
+}
+.cut-editor .cut-inspector > .cut-actions {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	gap: 8px;
+}
+.cut-editor .cut-inspector .cut-actions .btn,
+.cut-editor .cut-inspector .cut-tools .btn {
+	padding-inline: 8px;
+	justify-content: center;
+}
+@container inspector (max-width: 392px) {
+	.cut-editor .cut-inspector > .cut-actions {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.cut-editor .cut-inspector [data-single] {
+		grid-column: 1 / -1;
+	}
+	.cut-editor .cut-inspector .btn {
+		font-size: 13px;
+		padding-inline: 4px;
+	}
+}
+@container inspector (max-width: 264px) {
+	.cut-editor .cut-inspector > .cut-actions {
+		grid-template-columns: 1fr;
+	}
+	.cut-modes button {
+		font-size: 13px;
+	}
+}
+.cut-editor .cut-monitor {
+	border-radius: 12px;
+	border: 1px solid var(--edge);
+	overflow: hidden;
+}
+.cut-editor .cut-monitor:fullscreen {
+	border: none;
+	border-radius: 0;
+}
+.cut-editor .cut-monitor .transport {
+	gap: 8px;
+	padding: 8px;
+}
+.cut-editor .transport .playhead {
+	font-size: 13px;
+	white-space: nowrap;
+	color: var(--body);
+}
+.cut-editor .transport .btn:not(:hover, :focus-visible),
+.cut-editor .cut-row .btn:not(:hover, :focus-visible) {
+	color: var(--body);
+	background: transparent;
+	border-color: transparent;
+}
+.cut-editor .cut-row .btn[data-action="remove"]:hover:enabled {
+	color: var(--error);
+}
+.cut-editor .cut-row:not(:last-child) {
+	border-bottom: 1px solid var(--edge);
+}
+.cut-editor .cut-row[aria-current] .cut-desc {
+	color: var(--accent);
+	border-inline-start: 2px solid currentColor;
+	padding-left: 8px;
+}
+.cut-editor .cut-desc strong {
+	font-size: 14px;
+	font-weight: 500;
+}
+.cut-editor .cut-sequence-head .cut-total {
+	font-size: 13px;
+	color: var(--muted);
+	font-weight: 400;
+}
+
+/* The highlighted source interval follows the actual trim fields. */
+.cut-editor .cut-trim {
+	--track: var(--line);
+}
+.cut-editor [data-scrub] {
+	--track: linear-gradient(
+		to right,
+		var(--line) 0 var(--cut-in),
+		var(--accent) var(--cut-in) var(--cut-out),
+		var(--line) var(--cut-out)
+	);
+}
+@media (forced-colors: none) {
+	.cut-editor .cut-trim::-webkit-slider-runnable-track {
+		background: var(--track);
+		height: 4px;
+	}
+	.cut-editor .cut-trim::-webkit-slider-thumb {
+		width: 16px;
+		height: 16px;
+		margin-top: -6px;
+		border: 1px solid var(--bg);
+		box-shadow: none;
+		border-radius: 50%;
+		background: var(--fg);
+	}
+	.cut-editor .cut-trim::-moz-range-track {
+		background: var(--track);
+		height: 4px;
+	}
+	.cut-editor .cut-trim::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		border: 1px solid var(--bg);
+		border-radius: 50%;
+		background: var(--fg);
+	}
+	.cut-editor [data-scrub]::-webkit-slider-thumb {
+		width: 8px;
+		height: 20px;
+		margin-top: -8px;
+		border-radius: 2px;
+	}
+	.cut-editor [data-scrub]::-moz-range-thumb {
+		width: 6px;
+		height: 18px;
+		border-radius: 2px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.cut-modes button {
+		transition:
+			background-color 160ms var(--ease-out, ease-out),
+			color 160ms var(--ease-out, ease-out);
+	}
+}
+.desktop dialog.cut-editor {
+	border-radius: 16px;
+}
+html:not(.desktop) .cut-editor .cut-source {
+	margin-bottom: 12px;
+}
+html:not(.desktop) .cut-source.attached {
+	display: flex;
+	flex-flow: row wrap;
+	align-items: center;
+	justify-content: space-between;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	font: 400 13px / 20px var(--mono);
+}
+html:not(.desktop) .cut-source.attached input {
+	position: absolute;
+	clip-path: inset(50%);
+	width: 1px;
+	height: 1px;
+}
+html:not(.desktop) .cut-source.attached:focus-within::after {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+:root .cut-editor .cut-source.attached::after {
+	content: "Relink video";
+	font:
+		500 13px / 20px system-ui,
+		sans-serif;
+	border: 1px solid var(--edge);
+	color: var(--body);
+	background: transparent;
+	border-radius: 8px;
+	padding: 8px 12px;
+}
+:root .cut-editor .cut-source.attached:hover::after {
+	color: var(--fg);
+	background: var(--inset);
+	border-color: var(--line);
+}
+.desktop .cut-editor .cut-source.attached {
+	font-weight: 400;
+}
+@media (min-width: 875px) {
+	.desktop dialog.cut-editor[open] {
+		gap: 8px 16px;
+	}
+	.desktop .cut-editor .cut-body > section {
+		border-radius: 12px;
+	}
+	.desktop .cut-editor .cut-row {
+		gap: 8px;
+		padding: 8px 0;
+	}
+	.desktop .cut-editor .btn {
+		min-height: 40px;
+		padding: 8px 12px;
+		font-weight: 500;
+	}
+	.desktop .cut-editor .cut-head {
+		padding-bottom: 12px;
+	}
+	.desktop .cut-editor .cut-sequence-head {
+		gap: 12px;
+	}
+	.desktop .cut-editor .cut-sequence-head h3 {
+		margin: 0;
+	}
+	.desktop .cut-editor .cut-sequence-head .cut-total {
+		margin: 0;
+	}
+}
+@media (max-height: 730px) and (min-width: 875px) {
+	.desktop dialog.cut-editor[open] {
+		gap: 4px 12px;
+	}
+	.desktop .cut-editor .cut-head {
+		padding-bottom: 4px;
+	}
+	.desktop .cut-editor .cut-row {
+		padding: 4px 0;
+	}
+}
+@media (max-width: 710px) {
+	.cut-editor video {
+		max-height: 30svh;
+	}
+	dialog.cut-editor[open] {
+		width: calc(100vw - 16px);
+		max-width: none;
+		padding: 12px;
+		border-radius: 12px;
+	}
+	.cut-editor .cut-body {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 20px;
+	}
+	.cut-editor .cut-head {
+		gap: 12px;
+	}
+	.cut-editor .cut-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px 8px;
+	}
+	.cut-editor .cut-row .cut-desc {
+		grid-column: 1 / -1;
+	}
+	.cut-editor .cut-sequence-head .cut-actions {
+		display: grid;
+		width: 100%;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.cut-editor .cut-sequence-head .btn {
+		font-size: 13px;
+		padding-inline: 4px;
+	}
+	.cut-editor .cut-monitor .transport {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+	}
+	.cut-editor .transport [data-scrub] {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		margin: 0;
+	}
+	.cut-editor .cut-monitor .transport .playhead {
+		order: 0;
+		text-align: center;
+		font-size: 12px;
+	}
+	.cut-editor .cut-monitor .transport .btn {
+		min-width: 36px;
+		padding-inline: 4px;
+		font-size: 13px;
+	}
+}
+@media (max-width: 360px) {
+	.cut-editor .cut-sequence-head .cut-actions {
+		grid-template-columns: 1fr;
 	}
 }

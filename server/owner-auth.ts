@@ -1,29 +1,27 @@
-import { createHash, randomBytes } from "node:crypto";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
-const challengeLifetime = 120_000;
 const grantLifetime = 300_000;
 const failedLimit = 5;
 
 export function ownerAuth(
 	db: DatabaseSync,
-	directory: string,
+	directory: string | null,
 	now: () => number,
 ) {
-	const file = join(directory, "owner.sqlite");
+	const file =
+		directory === null ? ":memory:" : join(directory, "owner.sqlite");
 	db.prepare("ATTACH DATABASE ? AS owner_auth").run(file);
-	chmodSync(file, 0o600);
+	if (directory !== null) chmodSync(file, 0o600);
 	db.exec(`
 		CREATE TABLE IF NOT EXISTS owner_auth.binding (
 			slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT NOT NULL
 		);
-		CREATE TABLE IF NOT EXISTS owner_auth.verification (
-			session TEXT PRIMARY KEY, challenge TEXT UNIQUE NOT NULL,
-			code_hash TEXT, deadline INTEGER NOT NULL, verified_until INTEGER NOT NULL DEFAULT 0
-		);
-		CREATE TABLE IF NOT EXISTS owner_auth.failures (
+		CREATE TABLE IF NOT EXISTS owner_auth.password_grants (
+            session TEXT PRIMARY KEY, verified_until INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS owner_auth.failures (
 			slot INTEGER PRIMARY KEY CHECK(slot=1), count INTEGER NOT NULL, until INTEGER NOT NULL
 		);
 		CREATE TABLE IF NOT EXISTS owner_auth.events (
@@ -57,7 +55,7 @@ export function ownerAuth(
 	}
 	function reset() {
 		db.exec(
-			"DELETE FROM owner_auth.verification; DELETE FROM owner_auth.failures",
+			"DELETE FROM owner_auth.password_grants; DELETE FROM owner_auth.failures",
 		);
 	}
 	function revoke() {
@@ -79,90 +77,52 @@ export function ownerAuth(
 		event("owner.designated");
 	}
 
-	function prune() {
-		db.prepare(`DELETE FROM owner_auth.verification WHERE (deadline<=? AND verified_until<=?)
-			OR NOT EXISTS (SELECT 1 FROM main.sessions s JOIN owner_auth.binding b ON b.id=s.user_id WHERE s.digest=verification.session AND s.expires>?)`).run(
-			now(),
-			now(),
-			now(),
-		);
-	}
-	function challenge(session: string) {
-		prune();
-		const row = db
-			.prepare(
-				"SELECT challenge,deadline FROM owner_auth.verification WHERE session=?",
-			)
-			.get(session);
-		if (row && Number(row.deadline) > now()) return String(row.challenge);
-		const value = randomBytes(16).toString("hex");
-		db.prepare(
-			"INSERT OR REPLACE INTO owner_auth.verification(session,challenge,deadline) VALUES(?,?,?)",
-		).run(session, value, now() + challengeLifetime);
-		return value;
-	}
-	function authorize(value: string) {
-		prune();
-		const code = randomBytes(24).toString("base64url");
-		const digest = createHash("sha256").update(code).digest("hex");
-		const matched = db
-			.prepare(`UPDATE owner_auth.verification SET code_hash=?
-			WHERE challenge=? AND deadline>? AND verified_until=0`)
-			.run(digest, value, now());
-		if (!matched.changes)
-			throw Error(
-				"Open a fresh owner verification prompt in your signed-in browser.",
-			);
-		event("owner.code-issued");
-		return code;
-	}
+	// A password grant is never inferred from the email or from an outstanding
+	// approval created by an older host. Check the live binding on every read.
 	function expires(session: string) {
+		const at = now();
 		return Number(
 			db
-				.prepare(
-					"SELECT verified_until FROM owner_auth.verification WHERE session=? AND verified_until>?",
-				)
-				.get(session, now())?.verified_until ?? 0,
+				.prepare(`
+          SELECT min(g.verified_until,s.expires) AS expiry FROM owner_auth.password_grants g
+          JOIN main.sessions s ON g.session=s.digest JOIN owner_auth.binding b ON b.id=s.user_id
+          WHERE g.session=? AND g.verified_until>? AND s.expires>?
+        `)
+				.get(session, at, at)?.expiry ?? 0,
 		);
 	}
-	function verify(session: string, value: unknown, code: unknown): number {
-		const current = db
-			.prepare("SELECT count,until FROM owner_auth.failures WHERE slot=1")
-			.get();
-		if (
-			current &&
-			Number(current.until) > now() &&
-			Number(current.count) >= failedLimit
-		)
-			return 429;
-		const digest =
-			typeof code === "string" && /^[A-Za-z0-9_-]{32}$/.test(code)
-				? createHash("sha256").update(code).digest("hex")
-				: "";
-		const cleared = db
-			.prepare(`UPDATE owner_auth.verification SET code_hash=NULL,deadline=0,verified_until=?
-			WHERE session=? AND challenge=? AND code_hash=? AND deadline>? AND verified_until=0`)
-			.run(
-				now() + grantLifetime,
-				session,
-				typeof value === "string" ? value : "",
-				digest,
-				now(),
-			);
-		if (!cleared.changes) {
-			const continuing = current && Number(current.until) > now();
-			db.prepare(
-				"INSERT OR REPLACE INTO owner_auth.failures VALUES(1,?,?)",
-			).run(
-				continuing ? Number(current.count) + 1 : 1,
-				continuing ? Number(current.until) : now() + grantLifetime,
-			);
-			event("owner.verification-failed");
-			return 403;
-		}
+	function grant(session: string) {
+		const at = now();
+		db.prepare(`DELETE FROM owner_auth.password_grants WHERE verified_until<=?
+          OR NOT EXISTS (SELECT 1 FROM main.sessions s WHERE s.digest=password_grants.session AND s.expires>?)`).run(
+			at,
+			at,
+		);
+		const result = db
+			.prepare(`INSERT INTO owner_auth.password_grants(session,verified_until)
+          SELECT s.digest,? FROM main.sessions s JOIN owner_auth.binding b ON b.id=s.user_id
+          WHERE s.digest=? AND s.expires>?`)
+			.run(at + grantLifetime, session, at);
+		if (!result.changes) throw Error("Owner session unavailable.");
 		db.exec("DELETE FROM owner_auth.failures");
 		event("owner.verified");
-		return 200;
+	}
+	function throttled() {
+		return !!db
+			.prepare(
+				"SELECT 1 FROM owner_auth.failures WHERE slot=1 AND until>? AND count>=?",
+			)
+			.get(now(), failedLimit);
+	}
+	function failed() {
+		const at = now();
+		db.prepare(`INSERT INTO owner_auth.failures VALUES(1,1,?) ON CONFLICT(slot) DO UPDATE SET
+        count=CASE WHEN until>? THEN count+1 ELSE 1 END, until=CASE WHEN until>? THEN until ELSE excluded.until END`).run(
+			at + grantLifetime,
+			at,
+			at,
+		);
+		event("owner.verification-failed");
 	}
 	return {
 		ownerId,
@@ -170,10 +130,10 @@ export function ownerAuth(
 		designate,
 		revoke,
 		reset,
-		challenge,
-		authorize,
 		expires,
-		verify,
+		grant,
+		throttled,
+		failed,
 		event,
 		events,
 	};

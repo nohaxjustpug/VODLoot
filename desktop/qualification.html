@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>VODLoot · Desktop qualification</title>
+<style>
+:root {color-scheme:dark;--ink:#f5f5f7;--muted:#b5b5bf;--line:#36363e;--accent:#b69bff;--ok:#9ce3c7;--stop:#ffbcb2;--mono:ui-monospace,Consolas,monospace}
+* {box-sizing:border-box}
+body {margin:0;background:#0b0b0d;color:var(--ink);font:16px/1.48 system-ui,sans-serif}
+header, main {max-width:1080px;margin:auto;padding:0 clamp(16px,4vw,46px)}
+header {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px auto 40px}
+.brand {display:flex;gap:9px;align-items:center;font:600 20px var(--mono)}
+svg {width:29px}
+small,code,.num {font:600 13px/1.55 var(--mono);font-variant-numeric:slashed-zero;color:var(--accent)}
+small {text-align:right}
+h1 {font-size:clamp(32px,5vw,49px);font-weight:550;letter-spacing:-.032em;line-height:1.04;margin:0 0 16px}
+h2 {font-size:20px;font-weight:550;letter-spacing:-.02em;margin:0 0 12px}
+p {color:var(--muted);margin:0 0 16px}
+strong {color:var(--ink)}
+main {padding-bottom:48px}
+.intro {max-width:720px}
+.layout {display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:32px;align-items:start;margin-top:32px}
+aside {grid-column:2;grid-row:1;position:sticky;top:20px;background:#161619;border:1px solid var(--line);padding:20px;border-radius:12px}
+aside p {font-size:14px}
+#phase {margin:12px 0 6px;font-size:21px;font-weight:700;line-height:1.2}
+#phase[data-kind="hold"],[data-result="failed"] {color:var(--stop)}
+#phase[data-kind="complete"],[data-result="verified"] {color:var(--ok)}
+.track {height:5px;background:#37373f;border-radius:4px;margin-bottom:16px}
+#bar {height:100%;width:0;background:var(--accent);border-radius:4px}
+button,input {font:inherit;color:inherit;background:#1b1b1f;border:1px solid #595963;border-radius:8px;min-height:44px;padding:8px 14px}
+button {font-weight:550;font-size:15px;cursor:pointer}
+button:hover:enabled {border-color:var(--accent);background:#2e293b}
+button:disabled {cursor:default;opacity:.55}
+:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+#export,button[aria-pressed="true"]:not([data-answer]) {background:var(--accent);border-color:var(--accent);color:#15131b}
+#export:hover:enabled {background:#c8b3ff}
+#export {width:100%}
+#saved {margin:12px 0 0}
+#saved:empty {display:none}
+.platforms,.answers,.processors {display:flex;gap:8px}
+.processors {flex-wrap:wrap;margin-bottom:16px}
+.processors button {flex:auto}
+.processors button[aria-pressed=true] {opacity:1}
+.platforms button {flex:1}
+#requirements {margin-top:16px}
+.file {background:#161619;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:20px}
+code {display:block;overflow-wrap:anywhere}
+#expected {margin:6px 0 16px;font-weight:500;color:var(--muted)}
+#file-note {margin:10px 0 0;font-size:15px}
+section {margin-top:32px}
+.num {margin-right:10px}
+.row {border-top:1px solid var(--line);display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 0}
+.answers {flex:none}
+.answers button {min-width:70px}
+button[aria-pressed="true"][data-answer] {opacity:1;color:#131315}
+button[aria-pressed="true"][data-answer="pass"] {background:var(--ok)}
+button[aria-pressed="true"][data-answer="hold"] {background:var(--stop)}
+.stats {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label {display:grid;gap:6px;font-size:14px;color:var(--muted)}
+input {width:100%;min-width:0;color:var(--ink);font:600 16px var(--mono)}
+input:invalid:not(:placeholder-shown) {border-color:var(--stop)}
+#restart {margin-top:24px}
+#confirm {margin-top:20px}
+#confirm button {margin:0 8px 10px 0}
+@media(max-width:820px) {
+.layout {display:flex;flex-direction:column;gap:24px}
+article,aside {width:100%;min-width:0}
+aside {position:static}
+header {margin:20px auto 32px}
+}
+@media(max-width:570px) {
+.row {align-items:stretch;flex-direction:column;gap:10px}
+.answers button {flex:1}
+.stats {grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><svg aria-hidden="true" viewBox="0 0 64 64" fill="#B69BFF"><path d="M1 5h16l7 19-10 16zM41 3h22L40 28h13L18 62l9-23H18z"/></svg>VODLoot</span>
+  <small>INTERNAL / 0.2.6</small>
+</header>
+<main>
+<h1>First install</h1>
+<p class="intro">Check one release on a clean computer. This offline worksheet never opens or uploads the installer. Save your report before closing the tab. Use a separate report for each computer.</p>
+<p class="intro"><strong>Stop on any security warning or administrator request.</strong> Keep protections enabled. Mark Hold and save the report. Only run the hosted steps after approval with a controlled tester account.</p>
+<noscript>This worksheet requires JavaScript in an approved browser. Leave protections enabled.</noscript>
+<div class="layout">
+<aside>
+ <div id="counter" class="num"></div>
+ <div id="phase" role="status"></div>
+ <div class="track" aria-hidden="true"><div id="bar"></div></div>
+ <p id="next"></p>
+ <button id="export">Save report</button>
+ <p id="saved" role="status"></p>
+ <button id="restart">New check</button>
+ <div id="confirm" hidden>
+  <p>Clear this run? Unsaved observations will be lost.</p>
+  <button id="retain">Keep</button><button id="clear">Clear</button>
+ </div>
+</aside>
+<article>
+ <h2 id="build">Choose your build</h2>
+ <div class="platforms" role="group" aria-label="Release platform">
+   <button data-platform="mac">Mac</button><button data-platform="windows">Windows</button>
+ </div>
+ <p id="requirements"></p>
+ <div class="file">
+  <code id="candidate"></code>
+  <code id="expected"></code>
+  <button id="pick">Check installer</button>
+  <input id="file" type="file" hidden>
+  <p id="file-note" role="status"></p>
+ </div>
+ <div id="checks"></div>
+ <section>
+  <h2>Measurements</h2>
+  <p id="measurement-note">Choose the processor family and enter the system version. Use elapsed seconds for the 30-minute source and its exports. Record measured values only.</p>
+  <div class="processors" id="processors" role="group" aria-label="Processor family"></div>
+  <div class="stats" id="metrics"></div>
+ </section>
+</article>
+</div>
+</main>
+<script>
+"use strict";
+const versions = {
+  mac: {
+    name:"VODLoot-0.2.6-arm64.dmg", bytes:459657843,
+    sha256:"15abcbeac206c88d8b6a5bc0aa633b89d136ef416f617768bd98184643b5f9d4",
+    requirements:"Apple silicon with macOS 14 or later. Use a private APFS profile. Your Mac login protects the encrypted workspace. FileVault is recommended. This build has an ad hoc signature and lacks Apple notarization.",
+    install:"Drag VODLoot to Applications, eject the disk image and open from Applications.",
+    remove:"Quit VODLoot. Move VODLoot from Applications to the Trash. Keep the saved workspace intact.",
+    controls:"Check the integrated window controls, dragging, full screen, menus and keyboard navigation."
+  },
+  windows: {
+    name:"VODLoot-0.2.6-x64.exe", bytes:437538952,
+    sha256:"c022cb02575d1f85184db6de21d9d1e3edd8eb25296213e1ba2d1159878fc00d",
+    requirements:"Windows 11 x64 on Intel or AMD. Use a private NTFS profile. Your Windows login protects the encrypted workspace. Device Encryption or BitLocker is recommended. Setup is unsigned.",
+    install:"Run Setup under your standard account and launch VODLoot Beta from Start.",
+    remove:"Quit VODLoot. Reopen Setup, choose Uninstall and confirm. You can also remove VODLoot Beta in Settings → Apps → Installed apps. Keep the saved workspace intact.",
+    controls:"Check 100% and 150% scaling, window controls, dragging, menus and keyboard navigation."
+  }
+};
+const trial = document.documentElement.dataset.trial;
+const steps = trial ? [
+ ["Access",[
+   ["computer","Use a clean standard account on a supported computer. Plan for 4 GiB free after installation, plus media and export space."],
+ ]],
+ ["Installation",[
+   ["install",null],["controls",null],
+   ["trial","Choose Continue with Trial. Leave Connect account for the hosted test."],
+ ]],
+ ["Local editing",[
+   ["sample","Open the sample and save a suggestion."],
+   ["analysis","Transcribe a short spoken recording you own. Check progress, timestamps and playback."],
+   ["export","Trim a clip, export an MP4 before closing and play it with audio."],
+   ["save","Save your trim, then quit and reopen VODLoot under the same login. Confirm the saved project and trim remain."],
+   ["remove",null],
+ ]]
+] : [
+ ["Access",[
+   ["computer","Use a clean standard account on a supported computer. Plan for 4 GiB free after installation, plus media and export space."],
+   ["grant","Use a private one-time link with the invited address. Confirm Tester · Free Pro without a card or access to the owner dashboard."],
+   ["download","Download through the approved account site in a normal browser. Check that no warnings appear and verify the file in Desktop."],
+ ]],
+ ["Installation",[
+   ["install",null],["controls",null],
+   ["pair","Choose Connect account. Check the address and matching codes, approve only your device and confirm Pro appears automatically."],
+ ]],
+ ["Editing",[
+   ["sample","Open the sample and save a suggestion. Try a short original spoken recording."],
+   ["analysis","Import an authorized 30-minute recording. Verify progress, timestamps and highlight playback."],
+   ["save","Save two trims and confirm they survive a restart. Record a sample post in Intel Lite."],
+   ["export","Play a single clip and a sequence MP4. Check both cuts and their audio."],
+ ]],
+ ["Return visit",[
+   ["offline","Reopen offline before expiry. Reconnect and confirm license renewal."],
+   ["privacy","With synthetic information only, share then withdraw feedback. Confirm removal."],
+   ["relink","Unlink and reconnect this computer. Confirm the local projects remain."],
+   ["remove",null],
+   ["reinstall","Reinstall from the same checked release and confirm the projects remain."],
+   ["revoke","Have the operator end the test. Confirm both downloads are denied and Trial returns on refresh."],
+ ]]
+];
+const measurements = [
+ ["ramGiB","Memory (GiB)",1,4096],
+ ["analysisSeconds","Analysis (s)",0.01,86400],
+ ["singleSeconds","Single clip (s)",0.01,86400],
+ trial?["sourceSeconds","Recording (s)",0.01,1800]:["sequenceSeconds","Sequence (s)",0.01,86400]
+];
+const byId = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+let platform, answers, fileStatus, checking, started, edited, processor;
+function initialize(key) {
+ platform=key;
+ const version=versions[key];
+ started=new Date().toISOString();
+ answers={};
+ processor=null;
+ fileStatus="pending";
+ checking=false;
+ edited=false;
+ byId("confirm").hidden=true;
+ byId("restart").hidden=false;
+ byId("saved").textContent="";
+ byId("requirements").textContent=version.requirements;
+ byId("candidate").textContent=version.name;
+ byId("expected").textContent="SHA-256 "+version.sha256;
+ byId("file").accept=key==="mac"?".dmg":".exe";
+ byId("file").value="";
+ byId("file-note").textContent="A match confirms the file contents only. It cannot establish a trusted publisher.";
+ byId("file-note").dataset.result="pending";
+ byId("checks").innerHTML=steps.map(([title,items],index)=>`<section>
+   <h2><span class="num">0${index+1}</span>${title}</h2>
+   ${items.map(([id,text])=>{
+     answers[id]="pending";
+     return `<div class="row"><span id="step-${id}">${text||version[id]}</span>
+       <div class="answers" role="group" aria-labelledby="step-${id}">
+       <button data-step="${id}" data-answer="pass">Pass</button>
+       <button data-step="${id}" data-answer="hold">Hold</button></div></div>`;
+   }).join("")}
+ </section>`).join("");
+ const mac=key==="mac";
+ byId("processors").innerHTML=(mac?["M1","M2","M3","M4","M5 or later"]:["Intel x64","AMD x64"]).map(cpu=>
+   `<button data-cpu="${cpu}">${cpu}</button>`).join("");
+ byId("metrics").innerHTML=`<label>${mac?"macOS version":"Windows 11 build"}<input id="osVersion" type="text" maxlength="11" placeholder="${mac?"e.g. 14.0":"e.g. 26100"}" autocomplete="off" spellcheck="false"></label>`+measurements.map(([id,label,min,max])=>
+   `<label>${label}<input type="number" id="${id}" inputmode="decimal" step="any" min="${min}" max="${max}" placeholder="—" autocomplete="off"></label>`).join("");
+ byId("osVersion").pattern=mac?"(1[4-9]|[2-9][0-9])([.][0-9]{1,3}){0,2}":"[0-9]{5}([.][0-9]{1,5})?";
+ update();
+}
+function inspect() {
+ const pending=Object.keys(answers).filter(k=>answers[k]==="pending");
+ const held=Object.keys(answers).find(k=>answers[k]==="hold");
+ const values=Object.fromEntries(measurements.map(([id])=>{
+   const el=byId(id);
+   return [id, el.validity.valid && Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : null];
+ }));
+ const matched=fileStatus==="verified";
+ const blocked=held || !["verified","pending"].includes(fileStatus);
+ const os=byId("osVersion");
+ values.osVersion=os.value && os.validity.valid?os.value:null;
+ values.processor=processor;
+ const recorded=Object.values(values).every(v=>v!==null);
+ const state=blocked?"hold":matched && !pending.length && recorded?"complete":"pending";
+ return {state,values,pending,held,matched,recorded};
+}
+function update() {
+ const {state,pending,held,matched,recorded}=inspect();
+ const locked=state==="hold" || checking;
+ const total=Object.keys(answers).length+1;
+ const passed=Object.values(answers).filter(a=>a==="pass").length+Number(matched);
+ byId("phase").textContent=checking?"Checking file…":state==="hold"?"Stop this run":state==="complete"?(trial?"Trial recorded":"Ready for review"):"Checks pending";
+ byId("phase").dataset.kind=state;
+ byId("counter").textContent=`${passed} / ${total} CHECKS PASSED`;
+ byId("bar").style.width=`${100*passed/total}%`;
+ byId("next").textContent=state==="hold"?"Save the report. Leave safeguards on. Start a fresh check only after resolving the issue.":
+  state==="complete"?(trial?"Save your report. Hosted download, activation and release approval are still pending.":"Manual checks recorded. Operator review and release approval are still required."):
+  !matched?"Use the official file for this release. Keep the installer closed until all access checks and the file check pass.":
+  pending.length? "Record only what you observe. Use Hold for any failed or blocked step.":
+  !recorded?"Add the missing measurements.":"";
+ byId("pick").disabled=locked || matched;
+ byId("export").disabled=checking;
+ byId("restart").disabled=checking;
+ all("[data-platform]").forEach(btn=>{
+   btn.setAttribute("aria-pressed",String(btn.dataset.platform===platform));
+   btn.disabled=checking || edited;
+ });
+ const ready=matched && steps[0][1].every(([id])=>answers[id]==="pass");
+ all("[data-step]").forEach(btn=>{
+   const {step,answer}=btn.dataset;
+   const canPass=pending[0]===step && (steps[0][1].some(([id])=>id===step) || ready);
+   btn.disabled=locked || answers[step]!=="pending" || (answer==="pass" && !canPass);
+   btn.setAttribute("aria-pressed",String(answers[step]===answer));
+ });
+ all("[data-cpu]").forEach(el=>{
+   el.setAttribute("aria-pressed",String(el.dataset.cpu===processor));
+   el.disabled=locked;
+ });
+ all("#metrics input").forEach(el=>el.disabled=locked);
+}
+all("[data-platform]").forEach(btn=>btn.onclick=()=>initialize(btn.dataset.platform));
+byId("checks").onclick=event=>{
+ const button=event.target.closest("[data-step]");
+ if(!button || button.disabled) return;
+ edited=true;
+ answers[button.dataset.step]=button.dataset.answer;
+ byId("saved").textContent="";
+ update();
+ if (button.dataset.answer==="hold") byId("export").focus();
+};
+byId("metrics").oninput=()=>{edited=true;byId("saved").textContent="";update()};
+byId("processors").onclick=event=>{
+ const button=event.target.closest("[data-cpu]");
+ if(!button || button.disabled)return;
+ processor=button.dataset.cpu;
+ edited=true;
+ byId("saved").textContent="";
+ update();
+};
+byId("pick").onclick=()=>byId("file").click();
+byId("file").onchange=async()=>{
+ const file=byId("file").files[0];
+ if(!file || checking || inspect().state==="hold" || fileStatus!=="pending")return;
+ checking=true;
+ edited=true;
+ byId("saved").textContent="";
+ byId("confirm").hidden=true;
+ byId("restart").hidden=false;
+ byId("file-note").textContent="Checking size and SHA-256 locally…";
+ update();
+ const version=versions[platform];
+ try {
+   if(file.name!==version.name || file.size!==version.bytes) fileStatus="wrong-name-or-size";
+   else {
+     const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+     const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+     fileStatus=hex===version.sha256?"verified":"mismatch";
+   }
+ } catch {fileStatus="unavailable"}
+ byId("file").value="";
+ checking=false;
+ byId("file-note").dataset.result=fileStatus==="verified"?"verified":"failed";
+ byId("file-note").textContent=fileStatus==="verified"?"File matched. Stop on any browser or system warning.":
+  fileStatus==="unavailable"?"Unable to verify locally. Keep the installer closed.":"File mismatch. Do not open this installer.";
+ update();
+};
+byId("export").onclick=()=>{
+ const {state,values}=inspect();
+ const report={
+   format:"vodloot-qualification-v1", started, saved:new Date().toISOString(),
+   platform, expected:versions[platform].name, expectedSha256:versions[platform].sha256,
+   mode:trial?"offline-trial":"hosted", fileCheck:fileStatus, manualChecks:answers, measurements:values,
+   review:trial && state==="complete"?"trial-only":state
+ };
+ const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)+"\n"],{type:"application/json"}));
+ const link=document.createElement("a");
+ link.href=url;
+ link.download=`VODLoot-0.2.6-${platform}-${report.mode}-${report.review}.json`;
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
+ byId("saved").textContent="Report prepared. Check your browser downloads.";
+};
+byId("restart").onclick=()=>{
+ byId("restart").hidden=true;
+ byId("confirm").hidden=false;
+ byId("retain").focus();
+};
+byId("retain").onclick=()=>{
+ byId("confirm").hidden=true;
+ byId("restart").hidden=false;
+ byId("restart").focus();
+};
+byId("clear").onclick=()=>{initialize(platform);byId("pick").focus()};
+if(trial){
+ byId("build").textContent=trial==="mac"?"Mac · Apple silicon":"Windows 11 · x64";
+ document.querySelector(".platforms").remove();
+ document.querySelector("h1").textContent="Offline Trial";
+ document.querySelectorAll(".intro")[1].innerHTML="<strong>Stop on any security warning, file mismatch or administrator request.</strong> Keep protections enabled. Mark Hold and save your report. Hosted download and activation remain untested.";
+ byId("measurement-note").textContent="Choose your processor and enter the system version. Record the duration of your short spoken recording and elapsed seconds for analysis and export.";
+}
+initialize(trial||"mac");
+</script>
+</body>
+</html>

@@ -1,5 +1,23 @@
 # VODLoot design reference
 
+## Interface review · 29 December 2026
+
+Use these working notes alongside the founder’s Reel. They adapt the review process from [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), to VODLoot. The founder specifically wants the existing colors.
+
+| Direction | Application |
+| --- | --- |
+| Product | Clippers turn long recordings into highlights they can review and edit locally. |
+| Character | Precise, quiet, hands-on. |
+| Setting | A graphite editing desk with a monitor, transport controls and a time ruler. |
+| Emphasis | Give color to the selected range and the next action. Let the footage carry the editor. |
+| Signature | Pair the V bolt with real, aligned timecodes and selection edges. |
+
+The initial review found heavy headings and letter spacing competing with transcript text on the landing pages, repeated labels on the desktop, a dotted import surface, tiny ruler targets in Radar, misaligned secondary controls in the library, oversized phone export controls, and too much emphasis on secondary statistics and account metadata. Keep the Pro crown and distinguish active controls without a glow.
+
+For future reviews, open the actual screens at phone and laptop widths. Align related controls on a four-pixel rhythm. Check the neutral surfaces, icon weights, wording, type scale, layout, focus details, footage and movement in that order. Verify actual data, text wrapping, reduced motion, zoom, native caption clearance, and keyboard access. Keep operating system controls functional. Never put private workspace material into marketing previews.
+
+The founder also shared [this short-form Reel](https://www.instagram.com/reel/DfqOgGco3yg/?knvt=djQ2bDRrY3h1dTZv). Playback and a transcript were unavailable for review. Treat it as a pending reference. The [editor](SHORT-FORM.md) uses footage stills to identify choices, in-context preview and controls for framing, loop start and captions.
+
 The founder selected [Charles Liu’s design polish reel](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) for the website and product. The reel compares small implementation choices. Its examples use several different brands. Apply each lesson using VODLoot’s own typography, near-black surfaces, Ultraviolet accent and transcript content.
 
 ## VODLoot visual identity
@@ -59,3 +77,11 @@ Use the [design reel](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTByd
 - Reveal a section once as it comes into view. Use 9–14 px of travel and a short stagger for related items. Leave scrolling, focus, and history under browser control. Draw the real intervals on the sample timeline. Keep the selected range and both markers together.
 - In the workspace, keep page transitions brief and anchor them to the destination. Show a save at its bookmark and a reorder at the changed rows. Keep routine refreshes still. Use measured progress for work in flight.
 - Respect reduced motion throughout, including jumps to timeline choices. Keep content readable without animation or observation. Scroll-driven details and page crossfades depend on browser support. Check touch, keyboard, desktop, narrow screens and the motion preference while a transition is running.
+
+## Controls across desktop, web and marketing
+
+The founder wants substantial controls that belong to VODLoot. Use [controls.css](src/controls.css) for form states and [workspace.css](desktop/workspace.css) for desktop density. Use the [standing reel](https://www.instagram.com/reel/Dg2mDu4Rx75/?lqvp=MThiMTBydTE4Nzhueg==) guidance on legibility, grouped controls and focus.
+
+- Aim for 42 px fields, 40 px desktop actions, 38 px compact editing actions and at least 44 px primary touch actions. Use readable medium-weight labels, graphite fills, clearly visible edges, 7 px rounding and ultraviolet accents. Avoid narrow default gray buttons.
+- Inspect the opened menu as well as the closed field. Use the custom chevron, checked row, clear focus ring and whole-row hover. Keep the underlying select for keyboard input and accessible names. Browsers without customizable pickers can show the platform option list. Preserve high-contrast overrides and system Open and Save dialogs.
+- Check search, clearing, upload, permission checkbox, numeric entry, disabled actions, slider handles, playback, progress, error and retry states with a keyboard and pointer. Try long text, a compact laptop and narrow mobile widths. Keep the selected filename visible and the trim controls beside the monitor when space allows.

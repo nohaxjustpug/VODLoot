@@ -10,6 +10,7 @@ import {
 	starterRecordingMinutes,
 	trialMonthlyMinutes,
 } from "../src/recording-limits.ts";
+import type { LocalLicense } from "./licensing.ts";
 import { type StripeState, stripeProvider } from "./stripe-test.ts";
 
 export const billingSchema = `
@@ -89,6 +90,7 @@ export function billingStore(
 	mode: string = process.env.FIRSTCUT_BILLING ?? "off",
 	provider?: Provider,
 	isOwner: (id: string) => boolean = () => false,
+	localAccess?: LocalLicense["current"],
 ) {
 	if (mode !== "off" && mode !== "local" && mode !== "stripe-test")
 		throw Error("FIRSTCUT_BILLING must be off, local or stripe-test.");
@@ -102,6 +104,18 @@ export function billingStore(
 	}
 	const tester = db.prepare("SELECT 1 FROM tester_grants WHERE user_id=?");
 	function view(id: string) {
+		if (localAccess) {
+			const local = localAccess();
+			return {
+				mode: mode as Mode,
+				plan: local?.plan ?? "trial",
+				status: "active" as const,
+				endsAt: local?.expiresAt ?? null,
+				revision: 0,
+				tester: local?.source === "tester",
+				ownerAccess: false as const,
+			};
+		}
 		if (isOwner(id))
 			return {
 				mode: mode as Mode,
@@ -446,6 +460,7 @@ export function billingStore(
 		});
 	}
 	return {
+		mode,
 		enabled: mode !== "off",
 		view,
 		change,

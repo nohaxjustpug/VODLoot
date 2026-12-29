@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
+import { assertWindowsStorage } from "./windows-storage.ts";
 
 // Linux rehearsal supports a filesystem mounted directly on a LUKS mapping.
 // No operator flag or forwarded header can substitute for the kernel device identity.
@@ -39,6 +40,10 @@ function verifyLinux(path: string) {
 
 /** Resolve the actual backing device, including paths reached through APFS firmlinks. */
 export function assertEncryptedVolume(directory: string): void {
+	if (process.platform === "win32") {
+		assertWindowsStorage(directory);
+		return;
+	}
 	if (process.platform === "linux") {
 		verifyLinux(directory);
 		return;

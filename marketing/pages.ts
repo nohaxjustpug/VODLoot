@@ -30,34 +30,50 @@ const range = (m: { start_ms: number; end_ms: number }) =>
 const brand =
 	'<a class="logo" href="/" aria-label="VODLoot home"><img src="/vodloot.svg" alt="" width="34" height="34">VODLoot</a>';
 
+// The three bracketed cuts and the excerpt come from the original WebVTT.
+// The ruler measures elapsed time. Gaps in speech stay empty.
 function track(selected: number) {
 	const m = picks[selected];
-	const block = (c: (typeof cues)[number]) =>
-		`<rect x="${(500 * c.start_ms) / duration}" y="8" width="${(500 * (c.end_ms - c.start_ms)) / duration - 2}" height="26"/>`;
-	return `<svg class="track" viewBox="0 0 500 42" preserveAspectRatio="none" aria-hidden="true">
- <g fill="#434149">${cues.map(block).join("")}</g>
- <g class="cut-range" fill="var(--accent)">
- ${cues
-		.filter((c) => m.evidence.includes(c.id))
-		.map(block)
-		.join("")}
- <path d="M${(500 * m.start_ms) / duration + 1} 0v42 M${(500 * m.end_ms) / duration - 3} 0v42" stroke="var(--accent-hover)" stroke-width="2"/></g></svg>`;
+	const x = (time: number) => 2 + (496 * time) / duration;
+	const marks = Array.from(
+		{ length: 51 },
+		(_, i) => `M${x((i * duration) / 50)} 0v${i % 10 ? 4 : 9}`,
+	);
+	const left = x(m.start_ms);
+	const right = x(m.end_ms);
+	const blocks = cues.map((c) => {
+		const index = m.evidence.indexOf(c.id);
+		const fill =
+			index === 1
+				? "var(--accent)"
+				: index >= 0
+					? "var(--selection-line)"
+					: "var(--edge)";
+		return `<rect fill="${fill}" x="${x(c.start_ms) + 2}" y="20" rx="2" width="${x(c.end_ms) - x(c.start_ms) - 4}" height="28"/>`;
+	});
+	return `<div class="spread ruler" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<span>${stamp((i * duration) / 5)}</span>`).join("")}</div>
+	<svg class="track" viewBox="0 0 500 56" preserveAspectRatio="none" aria-hidden="true">
+	<path d="${marks.join("")}" stroke="var(--muted)" vector-effect="non-scaling-stroke"/>
+	${blocks.join("")}
+	<g class="cut-range" fill="none" stroke="var(--accent)" stroke-width="2">
+	<path d="M${left + 6} 15h-6v38h6M${right - 6} 15h6v38h-6"/>
+	</g></svg>`;
 }
 function demo() {
 	return `<section class="desk" aria-label="Sample transcript" id="sample">
     <div class="deskbody">
-    <div class="spread"><span class="mono light">Radar / Sample</span><span class="muted mono">WEBVTT</span></div>
+    <div class="spread"><span class="mono light">Radar / Sample</span><span class="muted mono">WebVTT · ${stamp(duration)}</span></div>
     <h2>The midnight repair club</h2>
     <div aria-live="polite">${picks
 			.map((m, i) => {
 				const cue = cues.find((c) => c.id === m.evidence[1]);
 				if (!cue) throw Error("Sample cut needs an excerpt.");
-				return `<div data-cue ${i ? "hidden" : ""}>${track(i)}<div class="spread ruler"><span>00:00</span><span>${stamp(duration)}</span></div>
+				return `<div data-cue ${i ? "hidden" : ""}>${track(i)}
      <div class="excerpt"><span class="time">${range(cue)}</span><blockquote>${escapeHTML(cue.text)}</blockquote></div></div>`;
 			})
 			.join("")}</div>
     </div>
-    <div class="spread sub"><span>Suggested cuts</span><span>Length</span></div>
+    <div class="spread sub"><span>Suggested cuts · ${picks.length}</span><span>Length</span></div>
     ${picks.map((m, i) => `<button type="button" data-pick="${i}" aria-pressed="${i === 0}"><span class="time">${stamp(m.start_ms)}</span><span>${escapeHTML(m.title)}</span><span class="muted">${(m.end_ms - m.start_ms) / 1000}s</span></button>`).join("")}
     <div class="deskbody read"><button class="textlink" type="button" data-open>Read sample cut ${arrow}</button></div>
  </section>
@@ -90,23 +106,23 @@ const home = (app = false) => `<div class="hero">
  <section class="lead">
  <p class="mono light">The stream ended. The hunt starts now.</p>
  <h1>Stop watching hours of footage to find <em>one moment.</em></h1>
- <p class="intro">Find highlights in streams and podcasts you have permission to clip. VODLoot transcribes the audio, ranks moments and exports your picks on your computer.</p>
+ <p class="intro">VODLoot finds highlights in long streams and podcasts. Check the transcript, trim the clip and export it on your computer.</p>
  <div class="actions">${primary(app)}<button type="button" class="secondary" data-open>Explore sample</button></div>
- <p class="caption">Invited testers get Pro for free. No card required. Beta details for <a href="/download.html#windows">Windows</a> and <a href="/download.html#mac">Mac</a>.</p>
+ <p class="caption">Invited testers get Pro free on <a href="/download.html#windows">Windows</a> and <a href="/download.html#mac">Mac</a>. No card required.</p>
  </section>${demo()}</div>
- <section id="workflow" class="workflow"><div><p class="mono light">How it works</p><h2>From source to shortlist.</h2></div>
+ <section id="workflow" class="workflow"><div><p class="mono light">How it works</p><h2>From recording to final cut</h2></div>
  <ol>${[
 		[
 			"Find the moment",
-			"Bring a recording you have permission to use, or import a timed transcript. Radar ranks passages by what was said and shows the surrounding lines.",
+			"Import a recording or timed transcript you have permission to use. Radar ranks passages and shows the lines around each suggestion.",
 		],
 		[
 			"Make the cut",
-			"Save picks in Vault, set the in and out points, then arrange clips from one recording. Save one clip or the whole sequence as an MP4, or take the timestamps into your editor.",
+			"Save picks in Vault, then trim and arrange clips from one recording. Export a clip or sequence as MP4, MOV, WebM or MKV, or take the timestamps into your editor.",
 		],
 		[
 			"Compare the results",
-			"With Pro, enter your post metrics in Intel Lite. Compare views, engagement and retention side by side. You choose what to try next.",
+			"On Pro, enter your post metrics in Intel Lite to compare views, engagement and retention across clips.",
 		],
  ]
 		.map(
@@ -114,15 +130,15 @@ const home = (app = false) => `<div class="hero">
 				`<li><span class="time">0${i + 1}</span><div><h3>${label}</h3><p>${body}</p></div></li>`,
 		)
 		.join("")}</ol></section>
- <section class="paths"><h2>Get involved.</h2>
+ <section class="paths"><h2>Get involved</h2>
  <a href="/testers.html"><span>Test VODLoot</span><span>Try a real edit with free Pro access and tell us what you’d change.</span>${arrow}</a>
  <a href="/affiliates.html"><span>Future affiliates</span><span>Share editing tips with an audience? Get the referral details when they’re ready.</span>${arrow}</a></section>
  ${planSummary("/pricing.html")}`;
 
 const pricing = (
 	app = false,
-) => `<section class="page"><p class="mono light">Plans / USD</p><h1>Plans and pricing.</h1>
-<p class="intro">Invited testers get Pro for free. Paid subscriptions are planned and unavailable for purchase today.</p>
+) => `<section class="page"><p class="mono light">Plans / USD</p><h1>Plans and pricing</h1>
+<p class="intro">Invited testers get Pro for free. These are planned monthly prices. Paid subscriptions aren’t open yet.</p>
 <div class="prices">${[offers.pro, offers.starter, { name: "Trial", price: "$0", recording: maxRecordingMinutes, monthly: trialMonthlyMinutes, description: "Try the full clipping workflow on shorter recordings." }].map((o, i) => `<section class="offer ${!i ? "featured" : ""}"><h2>${o.name}${!i ? proCrown : ""}</h2><p class="money"><strong>${o.price}</strong> ${i === 2 ? "No card required" : "USD / month"}</p><p>${o.description}</p><dl><dt>Per recording</dt><dd>${o.recording} min</dd><dt>Per month</dt><dd>${o.monthly.toLocaleString("en-US")} min</dd></dl></section>`).join("")}</div>
 <div class="measure"><h2>What’s included</h2><p>Every plan includes English transcription, Radar, Vault and clip exports. The source file limit is ${recordingSizeLabel}. Each workspace can save up to 20 projects and 32 MiB of project records. Transcription minutes reset on the first of each month at 00:00 UTC. Changing plans preserves usage for that month.</p>
 <p>Pro adds Intel Lite for manually tracking published clips. The <a href="/download.html">Windows and Mac previews</a> use your web account to check access. When free tester access ends, your account returns to Trial. You won’t be charged.</p>
@@ -145,7 +161,7 @@ function articles(contact: string) {
  <p>In the app, go to <strong>Settings → Write feedback</strong>. Tell us what you hoped to find, what Radar missed, or where an export got stuck. Leave out names, links and private footage details. Choose <strong>Download answers</strong> to keep a copy or <strong>Share with owner</strong> to send feedback. Sharing a usage summary is optional.</p>
  <p>To withdraw feedback and usage summaries, open <strong>Desktop → Shared feedback and usage → Remove shared data</strong> in your web account.</p>
  <h2>Recording or export trouble</h2>
- <p>Use a file with clear English speech. Check <strong>Settings → Recent recording imports</strong> before trying again. For video exports, reattach the original file if you reopened your project. A transcript alone can provide timestamps, but it has no video to export.</p>
+ <p>Use a file with clear English speech. Check <strong>Settings → Recent recording imports</strong> before trying again. Keep your original video in place. If you moved it, select it again in the editor. A transcript alone supplies timestamps. To export a video, you need the matching recording.</p><p>For QuickTime Player, choose <strong>Export as → MOV · QuickTime</strong> in the editor. Open <strong>Settings → Replay quick tour</strong> to revisit the desktop walkthrough.</p>
  <h2 id="contact">Contact VODLoot</h2><p>${contact}</p>
  <p>Include the affected feature, app or browser version, approximate time and any error message. For content concerns, describe what you own and identify the material. For billing questions, include the charge date and amount. Never send passwords, invitation links, activation codes, card details or identity documents.</p>
  <p><a href="/billing.html">Billing and refunds</a> · <a href="/privacy.html">Data and deletion</a></p>`,
@@ -217,7 +233,16 @@ export function pages(details?: PublicDetails) {
  <meta property="og:site_name" content="VODLoot"><meta property="og:type" content="website"><meta property="og:title" content="VODLoot · ${file === "index.html" ? "The stream ended. The hunt starts now." : label}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${url ?? ""}/vodloot-preview.png"><meta property="og:image:alt" content="The VODLoot sample transcript and highlight timeline"><meta name="twitter:card" content="summary_large_image">
  ${program ? '<script defer src="/interest.js"></script>' : ""}<link rel="icon" href="/vodloot.svg"><link rel="apple-touch-icon" href="/vodloot-icon.png"><link rel="stylesheet" href="/site.css"><script type="module" src="/motion.js"></script>${file === "index.html" ? '<script defer src="/demo.js"></script>' : ""}</head>
  <body><a class="skip" href="#main">Skip to content</a>
- <header>${brand}<nav aria-label="Main"><a href="/#workflow">Workflow</a><a href="/download.html"${file === "download.html" ? ' aria-current="page"' : ""}>Download</a><a href="/pricing.html">Pricing</a><a href="/affiliates.html">Affiliates</a></nav>${cta}</header>
+ <header>${brand}<nav aria-label="Main"><a href="/#workflow">Workflow</a>${[
+		"Download",
+		"Pricing",
+		"Affiliates",
+ ]
+		.map((label) => {
+			const path = `${label.toLowerCase()}.html`;
+			return `<a href="/${path}"${file === path ? ' aria-current="page"' : ""}>${label}</a>`;
+		})
+		.join("")}</nav>${cta}</header>
  <main id="main">${body}</main>
  <footer>${brand}<nav aria-label="Information"><a href="/download.html">Download</a><a href="/testers.html">Testers</a><a href="/affiliates.html">Affiliates</a><a href="/pricing.html">Pricing</a><a href="/support.html#contact">Support</a><a href="/billing.html">Billing &amp; refunds</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
  ${details ? "" : "<small>Private preview · Policies pending review</small>"}</footer></body></html>`,
@@ -245,12 +270,26 @@ export function pages(details?: PublicDetails) {
 		const { title, description, body } = programPage(name, details?.email);
 		add(`${name}.html`, title, description, body);
 	}
-	for (const [file, [title, desc, copy]] of Object.entries(articles(contact)))
+	for (const [file, [title, desc, copy]] of Object.entries(articles(contact))) {
+		// Preserve existing support links and generate local links for the
+		// remaining headings from these static, plain-text policy sections.
+		const links: string[] = [];
+		const article = copy.replace(
+			/<h2(?: id="([^"]+)")?>([^<]+)<\/h2>/g,
+			(_, existing, heading: string) => {
+				const id =
+					existing || heading.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+				links.push(`<a href="#${id}">${heading}</a>`);
+				return `<h2 id="${id}">${heading}</h2>`;
+			},
+		);
 		add(
 			file,
 			title,
 			desc,
-			`<article class="page measure"><p class="mono light">VODLoot / ${details ? `Updated ${escapeHTML(details.reviewed)}` : "Preview"}</p><h1>${title}</h1><p class="intro">${desc}</p>${copy}</article>`,
+			`<article class="page measure guide"><p class="mono light">VODLoot / ${details ? `Updated ${escapeHTML(details.reviewed)}` : "Preview"}</p><h1>${title}</h1><p class="intro">${desc}</p>
+			<div class="guide-body"><nav aria-label="On this page">${links.join("")}</nav><div>${article}</div></div></article>`,
 		);
+	}
 	return result;
 }

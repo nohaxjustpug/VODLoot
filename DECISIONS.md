@@ -1,5 +1,90 @@
 # Decisions
 
+## Separate owner and tester deliveries · 29 December 2026
+
+The founder approved syncing source, publishing the marketing changes and switching the private download to Mac and Windows 0.2.6 within the existing window. Keep the app tour focused on editing. Omit the dashboard image entirely from the offline review. The public repository may contain only redistributable assets, reusable code and non-sensitive documentation. Keep machine-specific operations, credentials, footage supplied for private testing and generated installers off GitHub. Use the standard library for both tester packages. A tester application records interest. Only an approved single-use invitation can grant complimentary Pro.
+
+## Local desktop 0.2.6 and website review · 29 December 2026
+
+Keep VODLoot’s bolt, Pro crown, graphite, ultraviolet and native window controls. Apply [the founder’s interface references](DESIGN.md) to every product surface. Use positions from the actual transcript for the time ruler and selection. Highlight the active cut with both a label and a marker. Preserve keyboard use, visible focus and reduced motion. The guides show only the original sample with a simulated tester account. Keep the web assets local and rebuild the separately versioned owner installers. Never promote the private download via a page-only update script that pins the previous asset set.
+
+## Local desktop 0.2.5 · 29 December 2026
+
+An original test recording reproduced an Apple playback failure using the prior AVC sample entry. A generic MP4 fallback could also select Opus. The founder’s failed movie was unavailable for diagnosis. Request AVC with avc1 and AAC for the default MP4 and for QuickTime MOV, validate the actual tracks and write the movie index with the existing media library. No silent codec fallback or additional encoding pass. Make supported HEVC and VP9 formats explicit. Apply one set of quality, sizing and rate choices to both clip and sequence exports for the current editor session.
+
+Use the desktop’s existing first-launch check to introduce the workspace after license selection. Keep the tour skippable, keyboard accessible and available in Settings without writing a new identifier or tracking events.
+
+## Private 0.2.4 owner pair · 29 December 2026
+
+The owner approved replacing 0.2.3 on the existing code-protected download page for personal testing. Preserve the original expiry, credential and account restrictions. Keep the five source recordings and their 20 silent derivatives on the prepared Mac apart from the two authorized private packages. Standard builds exclude those clips. Only the named private Mac and Windows builds opt in. No file paths or source names travel with the library. Do not ship these files to anyone else until both packaging and use in customer exports are covered.
+
+Select 16 different stunts across the hour instead of shipping the entire recording. Preserve the four shorter recordings in full. Reuse their original encoded video samples, omit the audio tracks and load the selected video on demand. Use thumbnails for the rest of the library. Store the chosen ID, position and formatting with the project. Custom video references stay on the device.
+
+## Desktop video and footage · 29 December 2026
+
+Keep recording jobs in memory, run one at a time on the device and warn before quitting with work pending. Preserve a protected local link, sampled identity and project style for future edits. Remove those associations on project deletion. Leave original media and exports alone. Earlier projects may require one relink.
+
+Use two actual recordings with documented terms and an option for the editor’s own video. [Source records and publishing conditions](SHORT-FORM.md) travel with the builds. Default to Drop for attribution-only sharing. Garden requires explicit ShareAlike confirmation. Keep the secondary player muted and continuous across cuts. Do not pull footage from social posts. The subsequent owner-only download decision above supersedes the original local hold.
+
+## App storage and owner download · 29 December 2026
+
+The desktop editor must work without FileVault, Device Encryption or BitLocker on every plan. The old error grouped multiple causes and could not establish the Windows drive status. Keep the server, backups and operator recovery requirements unchanged. Use [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) in the main process to protect a new random workspace key with macOS Keychain or Windows DPAPI. Send it to the child engine by private IPC. Keep SQLite in memory. Write authenticated AES-256-GCM records for the profile, projects including usage, and activation separately using fresh nonces, authenticated slot names and atomic replacement. Fail closed if key protection is unavailable. Never send the key to the web renderer. Restore only validated local data and retain the pre-upgrade copies for recovery.
+
+Keep the original files and intentional exports under the user's control. OS paging, diagnostic data and any old unencrypted records are outside the new format. Other processes running as the same Windows user are outside the DPAPI protection boundary. Ad hoc Mac updates may prompt again for Keychain access. Protecting the server alone cannot cover a compromised user login. Keep drive encryption recommended. Key recovery after losing the original OS login and large-project save performance still need separate testing.
+
+Use one memory-backed recording at a time on desktop with the existing plan duration ceiling. A restart interrupts unfinished work without charging quota. An interrupted import requires the original file. This retains the normal import and clip workflow and avoids disk-based audio scratch in the profile.
+
+The owner authorized a single time-limited installer page at download.vodloot.com, independent of app.vodloot.com. Keep the latter, payments and invitations private. Package a standard EXE and DMG. Reopening Windows Setup offers an uninstall action that retains projects. The Mac disk image explains Finder removal. Require separate clean-system checks before tester distribution.
+
+## Storage and installer handoff · 29 December 2026
+
+The owner approved a separate encrypted volume and Mac-managed storage credential. Generate a fresh random key locally and store it in the login Keychain under a unique volume ID. The operator approves access on the Mac. Keep SSH, Ubuntu administration, recovery material and VODLoot sign-in independent. Save no drive key in the repository, server filesystem, app, logs or process arguments. The Mac helper uses Apple's older login Keychain interfaces for local signing. Recheck support and access controls on macOS upgrades. No automatic unlock on the VPS.
+
+Preserve the mounted source until the new 24 GiB volume passes a close and reopen check. Stop writes for the verified copy. Keep the prior encrypted image and restore the prior service if the switch fails before writes resume. After new writes are allowed, fix issues on the current volume to avoid overwriting newer state. Maintain independent account and identity recovery. Keep the reboot drill separate.
+
+Use the individually verified Windows installer and Mac disk image for private Trial checks. Keep operator tools, release manifests and internal review sheets separate from the download. A copied installer and local browser tests cannot establish what a clean machine will allow after a real download. Continue holding invitations, publication and billing.
+
+## Owner access and release checks · 28 December 2026
+
+Separate the daily dashboard from rare server maintenance. The Mac shortcut reuses a verified connection and provides a reconnect-only path with opt-in Apple Keychain support for the single SSH identity. Preserve credential separation. Never cache an Ubuntu administrator password, storage passphrase or backup passphrase in VODLoot. Check the existing storage credential before any restart and require a recent independent restore. Keep earlier protected folders when making a new copy. The backup credential protects the recovery material and cannot unlock the server drive.
+
+Use the existing restricted backup service for an on-demand recovery test. Keep an independent requirement for a clock-triggered run. Select monitoring mode explicitly and keep external DNS and HTTPS checks separate. The installed private monitor still treats public listeners as a fault.
+
+Record a successful local Trial separately from a successful hosted installation. An offline transfer does not exercise internet download protections or activation. Maintain the same distribution gates for both platforms. Issue tester reset codes only through the authorized operator session after verifying the registered mailbox. End outstanding tester recovery when the grant ends. No automatic email delivery or public enrollment.
+
+## Private Linux sign-in check and local mail · 28 December 2026
+
+Use a temporary isolated network and synthetic accounts to test the Linux gateway. Starting the production beta unit would stop the active issuer. Keep its original service, operator access, protected data and backup timers running. Exercise the corrected sign-in behavior with a separate fresh Chrome session for each entry link. Require a deliberate device approval after cancellation.
+
+Keep Ubuntu system mail separate from Zoho and from the product. Restore missing Postfix package files only from the installed version's verified Ubuntu archive. Preserve existing configuration, keep local delivery and block outside connections using a network namespace dedicated to the Postfix instance. No test messages or external mail provider changes. The owner monitoring channel remains the Mac job.
+
+## Private account origin and recovery schedules · 28 December 2026
+
+The founder chose private testing. Use a temporary loopback gateway and browser-specific address mapping for app.vodloot.com. Preserve existing marketing DNS, Zoho and SSH-only owner access. Separate the account-only service from the optional download configuration. Require both platform manifests for installer delivery. Keep new registrations denied before delivery. A local build or test does not authorize a switch of server modes.
+
+Both 0.2.1 builds open the configured account site with a short-lived display code in a URL fragment. Remove it from browser history immediately. Hold it in memory over sign-in. Require comparison and deliberate approval. The private device token remains in the app. A ten-minute manual fallback and automatic refresh support browsers that cannot open the handoff.
+
+Choose a 5-minute health poll and backups every 12 hours for this private cohort. Allow a 2-hour margin before reporting a late backup. Retain at least seven days and fourteen successful tagged snapshots on the encrypted server. Never rotate manual recovery copies. Use the existing backup keys, authenticated SSH connection and FileVault Mac for the latest encrypted copies. No recurring paid service or external notification provider. Local alerts depend on a logged-in, awake Mac and a live connection. Confirm an independent alert channel before relying on this unattended in production. The operator can opt into a Mac login job after the first successful read. See [operations](deploy/README.md).
+
+
+## Paired Mac and Windows beta, no new spend · 28 December 2026
+
+Prepare Apple silicon macOS 14+ and Windows 11 x64 together. Both get setup guides, interest forms, private manifests, protected installer delivery and the same activation process. Defer paid Apple enrollment. Keep the founder’s private Mac build separate from the distribution candidate. Check a genuine first launch on clean systems before sending links. Keep security warnings as stop conditions. The existing InterServer service handles licensing while media processing stays on the creator’s device. Use the current Netlify site for opt-in applications. An application never grants a license.
+
+Require an email-bound invitation, one linked computer at a time and at most 24 hours between license renewals. Keep complimentary Pro for the designated owner and accepted testers. Stripe stays disabled in this distribution. Keep the owner on a separate SSH-only listener with independent sessions and sign-in limits. Require a release match and recent local recovery proof for invitations. Confirm a separate off-host restore before opening enrollment.
+
+### Keep administrative recovery separate from customer setup
+
+The guided backup and unlock tools remain on the operator Mac. Customers and testers never receive a command file, SSH key or recovery prompt. The browser consumes the invitation, and the app checks approval through a one-time code. Continue to require explicit approval by the person at the device. Never put a device secret in a link. Keep the private recovery copy outside Git and outside either installer. Preserve the pinned private package for rollback. The approval to publish extends only to public marketing pages.
+
+## Desktop processing and hosted subscriptions · 28 December 2026
+
+Move speech, highlight ranking, editing and rendering onto the creator’s computer. A private Apple Silicon preview reuses the tested engine and maintains an isolated local profile. Keep the hosted account service for sign-in, subscription state, tester entitlements and future licenses. Keep the public acquisition site independent. The desktop package excludes the Stripe provider and contains no live credentials. A local tester grant is for founder testing only.
+
+The two long synthetic jobs each needed about 96 seconds of processing on this M5 and about 584 seconds on the VPS. Shared queue delay made the second hosted result arrive after 20 minutes. This motivates a local option while preserving the ability to measure other hardware. Keep the current one-worker VPS setting during rehearsal. No change to pricing or live entitlements.
+
+Before selling licenses, validate [Stripe subscription events](https://docs.stripe.com/billing/subscriptions/webhooks) on the hosted service and deliver time-limited device access. Keep billing in the browser. Allow testers free Pro through a server grant. The local preview’s account and key cannot prove a purchase. See PLAN.md for service retirement and migration gates.
+
 ## Automatic marketing deployment · 28 December 2026
 Keep Netlify connected to the private repository with contributor verification in place. Run the four standalone site checks before building the marketing folder. Exclude internal Markdown and CSV files from the build trigger while they remain outside the public site inputs. Build when Git history is unavailable. Confirm releases by matching the published production revision to GitHub because a previous manual upload can serve identical content.
 
@@ -59,7 +144,7 @@ Use the existing working name and the spec’s prices for draft interviews. The 
 
 ## Owner operations and encryption
 
-Use a single locally designated account ID. After the account signs in on direct HTTPS, an operator on the workspace Mac confirms the specific action through macOS LocalAuthentication and issues a one-use code bound to that browser session. Keep registration and role designation separate. Site password resets invalidate sessions. Owner recovery itself requires Mac confirmation. The separate authorization database keeps grants and the owner role out of restorable account snapshots. The read-only dashboard reports aggregates, exposes no customer content, and rechecks access on each request. The trusted local operator and the unlocked OS are part of this design. A hosted release will need an independent enrollment, MFA and recovery review. [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) · [OWASP multifactor guidance](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)
+Use a single locally designated account ID. The initial release used a native confirmation code. The December 28 account update below replaces that daily access step. Keep registration and role designation separate. Site password resets invalidate sessions. Owner recovery itself requires Mac confirmation. The separate authorization database keeps grants and the owner role out of restorable account snapshots. The read-only dashboard reports aggregates, exposes no customer content, and rechecks access on each request. The trusted local operator and the unlocked OS are part of this design. A hosted release will need an independent enrollment, MFA and recovery review. [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) · [OWASP multifactor guidance](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)
 
 Require verified FileVault-backed APFS for this Mac's live account data and recording scratch. Use an authenticated encrypted archive with a separate 0600 key for portable backups. Direct HTTPS protects the private preview; local trust is a decision for the owner in their login keychain. Keep the device-local demo separate. A hosted deployment requires equivalent controls for its actual storage, TLS termination and key custody. [Operator storage guide](OWNER-STORAGE.md)
 
@@ -154,3 +239,19 @@ Use the existing Netlify project and the private repository’s main branch. Onl
 ## 28 December 2026 · Motion on both sites
 
 Use small CSS animations, native scroll timelines and one shared IntersectionObserver helper. No new dependencies, remote scripts or changes to media processing. The marketing build ships the helper and page selectors as two same-origin modules. Its trigger list includes both shared motion files. The app tracks the current view and project so rapid analysis waits for results before animating and edits do not repeat the entrance. Sequence movement uses row positions measured after a successful save. Reading progress and step marks are optional in older browsers. Reduced motion keeps the final styling and all feedback text.
+
+## 28 December 2026 · Licensed desktop and owner operations
+
+- Keep the old founder preview separate. Use a dedicated macOS profile for licensed builds. Desktop processes recordings locally. The account portal serves auth, tester registration, plans, license activation, the installer, feedback, owner reporting and account recovery. Its media routes and speech worker startup are disabled. Keep the earlier editor and server recovery tools until verified migration. Removing those files now could strand existing projects.
+- Issue renewable Ed25519 test grants for one linked installation per account. Use one-time approval codes and a locally protected random device credential. Keep the signing key and Stripe on the account service. Bind the grant to the account and device digest. Short-lived offline access is a trade-off against immediate revocation. No device credential is an owner session.
+- Use the same account policy for pricing, checkout and grants. Owner and tester Pro do not contribute to paid counts. Test billing does not imply real subscription revenue. No live payment switch in this build.
+- Keep the dashboard in the authenticated browser across desktop and phone layouts. The app can open the same restricted page for an owner. Check authorization again on every report, require recent password verification in the exact session, return no-store responses and clear the view when hidden. The [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) informed this review. The installer does not need operator privileges or dashboard records.
+- Count actual account events and user-chosen feedback without reading transcripts. Desktop activity is incomplete by design because it is reported voluntarily. Preserve per-user deletion and export. Use monthly aggregates and plain text comments. Never use feedback as a payment or quota authority.
+- Keep the public marketing bundle separate. The Mac page is informational until the approved site origin is enabled. Signed-in downloads are checked against the prepared image digest. Use separate file handles so an interrupted transfer cannot disrupt another user. [Apple distribution](https://developer.apple.com/developer-id/) and an independent hosted review are release gates.
+
+## 28 December 2026 · Private issuer and owner sign-in
+
+- Bind exactly one owner to an internal account ID per service. Keep enrollment and recovery outside the dashboard. Use a server-checked five-minute grant for a fresh password sign-in, then require password re-entry and rotate the session. A changed password, revocation, logout or expired session invalidates access. Password re-entry is a single factor. The previous independent Mac confirmation no longer protects each visit. Keep access private and evaluate a passkey or MFA before public exposure. [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- Keep the InterServer issuer under a separate locked account with its own data and signing key on the existing encrypted volume. Keep the Mac portal in place for rehearsal. Validate both ends of the private connection. Use a separate cookie name for the server on this Mac. Disable the Linux audio capability flag on account-only services and retain strict mode and route checks.
+- Build the private Mac, local QA and proposed hosted beta with separate configurations. Bind the hosted app to the reviewed server verification key and `https://app.vodloot.com`. The Mac signing process requires an explicit release action plus Developer ID, a notarization profile, hardened runtime, signature and permission checks, notarization and a stapled ticket. A passing local app seal alone cannot make an installer suitable for testers.
+- Use native Mac controls with a hidden title strip, reserve space for the real buttons and exclude every clickable header item from the drag area. Keep the private Mac account links in Safari because the existing hostname-scoped certificate passed the macOS and WebKit checks and failed in fresh Chrome. The future publicly trusted site uses the default browser. No machine-wide trust or default-browser changes.

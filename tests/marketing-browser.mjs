@@ -361,9 +361,9 @@ try {
 				await check.focus();
 				await page.keyboard.press("Enter");
 				const requirements = page.locator(".compat[open]");
-				assert.match(await requirements.innerText(), /NTFS/);
+				assert.match(await requirements.innerText(), /BitLocker is optional/);
 				assert.match(await requirements.innerText(), /unsigned/);
-				assert.match(await requirements.innerText(), /FileVault/);
+				assert.match(await requirements.innerText(), /FileVault is optional/);
 				await inspect("tester-requirements", width);
 				await page.keyboard.press("Enter");
 				assert.equal(await requirements.count(), 0);
@@ -437,7 +437,7 @@ try {
 				...(program === "testers" ? ["platform", "windows"] : []),
 			]);
 			if (program === "testers") {
-				assert.equal(data.get("windows"), "11-x64-encrypted");
+				assert.equal(data.get("windows"), "11-x64");
 				assert.equal(data.get("platform"), "windows");
 			}
 			assert.equal(data.get("bot-field"), "");
@@ -482,7 +482,7 @@ try {
 	await page.getByRole("status").filter({ hasText: "Request sent" }).waitFor();
 	assert.equal(posted.length, beforeMac + 1);
 	assert.equal(posted.at(-1).get("platform"), "mac");
-	assert.equal(posted.at(-1).get("mac"), "apple-silicon-filevault");
+	assert.equal(posted.at(-1).get("mac"), "apple-silicon");
 	assert.equal(posted.at(-1).has("windows"), false);
 	console.log(
 		"PASS Mac and Windows slides, history, keyboard, deep links, confirmation reset and separate tester requests.",
@@ -530,6 +530,8 @@ try {
 		"PASS public pages, internal links, original sample download, keyboard dialog, isolated server, no cookies, axe and overflow at 320/390/1280 px.",
 	);
 } finally {
-	await browser?.close();
 	server.close();
+	server.closeAllConnections();
+	for (const context of browser?.contexts() ?? []) await context.close();
+	await browser?.close();
 }

@@ -9,6 +9,10 @@ import { AccountError, type createAccounts } from "./accounts.ts";
 import { localOrigin } from "./local-origin.ts";
 import { capacity, workerCount } from "./queue-store.ts";
 import {
+	receiveTemporarySpeech,
+	recognizeTemporarySpeech,
+} from "./temporary-speech.ts";
+import {
 	checkRequest,
 	checkSpeechSetup,
 	convertAndRecognize,
@@ -29,7 +33,7 @@ const threads = capacity(
 		1,
 		Math.min(4, Math.floor((availableParallelism() - 1) / workerCount)),
 	),
-	4,
+	process.platform === "win32" ? 6 : 4,
 );
 
 function message(error: unknown) {
@@ -54,20 +58,38 @@ function respond(res: ServerResponse, status: number, body: object) {
 
 export function recordingQueue(
 	root: string,
-	tempPrefix: string,
+	tempPrefix: string | null,
 	accounts: Accounts,
 	observe: (event: string, status: number) => void,
 ) {
 	const { queue } = accounts;
-	const spool = dirname(tempPrefix);
+	// A null prefix designates desktop audio held in memory. Never let this
+	// branch fall through to the system's temporary directory.
+	const spool = tempPrefix === null ? null : dirname(tempPrefix);
+	let temporary:
+		| {
+				token: string;
+				upload: AbortController;
+				wav?: Buffer;
+				detailed: boolean;
+		  }
+		| undefined;
 	const pathFor = (token: string) => {
-		if (!uuid.test(token)) throw new Error("Invalid queued recording.");
+		if (!spool || !uuid.test(token))
+			throw new Error("Invalid queued recording.");
 		return join(spool, `pending-${token}`);
 	};
 	const workers = new Map<string, AbortController>();
 	let closed = false;
 
 	function discard(token: string) {
+		if (spool === null) {
+			if (temporary?.token === token) {
+				temporary.wav?.fill(0);
+				temporary = undefined;
+			}
+			return;
+		}
 		try {
 			rmSync(pathFor(token), { force: true });
 		} catch {
@@ -78,6 +100,11 @@ export function recordingQueue(
 	}
 	function reconcile() {
 		queue.recover();
+		if (spool === null) {
+			if (temporary?.wav && !workers.has(temporary.token))
+				queue.cleanup(temporary.token, discard);
+			return;
+		}
 		for (const entry of readdirSync(spool, { withFileTypes: true })) {
 			if (!entry.isFile() || !entry.name.startsWith("pending-")) continue;
 			const token = entry.name.slice(8);
@@ -107,21 +134,42 @@ export function recordingQueue(
 			}
 		}, 250);
 		try {
-			work = await mkdtemp(tempPrefix);
-			linkSync(pathFor(token), join(work, `source.${format}`));
-			const transcript = await convertAndRecognize(
-				work,
-				format,
-				join(root, ".tools", "speech"),
-				controller.signal,
-				progress,
-				(seconds) => {
-					controller.signal.throwIfAborted();
-					handle.reserve(seconds);
-				},
-				threads,
-				handle.recordingMinutes(),
-			);
+			const speech = join(root, ".tools", "speech");
+			const reserve = (seconds: number) => {
+				controller.signal.throwIfAborted();
+				handle.reserve(seconds);
+			};
+			let transcript: string;
+			if (tempPrefix === null) {
+				if (temporary?.token !== token || !temporary.wav || format !== "wav")
+					throw new ImportError(
+						409,
+						"Reopen the recording to retry this import.",
+					);
+				transcript = await recognizeTemporarySpeech(
+					temporary.wav,
+					speech,
+					controller.signal,
+					progress,
+					reserve,
+					threads,
+					handle.recordingMinutes(),
+					temporary.detailed,
+				);
+			} else {
+				work = await mkdtemp(tempPrefix);
+				linkSync(pathFor(token), join(work, `source.${format}`));
+				transcript = await convertAndRecognize(
+					work,
+					format,
+					speech,
+					controller.signal,
+					progress,
+					reserve,
+					threads,
+					handle.recordingMinutes(),
+				);
+			}
 			controller.signal.throwIfAborted();
 			queue.progress(token, "finalizing", null);
 			const project = buildProject(
@@ -152,7 +200,7 @@ export function recordingQueue(
 		} finally {
 			clearInterval(update);
 			handle.detach();
-			if (!closed && !queue.active(token)) discard(token);
+			if (closed ? spool === null : !queue.active(token)) discard(token);
 			if (work) await rm(work, { recursive: true, force: true, maxRetries: 2 });
 		}
 	}
@@ -213,6 +261,19 @@ export function recordingQueue(
 				"Use a project name between 1 and 120 characters.",
 			);
 		await checkSpeechSetup(join(root, ".tools", "speech"));
+		if (tempPrefix === null) {
+			if (closed) throw new ImportError(503, "Workspace closed.");
+			if (format !== "wav")
+				throw new ImportError(
+					415,
+					"Use the desktop app to prepare the recording as mono WAV audio.",
+				);
+			if (temporary || workers.size)
+				throw new ImportError(
+					429,
+					"Finish or cancel the current recording before starting another.",
+				);
+		}
 		const handle = accounts.beginTranscription(owner, id, true, true);
 		const progress: Progress = { stage: "uploading", percent: null };
 		uploading.set(owner + id, progress);
@@ -222,33 +283,54 @@ export function recordingQueue(
 		const timer = setTimeout(stop, 25 * 60 * 1000);
 		let work: string | undefined;
 		try {
-			work = await mkdtemp(tempPrefix);
-			const source = join(work, `source.${format}`);
-			await receive(req, source, controller.signal, progress, minutes);
-			progress.stage = "decoding";
-			progress.percent = null;
-			const info = await inspectRecording(
-				source,
-				format,
-				controller.signal,
-				minutes,
-			);
-			const file = await open(source, "r");
-			try {
-				await file.sync();
-			} finally {
-				await file.close();
+			const enqueue = (duration: number, publish: () => void) => {
+				controller.signal.throwIfAborted();
+				if (closed || accounts.userId(req) !== owner)
+					throw new AccountError(401, "Sign in and retry the upload.");
+				handle.enqueue(name, format, duration, publish);
+			};
+			if (tempPrefix === null) {
+				const slot: NonNullable<typeof temporary> = {
+					token: handle.attempt,
+					upload: controller,
+					detailed: req.headers["x-vodloot-speech"] === "detailed",
+				};
+				temporary = slot;
+				const audio = await receiveTemporarySpeech(
+					req,
+					controller.signal,
+					progress,
+					minutes,
+				);
+				slot.wav = audio.wav;
+				enqueue(audio.duration, () => {});
+			} else {
+				work = await mkdtemp(tempPrefix);
+				const source = join(work, `source.${format}`);
+				await receive(req, source, controller.signal, progress, minutes);
+				progress.stage = "decoding";
+				progress.percent = null;
+				const info = await inspectRecording(
+					source,
+					format,
+					controller.signal,
+					minutes,
+				);
+				const file = await open(source, "r");
+				try {
+					await file.sync();
+				} finally {
+					await file.close();
+				}
+				enqueue(info.duration, () => linkSync(source, pathFor(handle.attempt)));
 			}
-			controller.signal.throwIfAborted();
-			if (closed || accounts.userId(req) !== owner)
-				throw new AccountError(401, "Sign in and retry the upload.");
-			handle.enqueue(name, format, info.duration, () =>
-				linkSync(source, pathFor(handle.attempt)),
-			);
 		} catch (error) {
-			if (!closed)
-				handle.finish(controller.signal.aborted ? "canceled" : "failed");
-			discard(handle.attempt);
+			try {
+				if (!closed)
+					handle.finish(controller.signal.aborted ? "canceled" : "failed");
+			} finally {
+				discard(handle.attempt);
+			}
 			throw error;
 		} finally {
 			clearTimeout(timer);
@@ -280,14 +362,21 @@ export function recordingQueue(
 			if (req.url?.split("?")[0] === "/api/transcribe")
 				return await accept(req, res, owner);
 			if (req.method === "GET")
-				return respond(res, 200, { jobs: queue.list(owner) });
+				return respond(res, 200, {
+					jobs: queue.list(owner),
+					// A canceled job can still be releasing its in-memory audio.
+					// Let the desktop wait for the actual worker before decoding more.
+					...(spool === null && {
+						desktopReady: !closed && !temporary && !workers.size,
+					}),
+				});
 			if (req.method !== "DELETE")
 				return respond(res, 405, { error: "Use GET or DELETE." });
 			const id = new URLSearchParams(req.url?.split("?")[1]).get("job");
 			const token = id && uuid.test(id) && queue.cancel(owner, id);
 			if (!token) throw new AccountError(404, "Active import unavailable.");
 			workers.get(token)?.abort();
-			discard(token);
+			if (spool !== null || !workers.has(token)) discard(token);
 			respond(res, 200, { ok: true });
 			pump();
 		} catch (error) {
@@ -315,8 +404,13 @@ export function recordingQueue(
 			closed = true;
 			clearInterval(interval);
 			clearInterval(cleanup);
+			if (temporary && !workers.has(temporary.token)) {
+				temporary.upload.abort();
+				discard(temporary.token);
+			}
 			for (const [token, controller] of workers) {
 				controller.abort();
+				if (spool === null) continue;
 				queue.requeue(token);
 				if (!queue.active(token)) discard(token);
 			}

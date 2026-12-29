@@ -1,8 +1,19 @@
 import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, type PreviewServer, type ViteDevServer } from "vite";
+import { serveBackground } from "./server/backgrounds.ts";
 import { localTls, workspace } from "./server/workspace.ts";
 
 function localWorkspace(server: PreviewServer | ViteDevServer) {
+	server.middlewares.use((req, res, next) => {
+		if (req.url?.startsWith("/backgrounds/"))
+			return serveBackground(
+				join(server.config.root, "desktop", "backgrounds"),
+				req,
+				res,
+			);
+		next();
+	});
 	server.middlewares.use(
 		workspace(
 			realpathSync(server.config.root),
@@ -24,6 +35,7 @@ export default defineConfig({
 				".env.*",
 				"*.{crt,pem}",
 				"**/.git/**",
+				"**/.tools/**",
 				"**/.firstcut-private/**",
 				"**/*.sqlite*",
 			],

@@ -43,3 +43,9 @@ The private Mac preview still uses FileVault. The separate [host rehearsal](HOST
 ## Pro recovery
 
 Version 6 adds subscription tiers, tester grants and Intel posts. An older version 5 snapshot restores existing subscriptions as Starter. Redeemed grants and posts are part of new backups. Pending tester links are stripped. Before returning a recovered workspace to use, reapply tester revocations made since the snapshot, reconcile Stripe state, and reissue any still-needed links through the [operator workflow](README.md#free-pro-tester-links).
+
+## Version 7 and desktop licensing
+
+Version 7 adds voluntary account feedback and monthly desktop summaries to the encrypted account database and its backups. Older snapshots are checked against their original schema and migrate when the restored service opens. The separate owner store holds the owner binding, short-lived session grants and device digests. No owner role, verified session, paired device or license signing key is granted from a workspace backup. After recovery verify the selected owner independently, reconcile Stripe state and reconnect devices. Protect and rotate backups and external keys separately. Previously issued offline licenses can remain valid until their signed expiry. See [account operations](desktop/ACCOUNT-GUIDE.md).
+
+The prepared Mac uses native user verification to designate or revoke ownership and for owner recovery. For daily access, [sign in to the private dashboard](README.md#owner-dashboard-and-secure-setup). The separate private Linux issuer pins the administrator login UID and service UID on encrypted storage. It accepts initial owner registration and designation only from the authenticated operator using sudo in a terminal. Read [InterServer setup](deploy/README.md) before restarting. The older Linux editor operator wrapper is separate. Recovery and revocation on the hosted issuer still need an operator drill before external use.

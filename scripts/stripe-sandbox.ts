@@ -1,6 +1,11 @@
 // Isolated, signed-in local sandbox. No live switch or forwarded browser routes.
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import {
+	generateKeyPairSync,
+	randomBytes,
+	randomUUID,
+	verify,
+} from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -232,8 +237,15 @@ async function run() {
 		void listener.stopped.then(() => {
 			connected = false;
 		});
+		const pair = temporary ? generateKeyPairSync("ed25519") : undefined;
 		host = await startHost(
-			temporary ? 0 : primary ? 44174 : 44176,
+			temporary
+				? 0
+				: primary
+					? process.env.VODLOOT_LICENSE_KEY
+						? 44238
+						: 44174
+					: 44176,
 			{
 				...provider,
 				async checkout(...args) {
@@ -242,12 +254,14 @@ async function run() {
 				},
 			},
 			primary ? "native" : "portable",
+			undefined,
+			pair ? { signingKey: pair.privateKey } : undefined,
 		);
 		const port = portOf(host.httpServer);
 		console.log("Sandbox Checkout and signed webhook listener ready.");
 		if (!temporary) {
 			console.log(
-				`Open https://${ip}:${port}/#plans in a browser that trusts your local certificate. Stop with Ctrl+C.`,
+				`Open https://${ip}:${port}/#${process.env.VODLOOT_LICENSE_KEY ? "desktop" : "plans"} in a browser that trusts your local certificate. Stop with Ctrl+C.`,
 			);
 			await Promise.race([interrupted, listener.stopped]);
 			if (!connected) {
@@ -316,6 +330,28 @@ async function run() {
 					})
 				).account as { id: string }
 			).id;
+			const token = randomBytes(32).toString("hex");
+			const activation = await api("device/start", { token });
+			await api("devices", { action: "approve", code: activation.code });
+			async function verifyPlan(plan: string) {
+				const { license } = await api("device/refresh", { token });
+				const [payload, signature] = String(license).split(".");
+				if (
+					!pair ||
+					!verify(
+						null,
+						Buffer.from(payload),
+						pair.publicKey,
+						Buffer.from(signature, "base64url"),
+					)
+				)
+					throw Error("Invalid signature.");
+				const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+				if (claims.account !== owner || claims.plan !== plan)
+					throw Error("Unexpected Mac access.");
+				console.log("PASS signed Mac access", plan);
+			}
+			await verifyPlan("trial");
 			const result = await api("billing", {
 				action: "checkout",
 				revision: 0,
@@ -361,6 +397,7 @@ async function run() {
 				}
 				const exercise = async () => {
 					const paid = await expectPlan("active", tier, 900);
+					await verifyPlan(tier);
 					console.log(
 						`PASS signed checkout activated ${tier} without refresh.`,
 					);
@@ -450,6 +487,7 @@ async function run() {
 								throw Error("Refund failed.");
 							console.log("Test payment refunded.");
 							await expectPlan("refunded", "trial");
+							await verifyPlan("trial");
 							console.log("PASS signed refund restored trial access.");
 						};
 						const cancelSubscription = async () => {
@@ -480,6 +518,7 @@ async function run() {
 				if (state.plan !== "trial")
 					throw Error("Unpaid session granted access.");
 				if (state.status === "expired") {
+					await verifyPlan("trial");
 					console.log(
 						"PASS provider-signed checkout.session.expired received by VODLoot. Trial access preserved.",
 					);

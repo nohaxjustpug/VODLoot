@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { DatabaseSync } from "node:sqlite";
+import { windowsProcessStart } from "./windows-storage.ts";
 
 export const transcriptionJobsSchema = `
 	CREATE TABLE transcription_jobs (
@@ -21,6 +22,7 @@ export const transcriptionJobsSchema = `
 
 function processStart(pid: number) {
 	try {
+		if (process.platform === "win32") return windowsProcessStart(pid);
 		return execFileSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], {
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],

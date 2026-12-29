@@ -2,7 +2,7 @@
 	display: grid;
 	grid-template-columns: minmax(11rem, 1.3fr) repeat(3, minmax(0, 1fr));
 	align-items: baseline;
-	gap: 22px;
+	gap: 24px;
 	padding: 36px 0;
 	line-height: 1.5;
 }
@@ -11,8 +11,8 @@
 }
 .plan-summary h2 {
 	font-size: 22px;
-	font-weight: 650;
-	letter-spacing: -0.035em;
+	font-weight: 550;
+	letter-spacing: -0.02em;
 }
 .plan-summary a {
 	display: inline-block;
@@ -34,7 +34,7 @@
 	display: block;
 	margin: 8px 0 2px;
 	font: 500 16px / 1.5 var(--mono);
-	letter-spacing: -0.04em;
+	font-variant-numeric: tabular-nums;
 }
 .plan-summary small {
 	font-size: 14px;

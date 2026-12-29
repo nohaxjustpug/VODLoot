@@ -1,19 +1,41 @@
 # VODLoot
 
-[Private repository](https://github.com/nohaxjustpug/VODLoot) · [Setup and billing](BILLING.md) · [Readiness](STATUS.md)
+**Mac and Windows · [0.2.6 desktop editor and QuickTime exports](SHORT-FORM.md).** [Tester setup and installer qualification](DESKTOP-BETA.md) · [Hosting and recovery](deploy/README.md) · [Tester links](TESTER-LINKS.md). The [24-hour owner download](deploy/README.md) is separate from the private account service. General distribution remains closed.
+
+[Public source repository](https://github.com/nohaxjustpug/VODLoot) · [Setup and billing](BILLING.md) · [Readiness](STATUS.md)
 
 **The stream ended. The hunt starts now.**
 
 Find the moments worth clipping in an authorized stream, podcast or recording. Radar suggests passages with timestamps and the surrounding transcript. Save a shortlist in Vault, then trim and export one clip or a sequence from the original video.
 
+## Desktop editing
+
+Use Fast or Detailed transcription. Add more recordings while one is processing. Pending jobs run in order on this computer and can be canceled. Keep the app open until the queue is finished. The waiting list lives in memory.
+
+Since 0.2.4 the desktop builds include [reusable source links, project deletion, vertical editing, real bottom videos and timed captions](SHORT-FORM.md). The private owner pair includes 16 Mega Ramp cuts, four Parkour videos and two reviewed choices. Ordinary builds include only the two reviewed choices. Both support your own local background video. For licensing, the [account rehearsal](deploy/README.md) must wait for the download window to close and cleanup to pass.
+
+## Desktop storage and setup
+
+VODLoot uses an encrypted workspace on both systems. Keep the same computer login and a copy of your original media. Full-drive encryption remains useful for the rest of the computer and is optional for the app. Only the server and operator recovery tools still require their protected volumes. Opening the Windows installer again offers **Uninstall** for an existing copy. On macOS quit VODLoot and move the app to Trash. Both paths keep saved projects.
+
+## Account and licensing test
+
+The [Mac](https://vodloot.com/download#mac) and [Windows](https://vodloot.com/download#windows) guides explain supported hardware, eligibility and installation. Requests go to Netlify Forms. After approval, a selected tester can register once through their email-bound invitation, download the appropriate build in **Desktop** and approve a one-time code from **License** in the app. Free tester Pro uses no payment details or Terminal commands. The designated owner signs in privately and also receives Pro.
+
+Use the [paired build guide](DESKTOP-BETA.md#reproduce-on-the-release-mac) for the candidates. Recording analysis, editing and projects stay on the desktop. The separate [Mac account walkthrough](desktop/ACCOUNT-GUIDE.md) covers earlier internal builds and the founder connection. Their local service addresses and private helper files are unsuitable for tester distribution. Billing tests and the web editor below use separate development profiles.
+
+## Original Mac desktop preview
+
+Start with the [founder walkthrough and build guide](desktop/README.md). The preview edits and transcribes on Apple Silicon. It uses its own workspace and includes Pro tools locally. The hosted app, public site and Stripe testing instructions below remain available during the transition. See [the migration order](PLAN.md#desktop-transition-and-retirement-order) before removing old services.
+
 ## Automatic marketing updates
 
-[vodloot.com](https://vodloot.com/) uses the existing [Netlify project](https://app.netlify.com/projects/vodloot/deploys) linked to this private GitHub repository. Push approved site changes to `main`. No manual upload or DNS change is needed.
+[vodloot.com](https://vodloot.com/) uses the existing [Netlify project](https://app.netlify.com/projects/vodloot/deploys) linked to this GitHub repository. Push approved site changes to `main`. No manual upload or DNS change is needed.
 
 1. Keep the base at the repository root. [netlify.toml](netlify.toml) runs `node --test tests/marketing.test.ts && npm run build:site` and publishes only `marketing-dist`. Never publish the default private app build or add private app secrets to this project.
 2. Check the **Production** deploy for the pushed Git SHA and confirm it is published. A **Deploy Preview** belongs to a pull request. For a missing `build:site` on an older preview, bring that branch up to date with main. For a contributor block, verify the GitHub account connected to the Netlify team member and review the blocked deploy under that account. Keep contributor checks enabled.
 3. [Build filtering](scripts/skip-marketing-build.sh) skips app-only changes and internal marketing Markdown and CSV files when a previous Git revision is available. Missing history or an explicit rebuild runs the build. Update the input paths and [filter tests](tests/netlify.test.ts) together as site dependencies change.
-4. Confirm the published domain, pricing, and both **testers** and **affiliates** forms. Keep form detection on. After a domain change, rebuild and check canonical links. Check the dashboard and monitored inbox separately to verify delivery.
+4. Confirm the published domain, pricing, Mac and Windows guides, and both **testers** and **affiliates** forms. Verify the tester form includes `platform`, `mac` and `windows`. Keep form detection on. After a domain change, rebuild and check canonical links. Check the dashboard and monitored inbox separately to verify delivery.
 
 ## Review the marketing site and Stripe checklist
 
@@ -23,7 +45,7 @@ Open the [local site](http://127.0.0.1:44177/), [pricing](http://127.0.0.1:44177
 
 From the repository root use Node 24.12 or later in the 24 series. On the prepared Mac you can run `export PATH="$PWD/.tools/node-v24.12.0-darwin-arm64/bin:$PATH"`. On a fresh checkout run `npm ci` first. Start with `npm run site` and stop with Ctrl+C. Restart after edits. For automated checks use `npm run test:site` with Chrome installed or set `CHROME_PATH` to its executable. Run `npm run build && npm run test:motion` to check scrolling, keyboard focus, workspace navigation and cut movement across both motion preferences in local Chrome. Run `npm run print:verification` to regenerate the guide from HTML.
 
-- `npm run build:site -- --preview` writes 17 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
+- `npm run build:site -- --preview` writes 20 local files to `marketing-preview/`. This draft has no inbox, is marked for review and uses root-relative links. Use the local server above to read it.
 - `npm run build:site` prepares the free beta site in `marketing-dist/` using three public values for a local release build. Use the approved HTTPS origin with no trailing slash for `VODLOOT_SITE_ORIGIN`, the intended public inbox for `VODLOOT_SUPPORT_EMAIL` and the actual policy copy revision date in YYYY-MM-DD format for `VODLOOT_POLICY_DATE`. These checks validate format only. Neither build publishes anything.
 - Before release review [the business and policy checklist](BILLING.md). With separate approval, serve only the contents of a fresh `marketing-dist/` at the public origin root. Configure HTTPS and the response headers from `scripts/marketing.ts`. Keep the private app, source repository and operator files separate. Verify every link and download on the actual host, email delivery, privacy disclosures and the absence of account or upload routes.
 
@@ -33,16 +55,16 @@ For the current copy, run the following from the repository root. Update the dat
 
 ```sh
 unset VODLOOT_PUBLIC_APP
-VODLOOT_SITE_ORIGIN=https://vodloot.netlify.app VODLOOT_SUPPORT_EMAIL=support@vodloot.com VODLOOT_POLICY_DATE=2026-12-27 npm run build:site
+VODLOOT_SITE_ORIGIN=https://vodloot.com VODLOOT_SUPPORT_EMAIL=support@vodloot.com VODLOOT_POLICY_DATE=2026-12-28 npm run build:site
 ```
 
-The 20 files include eight HTML pages, security headers, a sitemap and robots.txt. To recreate the optional transfer ZIP use `(cd marketing-dist && zip -X ../VODLoot-website.zip *)` with a fresh archive. Unzip before using Netlify Drop. Never include the release archive, guides or other files in the upload folder. Confirm the alias works both ways before release. Policy dates denote content updates. Obtain approval separately. The upload makes the site public immediately.
+The 23 files include nine HTML pages, security headers, a sitemap and robots.txt. To recreate the optional transfer ZIP use `(cd marketing-dist && zip -X ../VODLoot-website.zip *)` with a fresh archive. Unzip before using Netlify Drop. Never include the release archive, guides or other files in the upload folder. Confirm the alias works both ways before release. Policy dates denote content updates. Obtain approval separately. The upload makes the site public immediately.
 
 Netlify must detect both static forms. With detection off, the buttons stay disabled and email remains available. Turn on detection and redeploy. Test the notifications to Zoho and check each entry in Netlify Forms. Respond only about the requested program, review each list monthly and remove withdrawn or finished requests from Netlify and the inbox. Never import contacts into source control. No invitations, offers, purchases or approval decisions are automated.
 
 After the private host has been reviewed and public access is approved, set `VODLOOT_PUBLIC_APP=https://app.vodloot.com` instead of the unset step and rebuild. This enables the app link in the header, homepage and pricing page. Recheck the app, access terms and pricing copy separately before enabling self-service signup or sales.
 
-## Returning to your workspace
+## Returning to the earlier local web workspace
 
 VODLoot uses the same accounts, projects and subscriptions as the previous local build. Restart the launcher you used before and reopen the same address in the same browser profile. Keep your existing project folder, `.firstcut-*` directories and `FIRSTCUT_*` settings in place. You don’t need to move data or create a new account. The [design guide](DESIGN.md) covers the V-shaped thunderbolt and darker Ultraviolet palette. New [Stripe test checkouts](BILLING.md) show VODLoot and the selected Starter or Pro plan. The local Stripe profile name stays the same.
 
@@ -105,11 +127,11 @@ In **Settings**, each account can see its usage and delete projects. The local t
 
 ### Process a recording in the background
 
-After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 5 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
+After pulling this update, run `npm ci` in the checkout for the new audio dependency, then start the private workspace. Its first start upgrades the account database to version 7 automatically. A fresh machine also needs the [speech setup](#automatic-transcription-on-this-mac).
 
 1. In **Radar → Import recording**, select your authorized video, confirm permission and choose **Transcribe and analyze**. For supported MP4 and MOV recordings the browser copies the AAC track locally. If extraction fails or the compressed track exceeds 128 MiB, you can explicitly allow the full video transfer to this Mac or cancel and supply an audio export instead.
 2. **Wait for the import to appear in Radar’s recording queue before closing the tab.** Keep the Mac awake and VODLoot running. You can switch projects, use Vault or close the browser. Radar shows your place and an approximate time to start once progress or past completions give enough evidence. You can cancel a waiting or running import. Optional **Notify me** alerts require browser permission and an open background tab.
-3. Return to Radar for the analyzed project. To edit after a reload, reattach the original video. Video exports still run in the foreground.
+3. Return to Radar for the analyzed project. For browser editing after a reload, reattach the original video. Video exports still run in the foreground.
 4. Two speech workers share the private workspace. Up to four uploads, waiting jobs or running jobs per account and 16 overall can be outstanding. Wait for a slot or cancel an import if you reach that limit. The separate browser-storage demo handles one recording at a time and needs the tab to stay open.
 
 ### Recover a recording or export your workspace
@@ -122,9 +144,9 @@ Open **Settings → Recent recording imports** to see the last ten attempts and 
 
 Start the private preview first. In Finder open **setup-owner.command** on the Mac running VODLoot. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing VODLoot account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
 
-Sign in again and open **Settings → Owner dashboard**. Run the displayed authorization command in the project folder that contains `package.json` and approve it on this Mac. Paste the one-time code into that same browser session within two minutes of the challenge. A successful check grants five minutes of read-only access. The server enforces the owner check on every report request. The page clears data when hidden and checks for revoked access every 15 seconds while visible. Approval is also required for the owner's workspace export. Keep credentials and codes out of chat.
+Bookmark the [Mac owner dashboard](https://127.0.0.1:44238/#owner) or use **Settings → Owner dashboard**. The private VPS has a [separate link](https://127.0.0.1:44240/#owner) while connected. Sign in with the designated account. A fresh sign-in opens the read-only report for five minutes. Re-enter the account password in that browser after it locks. No Terminal command or approval code is needed to view the report. Each request checks the current owner and session. Hiding the page clears the report and a visible page refreshes every 15 seconds. An owner workspace export also requires recent authentication. Keep your password private.
 
-The dashboard shows active workers, waiting jobs, oldest wait, average wait and processing times, speed relative to playback, recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
+The current dashboard shows subscriber tiers, complimentary Pro grants, linked devices and shared feedback, with a six-month usage chart. The earlier web editor also shows active workers, waiting jobs, oldest wait, average wait and processing times, speed relative to playback, recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
 
 For recovery, run `npm run owner -- recover EMAIL` on this Mac, approve the native prompt and use the issued code in **Reset password**. To end ownership run `npm run owner -- revoke` and approve. This revokes active sessions and verification grants. A replacement owner requires a new designation. Owner security history includes up to 200 events from the past 30 days, and the dashboard displays the latest 40. It contains fixed action names and times. Privileged OS users with control of the unlocked Mac are trusted operators.
 
@@ -136,12 +158,14 @@ Run `npm run workspace -- status` for a local aggregate report. Follow the [encr
 
 ## Edit and export video
 
+New desktop users see a short tour on their first visit to Radar. Open **Settings → Replay quick tour** anytime. The four steps cover the editing workflow. The time-limited owner download uses separate files from the [tester release](TESTER-LINKS.md).
+
 1. Import an authorized video and select **Edit clip** on a Radar candidate or a saved Vault moment. **Open cut editor** in Radar starts a manual cut, including on projects without candidates.
 2. Play the source, set the start and end in seconds or mark the current playhead, then **Preview cut**. **Export this clip** downloads the current selection.
-3. **Add to sequence** saves the cut. Add another range, move cuts up or down, edit their bounds, or remove one. **Play sequence** previews the assembly. **Export sequence** downloads one MP4 in the saved order.
-4. On returning after a reload, reattach the original authorized video. The project keeps ranges, order and a sampled file fingerprint. A recording stays available for the current tab session. Transcript-only projects require a matching video supplied by the operator. Audio-only recordings can be transcribed. The video editor needs a playable picture.
+3. **Add to sequence** saves the cut. Add another range, move cuts up or down, edit their bounds, or remove one. **Play sequence** previews the assembly. **Export sequence** writes one video in the saved order. Choose the file type, quality, resolution and frame rate before either export.
+4. The desktop app automatically reopens linked local videos when available. In the browser, reattach the original authorized video on reload. The project keeps ranges, order and a sampled file fingerprint. A recording stays available for the current tab session. Transcript-only projects require a matching video supplied by the operator. Audio-only recordings can be transcribed. The video editor needs a playable picture.
 
-Use current desktop Chrome for verified MP4 export. Keep the editor open and the tab visible during real-time rendering. The export panel shows the current cut and how much of the selected footage has rendered. It shows activity while preparing the MP4, then confirms when VODLoot hands the file to your browser. **Cancel export** stops a render and keeps your saved cuts. The export retains the source framing. Adjustable vertical crop, editable captions, frame-accurate cutting and mixing multiple recordings are future work.
+See the [format guide](SHORT-FORM.md#export-a-video) for MP4, MOV, WebM and MKV. For QuickTime, re-export older projects as **MOV · QuickTime**. Keep the editor open and the tab visible during real-time rendering. The export panel shows the current cut and how much of the selected footage has rendered. It shows activity while preparing the video, then confirms when VODLoot hands the file to your browser. **Cancel export** stops a render and keeps your saved cuts. Original retains the source framing. [Format and Captions](SHORT-FORM.md) add portrait layout, split-screen loops and burned-in captions. Manual word timing, frame-accurate cuts and a sequence using multiple source recordings remain future work.
 
 ## Start from a clean checkout
 

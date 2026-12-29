@@ -31,7 +31,15 @@ import {
 } from "../src/recording-limits.ts";
 
 // Media tools do not need payment credentials or operator key paths.
-const mediaEnv = { PATH: "/usr/bin:/bin", LC_ALL: "C" };
+const windows = process.platform === "win32";
+const whisper = windows ? "whisper-cli.exe" : "whisper-cli";
+const mediaEnv = windows
+	? {
+			SystemRoot: process.env.SystemRoot,
+			WINDIR: process.env.SystemRoot,
+			PATH: process.env.PATH,
+		}
+	: { PATH: "/usr/bin:/bin", LC_ALL: "C" };
 const execute = promisify(execFile);
 
 // Room for the bounded 16 kHz PCM output and temporary transcript.
@@ -110,13 +118,13 @@ export async function checkSpeechSetup(speechDir: string) {
 						access("/usr/bin/afconvert", constants.X_OK),
 						access("/usr/bin/afinfo", constants.X_OK),
 					]),
-			access(join(speechDir, "whisper-cli"), constants.X_OK),
+			access(join(speechDir, whisper), constants.X_OK),
 			access(join(speechDir, "model.bin"), constants.R_OK),
 		]);
 	} catch {
 		throw new ImportError(
 			503,
-			"Local transcription needs its one-time setup on this Mac. See the README or import a transcript.",
+			"Local transcription needs its one-time setup on this device. See the README or import a transcript.",
 		);
 	}
 }
@@ -180,7 +188,7 @@ export async function receive(
 		if (available < declared)
 			throw new ImportError(
 				507,
-				"Free up temporary disk space on this Mac or choose a smaller recording.",
+				"Free up temporary disk space on this device or choose a smaller recording.",
 			);
 		for await (const chunk of req.iterator({ destroyOnReturn: false })) {
 			signal.throwIfAborted();
@@ -203,7 +211,7 @@ export async function receive(
 			if (available < chunk.length)
 				throw new ImportError(
 					507,
-					"Free up temporary disk space on this Mac or choose a smaller recording.",
+					"Free up temporary disk space on this device or choose a smaller recording.",
 				);
 			available -= chunk.length;
 			await file.writeFile(chunk);
@@ -392,7 +400,7 @@ export async function convertAndRecognize(
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const child = spawn(
-				join(speechDir, "whisper-cli"),
+				join(speechDir, whisper),
 				[
 					"-m",
 					join(speechDir, "model.bin"),
@@ -411,6 +419,7 @@ export async function convertAndRecognize(
 				{
 					signal,
 					env: mediaEnv,
+					windowsHide: true,
 					timeout: minutes * 40000,
 					killSignal: "SIGKILL",
 					stdio: ["ignore", "ignore", "pipe"],
@@ -576,7 +585,7 @@ export async function handleRecording(
 			error: known
 				? e.message
 				: diskFull
-					? "This Mac ran out of temporary disk space. Free up space and retry."
+					? "This device ran out of temporary disk space. Free up space and retry."
 					: "Recording import failed. Retry with a supported file.",
 		};
 	} finally {

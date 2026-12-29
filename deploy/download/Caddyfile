@@ -1,0 +1,36 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 1m
+		}
+	}
+}
+
+download.vodloot.com {
+	bind {$DOWNLOAD_IP}
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			disable_http_challenge
+		}
+	}
+	header -Server
+	@unsupported not method GET HEAD POST
+	respond @unsupported 405
+	request_body {
+		max_size 1KB
+	}
+	reverse_proxy unix//run/vl-download/app.sock {
+		header_up Host download.vodloot.com
+		header_up X-VODLoot-Peer {http.request.remote.host}
+		transport http {
+			response_header_timeout 15s
+		}
+	}
+}

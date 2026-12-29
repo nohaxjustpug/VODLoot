@@ -1,4 +1,3 @@
-import { billingSchema } from "./billing.ts";
 import {
 	closeSync,
 	fsyncSync,
@@ -20,6 +19,7 @@ import {
 	sealSnapshot,
 } from "./backup-envelope.ts";
 import { readBackupMark, recordBackupMark } from "./backup-evidence.ts";
+import { billingSchema } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
 import { interruptRestoredTranscriptions } from "./transcription-jobs.ts";
 
@@ -97,6 +97,8 @@ function validateSnapshot(db: DatabaseSync, reference: DatabaseSync) {
 		}
 	}
 	const expected = baseline.filter((row) => {
+		if (row.tbl_name === "desktop_usage" || row.tbl_name === "owner_feedback")
+			return sourceVersion >= 7;
 		if (
 			["tester_grants", "tester_codes", "publications"].includes(
 				String(row.tbl_name),

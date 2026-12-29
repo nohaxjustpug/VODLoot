@@ -1,7 +1,7 @@
-import { privateOrigin } from "../server/local-origin.ts";
-import { assertEncryptedVolume } from "../server/encrypted-volume.ts";
 import { fileURLToPath } from "node:url";
 import { accountDirectory, createAccounts } from "../server/accounts.ts";
+import { assertEncryptedVolume } from "../server/encrypted-volume.ts";
+import { privateOrigin } from "../server/local-origin.ts";
 
 const [kind, email, ...extra] = process.argv.slice(2);
 if (
@@ -31,7 +31,9 @@ if (
 				const url = new URL(
 					process.env.VODLOOT_INVITE_ORIGIN ||
 						privateOrigin() ||
-						"https://127.0.0.1:44174",
+						(process.env.VODLOOT_LICENSE_KEY
+							? "https://127.0.0.1:44238"
+							: "https://127.0.0.1:44174"),
 				);
 				if (
 					url.protocol !== "https:" ||

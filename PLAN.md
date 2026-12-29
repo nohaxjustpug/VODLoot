@@ -1,3 +1,104 @@
+# VODLoot private beta
+
+## Desktop 0.2.6 and sites · Interface review
+
+- [x] Review the current visitor, editor, account, download and native desktop views against the founder’s references. Keep the graphite palette, bolt and ultraviolet selections.
+- [x] Bring the editing timeline, type hierarchy, form controls and spacing into alignment. Apply the same treatment to the website, account, plans, reports, private delivery, tour and installer artwork.
+- [x] Review layouts and keyboard behavior on small and large screens, run regressions and qualify a separate local installer pair. Keep the prior release available for rollback during the approved update.
+
+- [x] Verify that the four-step tour and offline gallery contain no private dashboard material. Check both packaged renderers.
+- [x] Validate both 0.2.6 owner installers and the updated page against the same code and window. Verify the tester journey on loopback with synthetic accounts.
+- [x] Switch the private download and verify both live files, access controls and health. Build a separate pair with the standard library and check both files in a local tester session.
+- [ ] Verify clean Windows and Mac installations, protected downloads for both standard builds and the account handoff. Follow [tester release steps](TESTER-LINKS.md).
+
+## Desktop 0.2.5 · Export compatibility and first run
+
+- [x] Reproduce the old MP4 behavior using original test media. Verify actual output with native Apple decoding.
+- [x] Share one format and quality selection between individual and sequence exports. Preserve the framing, captions, audio, progress, cancellation and local-only workflow.
+- [x] Guide first-time desktop users through the workspace. Support skip and replay without covering the sign-in flow.
+- [x] Exercise the current desktop renderer, Mac workflow, and Windows and Mac package checks locally. Preserve the reviewed 0.2.4 private download and keep invitations closed.
+
+## Owner starter library · 29 December 2026
+
+- [x] Prepare muted highlights from the founder’s five supplied recordings. Keep the raw files and derived pack outside source control.
+- [x] Browse by thumbnail, search or category. Preview, apply or cancel, remember the selection, allow a custom local file and verify exported audio.
+- [x] Build a matched owner-only pair of 0.2.4 installers, revalidate and replace the active 0.2.3 private download during its existing window. Verify both over HTTPS.
+- [ ] Keep tester invitations closed. Clear rights for distribution to others or build with the reviewed library before sending tester links.
+
+## Local short-form review · 29 December 2026
+
+- [x] Add on-device queuing, Fast and Detailed speech, and check the 0.2.3 owner download on both platforms.
+- [x] Restore original file links on desktop, remove projects by confirmation, add portrait and split MP4 editing and timed captions.
+- [x] Replace generated backgrounds with reviewed [footage and permissions](SHORT-FORM.md). Include credit and test the ShareAlike check and silent lower track.
+- [ ] Continue sourcing actual parkour, ball runs and vehicle stunts with explicit commercial library and export rights. Review any founder-provided files before inclusion.
+- [ ] Check the 0.2.4 editor on clean target hardware. Measure Fast and Detailed with the same authorized long Windows recording and check transcription quality. Use the 0.2.4 pair only for the existing owner window.
+- [ ] Verify closure, then run the [owner activation rehearsal](deploy/README.md). Keep release approval separate.
+
+## Direct desktop installation test
+
+- [x] Prepare a short-lived, code-protected browser download for the founder. Keep the issuer, dashboard, billing, marketing and enrollment separate.
+- [x] Check signed-out denial, code expiry, installer identity, real browser transfer and file verification. Keep native Windows and Mac results separate.
+- [x] Confirm owner scope, DNS, trusted HTTPS, explicit deadline, content hashes and monitoring. See [the private delivery procedure](deploy/README.md).
+- [x] Ship the 0.2.2 candidates with OS login protection for every tier, local transcription without temporary audio files, Windows setup removal and Mac removal instructions.
+- [ ] Test install, save, reopen, remove and reinstall under normal security settings on Windows 11 x64 and a separate Apple silicon Mac. Include a machine where drive encryption is already off. Never turn off protection for the test.
+- [ ] Confirm shutdown, cleanup and private-only monitoring after 03:50:55 UTC on 30 December. Keep tester invitations on hold.
+
+## Storage migration and one-file installs · 29 December UTC
+
+- [x] Verify scheduled backup, matching encrypted Mac copy, running services, closed public ports and available space.
+- [x] Generate a unique volume password on this Mac, store it in Keychain and verify retrieval. Rehearse rollback and refusal paths before touching the live volume.
+- [x] Create a separate 24 GiB volume. Preserve the original, pause writers during copying, compare the data, reopen the replacement and check services, backups and recovery. Keep website publication and billing closed.
+- [x] Stage the existing Windows EXE and Mac DMG as individual installers. Verify contents, local browser download behavior and trial instructions.
+- [ ] Verify default installs and exports on a clean PC and second Mac. Qualify internet downloads, device activation, renewal and revocation after approval for private account delivery.
+
+## First tester handoff · 28 December
+
+- [x] Recheck private licensing and local mail, test a fresh independent recovery on the Mac and verify both protected files against the server.
+- [x] Rehearse the invitation, tester grant, browser activation, both download routes and revocation. Add operator-only tester recovery in the next staged release.
+- [x] Prepare private offline Trial kits, separate hosted monitoring profiles and a Mac owner shortcut that reuses the existing connection.
+- [x] Verify the next clock-triggered backup and fresh matching Mac copy.
+- [ ] Verify missed-heartbeat alert delivery and rehearse resumption from the new volume with fresh recovery evidence.
+- [ ] Collect a clean Windows 11 x64 Trial report on the available PC and an Apple silicon Trial report on a separate Mac. Record blocks with protections enabled.
+- [ ] Rehearse the final hosted worker and release together on Linux. Get approval before any public account switch, installer transfer, downloads or invitations. Keep live billing off for the beta.
+- [ ] After approval, verify real HTTPS downloads and activation on both systems using controlled internal accounts. Review the release decision before inviting anyone.
+
+## Mail repair and private account rehearsal · 28 December
+
+- [x] Restore the missing Ubuntu mail files, verify local-only operation and recheck for failed services. Leave DNS, Zoho, licensing and public access unchanged.
+- [x] Check actual sign-in and device approval from fresh browsers, including old enrollment links. Stage the corrected web release separately from prior rollback materials.
+- [x] Exercise the account gateway and service with disposable data in an isolated Linux network. Check cleanup, the live private issuer and existing backup schedules afterwards.
+- [x] Observe the first timer-triggered backup. The independent restart and live release decisions remain open above.
+
+## Operations and easier desktop activation · private rehearsal
+
+1. Keep DNS, public ports, invitations, payments and downloads closed. Verify the account-only host and separate owner access on loopback with real HTTPS.
+2. Run health checks and encrypted backup and restore drills as restricted services. Monitor disk, storage, service state, TLS and backup age. Alert the operator on the Mac. Transfer encrypted archives only through the existing authenticated connection. Preserve the verified recovery copy and prior server release.
+3. Simplify Mac and Windows linking with a single Connect account action, browser sign-in, explicit approval and a manual fallback. Keep secrets out of links. Preserve the first release and give both new candidates a new version.
+4. Run focused and integrated checks before reporting which pieces are active, staged or still gated on the owner’s local administrator confirmation.
+
+### Current handoff
+
+- [x] Test the pre-release sign-in page, private owner boundary, closed routes, activation, installer checks and recovery from new scheduled records on isolated profiles.
+- [x] Validate the backup, health and account unit definitions using the Ubuntu VPS parser without installation.
+- [x] Reconnect the owner session, activate the private schedules, verify the first live backup and restore, and compare both protected Mac files with the server record. Keep the previous protected copy.
+- [x] Observe the first automatic health poll and Mac check. Exercise a missed heartbeat and recovery with an isolated fixture.
+- [ ] Confirm the test banner appeared on the Mac and establish an alert route independent of this Mac before relying on unattended monitoring.
+- [ ] Verify the next automatic backup, its restore record and matching encrypted Mac copy. Confirm recovery on another encrypted machine.
+- [ ] Confirm release package and rollback after an approved private server rehearsal. Before opening any web endpoint, update private-only health checks for the intended hosted listeners and test a real restart.
+
+## Mac and Windows release checklist · 28 December 2026
+
+- [x] Publish [Mac](https://vodloot.com/download#mac) and [Windows](https://vodloot.com/download#windows) guidance and interest forms. Verify the production revision, platform selection and form detection.
+- [x] Make a protected account backup on the Mac and independently restore it before changing the private InterServer service. Verify service identity, private access and anonymous denials after the upgrade.
+- [x] Build the 0.2.0 Mac and Windows candidates and test both actual downloads through a temporary HTTPS account. Verify free Pro browser approval, persisted activation, and loss of access after revocation.
+- [ ] Run the [native installation checks](DESKTOP-BETA.md#internal-qualification) on a clean Apple silicon Mac and a Windows 11 x64 PC with normal protections on. Verify both local media workflows using authorized material.
+- [x] Rebuilt 0.2.1 on both platforms with Connect account, matching-code approval, a copy button, manual fallback and automatic renewal. No terminal setup for users.
+- [ ] Verify owner sign-in, tested alerts, backup schedule and retention, and unlock and recovery after an authorized server restart. Resolve the failed local mail service or verify its replacement. Retire the old private server editor only after reviewing retained data.
+- [ ] Obtain approval before enabling account DNS and HTTPS or transferring installers for a controlled [hosted rehearsal](deploy/README.md). Test sign-in, approval and revocation against the hosted service with both builds. Keep payments off.
+- [ ] Record a separate go/no-go decision before sending any invitation. Keep both systems in future download, support and testing changes.
+
+## Earlier preparation milestones
+
 # Local MVP delivery
 ## Automatic marketing releases
 Verify GitHub contributor recognition separately from preview branch failures. Check the public site before each Netlify build, skip internal documents when Git history is available, and verify a production push against the published revision and live site. Refresh the stale preview from main without bringing its drafts into production. Keep private hosting on hold.
@@ -167,3 +268,35 @@ Implemented locally. See [verification and remaining launch gates](STATUS.md).
 1. Review all eight marketing pages, visitor and signed-in workflows against DESIGN.md. Keep existing Ultraviolet artwork, content and native scrolling.
 2. Add shared, optional scroll entrances and short interaction feedback. Give the sample timeline, workspace navigation, editing and results their own purposeful motion. Avoid repeating entrances during edits and progress updates.
 3. Test with normal and reduced motion, keyboard and touch, mobile and desktop, and the existing workflow suites. Keep the build local pending publication approval.
+
+## Local macOS desktop preview
+First compare private Linux and Mac processing with the same synthetic workload. Build a separate Apple Silicon desktop target with a local transcription engine, persistent private workspace, focused Radar, Vault, cut controls and tester access to Intel. Package an app and DMG for an on-device install and localhost download rehearsal. Exercise the real installer, persistence, media and export flow. Preserve the public site and server. Hold public distribution, signing purchases, Windows claims and paid desktop enrollment for separate approval and verification.
+
+## Desktop transition and retirement order
+
+1. Done locally for the founder. The Apple Silicon app runs import, speech, ranking, Vault, Intel and editing on the device. The private download rehearsal uses a real disk image. Keep the web workflow as the reference for regression and data migration while the preview is evaluated.
+2. Separate the hosted account and licensing interface from media processing. Retain marketing, sign-in and recovery, Stripe Checkout, verified subscription events, account support, tester grants, referrals and aggregate service health. Keep signing material and Stripe secrets off clients. Link desktop sign-in to the browser using a one-time, expiring exchange. Issue short-lived signed access per device with a bounded offline window. Test Starter, Pro, free testers, renewals, cancellations, overdue accounts, refunds, revoked devices, lost computers and offline expiry. Preserve access to local work after expiry. Disable the automatic preview grant in every commercial build.
+3. Build an owner-confirmed workspace import with schema validation, conflict handling, media relinking, a dry run and rollback. Compare project, clip, draft, usage, feedback and Intel data before and after. Exercise encrypted recovery on another machine. Never copy server session keys or customer credentials to desktop.
+4. Remove redundant hosted media routes, queue workers, speech packages, server build actions, VPS helpers and outdated onboarding only after checking dependencies, migration results and the rollback window. Keep the shared engine and tests used by desktop. Archive operational records and retain original workspaces until the owner confirms disposal. Check old development copies individually for unsaved work.
+5. Verify long recordings, memory, interruption, playback and exports on a range of Macs. Prepare Windows builds and hardware tests separately. Sign, notarize and test fresh download, installation, upgrade and removal before seeking approval for distribution. Update public messaging and download links only for released platforms.
+
+## Desktop licensing and distribution · implementation
+Keep the running founder preview separate. Route license issuance through authenticated web accounts and existing Stripe test entitlement checks. Exercise owner, single-use tester invitations, ordinary, paid and revoked access in isolation. Bind the Mac to its account, limit offline validity, preserve work when a subscription ends, and keep payment and signing credentials outside the app. Add desktop access, download and onboarding pages in both sites, with an honest unavailable state until distribution approval. Rehearse the revised installer and verify both website and packaged workflows privately.
+
+## Owner reporting for the desktop transition
+Use the existing designated owner and a recent password check bound to the current session for a responsive live account dashboard. Separate complimentary access from paid tiers, visualize measured usage and show only intentionally shared feedback. Open privileged data only in the verified account browser. Verify denial, expiration, downloads and activation on isolated profiles before private release.
+
+## Private release gate after the 0.2.0 rehearsal
+
+1. Use the existing designated owner to check the new portal and link the separate Mac build. Keep live Stripe, remote distribution and invitations closed.
+2. Rehearse a hosted test-mode checkout completion for each plan, including a paid-through renewal, cancellation, refund and recovery with a linked installation. Confirm portal and app state together.
+3. Complete the private InterServer rehearsal. Verify Linux owner presence, per-client activation throttling, key rotation, short outages, webhook monitoring, restore and account revocation with a clean client. Decide how to enforce usage across installations without uploading media.
+4. Obtain approval for Apple distribution and the new policies. Sign, notarize and test installation, upgrades, uninstall and rollback. Validate migration before retiring legacy editors. Confirm cohort admission separately.
+
+## Private InterServer licensing and owner sign-in
+The private service is installed. Anonymous checks and the pending device request passed over the SSH connection. The Mac owner and browser experience now use normal sign-in with a five-minute grant. The new Mac builds include their own native window controls in the workspace header.
+
+1. Confirm the one-time VPS owner registration, private Safari sign-in, complimentary Pro and linked Mac. Confirm unlink and a second sign-in before testing any real subscriptions.
+2. Verify backup restoration, owner recovery, issuer key rotation and the private TLS renewal ahead of March 28, 2027. Review alerts and confirm the isolated Postfix service survives a controlled restart. Keep public access off.
+3. Complete the Apple account steps and repeat release checks on the final candidate. Review the proposed app.vodloot.com configuration, public TLS, anti-abuse measures, owner MFA and host isolation before any public DNS or firewall change.
+4. Verify signed private delivery on a separate supported Mac. Check the native buttons and dragging, activation, renewal, rollback, payments in test mode and tester invitation behavior. Request the founder’s admission decision. No live billing or public launch is included in this gate.

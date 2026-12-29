@@ -40,13 +40,32 @@ export function checkoutOriginAllowed(origin: string) {
 				localHost.test(origin.slice("https://".length));
 }
 
+// The hosted issuer routes its private SSH bridge on a separate loopback
+// port. Only the server-side listener can mark a request as coming from it.
+const privateRequests = new WeakSet<IncomingMessage>();
+export function markOperatorConnection(req: IncomingMessage) {
+	privateRequests.add(req);
+}
+export function operatorConnection(req: IncomingMessage) {
+	return privateRequests.has(req);
+}
+export function publicBetaRequest(req: IncomingMessage) {
+	// The trust boundary is the listener, even when neither installer is staged.
+	// Public credentials and cookies must never acquire operator privileges.
+	return (
+		privateOrigin() === "https://app.vodloot.com" && !operatorConnection(req)
+	);
+}
+
 // A private reverse proxy must preserve Host and verify TLS to loopback.
 // Forwarded headers are never used to establish a trusted peer, protocol or host.
 export function localOrigin(req: IncomingMessage): string | null {
 	const host = req.headers.host ?? req.headers[":authority"];
 	if (typeof host !== "string" || !loopback.has(req.socket.remoteAddress ?? ""))
 		return null;
-	const configured = privateOrigin();
+	const configured = operatorConnection(req)
+		? "https://localhost:44240"
+		: privateOrigin();
 	if (configured !== undefined) {
 		if (
 			!isTls(req) ||

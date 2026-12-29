@@ -30,8 +30,7 @@ try {
 	let expiresAt = 0;
 	let duration = 300000;
 	let reads = 0;
-	const challenge = "fixture-challenge-0123456789";
-	const code = "disposable-test-code";
+	const password = " Disposable fixture password ";
 	const privateValue = "SYNTHETIC OWNER REPORT";
 	await page.route("**/api/**", (route) => {
 		const req = route.request();
@@ -56,7 +55,7 @@ try {
 				if (expiresAt <= Date.now())
 					return route.fulfill({
 						status: 428,
-						json: { challenge, error: "Verify" },
+						json: { error: "Sign in again to view the owner dashboard." },
 					});
 				return route.fulfill({
 					json: {
@@ -96,10 +95,16 @@ try {
 				});
 			case "/api/account/owner/verify":
 				assert.equal(req.headers()["x-firstcut-account"], owner.id);
-				if (
-					req.postDataJSON().code !== code ||
-					req.postDataJSON().challenge !== challenge
-				)
+				assert.equal(req.method(), "POST");
+				assert.deepEqual(Object.keys(req.postDataJSON()), ["password"]);
+				if (req.postDataJSON().password === "throttled fixture attempt")
+					return route.fulfill({
+						status: 429,
+						json: {
+							error: "Too many attempts. Wait five minutes before retrying.",
+						},
+					});
+				if (req.postDataJSON().password !== password)
 					return route.fulfill({
 						status: 403,
 						json: { error: "Verification failed" },
@@ -117,23 +122,38 @@ try {
 	assert.equal(await link.count(), 0);
 	identity = null;
 	await page.goto(`${base}/?visitor#owner`);
-	await page.getByRole("button", { name: "Create account" }).waitFor();
+	await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+	assert.equal(
+		await page.getByText(/owner dashboard|site operations/i).count(),
+		0,
+	);
 	assert.equal(await link.count(), 0);
 	assert.equal(reads, 0);
 	identity = owner;
 	await page.goto(`${base}/?private#settings`);
 	await link.click();
-	const input = page.getByLabel("Authorization code");
+	const input = page.getByLabel("Account password", { exact: true });
+	assert.equal(await input.getAttribute("type"), "password");
+	assert.equal(await page.locator("#owner-panel code").count(), 0);
 	const verify = page.getByRole("button", { name: "Open dashboard" });
-	await input.fill("wrong");
+	await input.fill("incorrect fixture password");
 	await verify.click();
 	await page
 		.getByRole("alert")
-		.filter({ hasText: "Authorization failed" })
+		.filter({ hasText: /incorrect|failed|try again/i })
 		.waitFor();
 	assert.equal(await secret.count(), 0);
-	await page.getByRole("button", { name: "Check access again" }).click();
-	await input.fill(code);
+	assert.equal(await input.inputValue(), "");
+	await input.fill("throttled fixture attempt");
+	await verify.click();
+	await page
+		.getByRole("alert")
+		.filter({ hasText: /too many|wait/i })
+		.waitFor();
+	assert.equal(await secret.count(), 0);
+	await page.getByRole("link", { name: "Back to Settings" }).click();
+	await link.click();
+	await input.fill(password);
 	await verify.click();
 	await secret.waitFor();
 	assert.equal(
@@ -181,17 +201,14 @@ try {
 	expiresAt = 0;
 	duration = 750;
 	await link.click();
-	await input.fill(code);
+	await input.fill(password);
 	await verify.click();
 	await secret.waitFor();
-	await page
-		.getByRole("alert")
-		.filter({ hasText: "Owner verification expired" })
-		.waitFor();
+	await input.waitFor();
 	assert.equal(await secret.count(), 0);
+	assert.equal(await input.inputValue(), "");
 	duration = 300000;
-	await page.getByRole("button", { name: "Check access again" }).click();
-	await input.fill(code);
+	await input.fill(password);
 	await verify.click();
 	await secret.waitFor();
 	await page.evaluate(() =>
@@ -211,7 +228,7 @@ try {
 	assert.equal(await secret.count(), 0);
 	assert.deepEqual(errors, []);
 	console.log(
-		"PASS synthetic owner UI: guest and tester routing, invalid code, verified read-only report, narrow accessibility, expiry, hidden-tab clearing, session change and history restoration.",
+		"PASS synthetic owner UI: guest and tester routing, wrong password and throttling, verified read-only report, narrow accessibility, expiry, hidden-tab clearing, session change and history restoration.",
 	);
 } finally {
 	await browser?.close();

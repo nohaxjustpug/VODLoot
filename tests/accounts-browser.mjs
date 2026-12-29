@@ -133,6 +133,23 @@ try {
 	await checkVisitor();
 	await checkLandingBrand(page);
 	const proof = button("Read in context");
+	const sampleQuote = page.locator(".proofquote blockquote");
+	const originalQuote = await sampleQuote.innerText();
+	for (const label of ["Next", "Next", "Previous", "Previous"]) {
+		const previous = await sampleQuote.innerText();
+		await button(`${label} sample highlight`).click();
+		const current = await sampleQuote.innerText();
+		assert.notEqual(current, previous);
+		assert.equal(await page.locator(".proofscale .selected").count(), 1);
+		await proof.click();
+		await page
+			.getByRole("dialog")
+			.getByText(current, { exact: true })
+			.first()
+			.waitFor();
+		await page.keyboard.press("Escape");
+	}
+	assert.equal(await sampleQuote.innerText(), originalQuote);
 	await proof.focus();
 	await page.keyboard.press("Enter");
 	const excerpt = await page.locator(".proofquote blockquote").innerText();

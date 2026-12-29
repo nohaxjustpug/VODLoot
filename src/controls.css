@@ -1,9 +1,9 @@
 /* Shared between the desktop workspace, the web client and public forms. */
 :root {
-	--control-radius: 7px;
+	--control-radius: 8px;
 	--control-edge: #61616c;
 	--control-fill: #151519;
-	--control-height: 42px;
+	--control-height: 40px;
 }
 :root
 	:is(.field, .inline, .apply)
@@ -19,7 +19,7 @@
 	min-height: var(--control-height);
 	color: var(--fg);
 	font-size: 14px;
-	font-weight: 510;
+	font-weight: 500;
 	line-height: 1.4;
 	padding-inline: 12px;
 }
@@ -27,13 +27,13 @@
 	font-size: 16px;
 }
 :root .field textarea {
-	padding-block: 11px;
+	padding-block: 12px;
 	line-height: 1.6;
 }
 :root :is(input, textarea)::placeholder {
 	color: var(--muted);
 	opacity: 1;
-	font-weight: 440;
+	font-weight: 400;
 }
 :root
 	:is(.field, .inline, .apply)
@@ -105,7 +105,7 @@
 		flex: none;
 		width: 8px;
 		height: 8px;
-		border: solid var(--accent-hover);
+		border: solid var(--muted);
 		border-width: 0 2px 2px 0;
 		transform: translateY(-2px) rotate(45deg);
 	}
@@ -119,9 +119,9 @@
 		color: var(--fg);
 		background: #1b1b20;
 		border: 1px solid var(--control-edge);
-		border-radius: 9px;
-		padding: 5px;
-		margin-block: 5px;
+		border-radius: 12px;
+		padding: 4px;
+		margin-block: 4px;
 		box-shadow: 0 12px 32px #05030c73;
 		max-width: min(34rem, 92vw);
 		max-height: min(340px, 56svh);
@@ -129,13 +129,13 @@
 	}
 	select option {
 		font-size: 14px;
-		font-weight: 510;
-		min-height: 39px;
+		font-weight: 500;
+		min-height: 40px;
 		display: flex;
 		align-items: center;
-		border-radius: 5px;
-		padding: 9px 11px;
-		gap: 9px;
+		border-radius: 6px;
+		padding: 8px 12px;
+		gap: 8px;
 		white-space: normal;
 		overflow-wrap: anywhere;
 		cursor: pointer;
@@ -177,7 +177,7 @@ input[type="file"]::file-selector-button {
 	border: 1px solid var(--selection-line);
 	margin-right: 12px;
 	min-height: 32px;
-	border-radius: 5px;
+	border-radius: 6px;
 	padding: 4px 12px;
 	cursor: pointer;
 }
@@ -195,7 +195,7 @@ input[type="file"]:hover::file-selector-button {
 	flex: none;
 	background: var(--rail);
 	border: 1.5px solid #86848e;
-	border-radius: 5px;
+	border-radius: 6px;
 	cursor: pointer;
 }
 :root :is(.consent, .check) input[type="checkbox"]:hover {
@@ -267,7 +267,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 	padding: 6px;
 	cursor: pointer;
 	background-color: var(--selection);
-	border-radius: 5px;
+	border-radius: 6px;
 }
 .cut-editor input.cut-trim {
 	appearance: none;
@@ -286,7 +286,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 	width: 17px;
 	height: 20px;
 	margin-top: -7px;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--accent);
 	border: 2px solid #dfd2ff;
 	box-shadow: 0 2px 4px #0005;
@@ -302,13 +302,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .cut-trim::-moz-range-thumb {
 	width: 15px;
 	height: 18px;
-	border-radius: 5px;
+	border-radius: 6px;
 	background: var(--accent);
 	border: 2px solid #dfd2ff;
 }
 :root .btn {
 	border-radius: var(--control-radius);
-	font-weight: 630;
+	font-weight: 550;
 }
 :root .btn:disabled {
 	cursor: not-allowed;
@@ -320,7 +320,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 @media (pointer: coarse), (max-width: 700px) {
 	:root {
-		--control-height: 46px;
+		--control-height: 44px;
 	}
 	:root .btn {
 		min-height: 44px;

@@ -1,33 +1,298 @@
-import { reveal } from "./reveal.js";
+import "./owner-panel.css";
 import {
 	account,
 	accountHeaders,
 	checkAccountResponse,
 } from "./account-client.ts";
+import type { OwnerAnalytics } from "./owner-model.ts";
+import { reveal } from "./reveal.js";
 
 interface OwnerReport {
 	generatedAt: number;
+	analytics?: OwnerAnalytics;
 	sections: { title: string; rows: { label: string; value: string }[] }[];
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
-	content: string,
+	content = "",
+	classes = "",
 ) {
 	const node = document.createElement(tag);
 	node.textContent = content;
+	if (classes) node.className = classes;
 	return node;
+}
+
+const count = (n: number) => n.toLocaleString();
+function minutes(seconds: number) {
+	return seconds > 0 && seconds < 6
+		? "<0.1"
+		: (seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 });
+}
+function overview(data: OwnerAnalytics) {
+	const { tiers, mode, linked, months } = data;
+	const summary = element("dl", "", "owner-totals");
+	for (const [label, amount, detail] of [
+		[
+			"Subscriptions",
+			count(tiers.starter + tiers.pro),
+			mode === "stripe-test"
+				? "Stripe test mode"
+				: mode === "local"
+					? "Simulated billing"
+					: "Billing disabled",
+		],
+		["Testers", count(tiers.tester), "Free Pro access"],
+		["Linked devices", count(linked), "Across all plans"],
+		["Minutes", minutes(months.at(-1)?.seconds ?? 0), "This month · UTC"],
+	]) {
+		const group = element("div");
+		const value = element("dd", amount);
+		value.append(element("small", detail));
+		group.append(element("dt", label), value);
+		summary.append(group);
+	}
+	return summary;
+}
+function chart(title: string, subtitle: string) {
+	const section = element("section", "", "panel owner-chart");
+	section.append(element("h2", title), element("p", subtitle));
+	return section;
+}
+function distribution({ accounts, tiers, billing }: OwnerAnalytics) {
+	const panel = chart(
+		"Account mix",
+		"Each account counts once. Only Starter and Pro count as subscriptions.",
+	);
+	const view = element("div", "", "owner-mix");
+	const ring = element("div", "", "owner-ring");
+	const segments = element("ul", "", "owner-segments");
+	const svgNS = "http://www.w3.org/2000/svg";
+	const svg = document.createElementNS(svgNS, "svg");
+	svg.setAttribute("viewBox", "0 0 100 100");
+	svg.setAttribute("aria-hidden", "true");
+	const pieces = [
+		["Starter", tiers.starter, "var(--fg)"],
+		["Pro", tiers.pro, "var(--accent)"],
+		["Trial", tiers.trial, "var(--muted)"],
+		["Testers", tiers.tester, "var(--success)"],
+		["Owner", tiers.owner, "#86bfff"],
+	] as const;
+	let start = 0;
+	for (const [name, n, color] of pieces) {
+		const segment = element("li");
+		const swatch = element("i");
+		swatch.style.backgroundColor = color;
+		segment.append(swatch, element("span", name), element("strong", count(n)));
+		segments.append(segment);
+		if (!n || !accounts) continue;
+		const pct = (n / accounts) * 100;
+		const arc = document.createElementNS(svgNS, "circle");
+		arc.setAttribute("cx", "50");
+		arc.setAttribute("cy", "50");
+		arc.setAttribute("r", "44");
+		arc.setAttribute("pathLength", "100");
+		arc.setAttribute("stroke", color);
+		arc.setAttribute("stroke-dasharray", `${pct} ${100 - pct}`);
+		arc.setAttribute("stroke-dashoffset", String(-start));
+		svg.append(arc);
+		start += pct;
+	}
+	const center = element("div");
+	center.append(
+		element("strong", count(accounts)),
+		element("span", "Accounts"),
+	);
+	ring.append(svg, center);
+	view.append(ring, segments);
+	panel.append(
+		view,
+		element(
+			"p",
+			`${count(billing.pastDue)} past due · ${count(billing.canceling)} ending at renewal`,
+			"owner-footnote",
+		),
+	);
+	return panel;
+}
+
+function historyChart({ months }: OwnerAnalytics) {
+	const panel = chart(
+		"Transcription minutes",
+		"Six UTC months including this month so far. Tester history follows current access.",
+	);
+	const maximum = Math.max(0, ...months.map((m) => m.seconds));
+	const bars = element("ol", "", "owner-bars");
+	const fmt = new Intl.DateTimeFormat("en-US", {
+		month: "short",
+		timeZone: "UTC",
+	});
+	for (const { month, seconds, testerSeconds } of months) {
+		const label = element(
+			"time",
+			fmt.format(new Date(`${month}-01T00:00:00Z`)),
+		);
+		label.dateTime = month;
+		const column = element("li");
+		const bar = element("div");
+		bar.setAttribute("aria-hidden", "true");
+		for (const amount of [seconds - testerSeconds, testerSeconds]) {
+			const block = element("i");
+			block.style.height = `${maximum ? (amount / maximum) * 100 : 0}%`;
+			bar.append(block);
+		}
+		const text = element("span", minutes(seconds));
+		text.prepend(element("span", "Total minutes ", "sr"));
+		const tester = element("span", minutes(testerSeconds), "owner-tester");
+		tester.prepend(element("span", "Tester minutes ", "sr"));
+		column.append(label, bar, text, tester);
+		bars.append(column);
+	}
+	const legend = element("p", "", "owner-footnote");
+	if (maximum)
+		legend.append(
+			"Total above · ",
+			element("span", "Tester minutes below", "owner-tester"),
+		);
+	else legend.textContent = "No transcription minutes reported yet.";
+	panel.append(bars, legend);
+	return panel;
+}
+
+function groups(data: OwnerAnalytics) {
+	const panel = chart(
+		"Activity by access",
+		"Projects and minutes include this month’s voluntary desktop reports. Minutes reset each UTC month. Responses cover 90 days.",
+	);
+	const table = element("table", "", "owner-cohorts");
+	const labels = [
+		"Group",
+		"Accounts",
+		"Devices",
+		"Projects",
+		"Minutes",
+		"Responses",
+	];
+	const header = table.createTHead().insertRow();
+	for (const label of labels) {
+		const th = element("th", label);
+		th.scope = "col";
+		header.append(th);
+	}
+	const body = table.createTBody();
+	for (const group of data.cohorts) {
+		const row = body.insertRow();
+		const label = element("th", group.label);
+		label.scope = "row";
+		row.append(label);
+		[
+			count(group.accounts),
+			count(group.linked),
+			count(group.projects),
+			minutes(group.seconds),
+			count(group.respondents),
+		].forEach((text, i) => {
+			const cell = row.insertCell();
+			const mobile = element("span", labels[i + 1]);
+			mobile.setAttribute("aria-hidden", "true");
+			cell.append(mobile, text);
+		});
+	}
+	panel.append(table);
+	return panel;
+}
+
+function feedbackView({ feedback: f }: OwnerAnalytics) {
+	const panel = chart(
+		"Shared feedback",
+		"Latest response per account in the past 90 days.",
+	);
+	if (!f.total) {
+		panel.append(
+			element(
+				"p",
+				"No responses shared yet. Private clip notes stay in the workspace.",
+				"owner-empty",
+			),
+		);
+		return panel;
+	}
+	const question = element("h3", "Would you use VODLoot for your next cut?");
+	const answers = element("ul", "", "owner-answers");
+	for (const [label, n, color] of [
+		["Yes", f.yes, "var(--success)"],
+		["Unsure", f.unsure, "var(--accent)"],
+		["No", f.no, "var(--error)"],
+		["Skipped", f.total - f.yes - f.unsure - f.no, "var(--muted)"],
+	] as const) {
+		const line = element("li");
+		const track = element("div");
+		const fill = element("i");
+		fill.style.width = `${(n / f.total) * 100}%`;
+		fill.style.backgroundColor = color;
+		track.append(fill);
+		line.append(element("span", label), track, element("strong", count(n)));
+		answers.append(line);
+	}
+	panel.append(
+		question,
+		answers,
+		element(
+			"p",
+			`${count(f.total)} ${f.total === 1 ? "response" : "responses"}`,
+		),
+	);
+	const comments = element("details", "", "owner-comments");
+	if (f.recent.length) {
+		comments.append(element("summary", `Recent comments (${f.recent.length})`));
+		for (const item of f.recent) {
+			const article = element("article");
+			article.append(
+				element(
+					"h3",
+					`${item.tester ? "Tester" : "Account"} · ${new Date(item.at).toLocaleString()}`,
+				),
+			);
+			for (const [label, value] of [
+				["Worked well", item.worked],
+				["Got stuck", item.obstacle],
+				["First change", item.change],
+			]) {
+				if (!value) continue;
+				const quote = element("p", value);
+				quote.dir = "auto";
+				article.append(element("strong", label), quote);
+			}
+			comments.append(article);
+		}
+		panel.append(comments);
+	}
+	return panel;
 }
 
 function reportView(report: OwnerReport, expiry: number) {
 	const fragment = document.createDocumentFragment();
 	const localTime = (value: number) => new Date(value).toLocaleTimeString();
-	fragment.append(
-		element(
-			"p",
-			`Updated at ${localTime(report.generatedAt)} · Verification ends at ${localTime(expiry)}`,
-		),
+	const status = element("p", "", "owner-status");
+	status.append(
+		element("strong", "Owner verified"),
+		element("span", `Updated ${localTime(report.generatedAt)}`),
+		element("span", `Locks at ${localTime(expiry)}`),
 	);
+	fragment.append(status);
+	if (report.analytics) {
+		const data = report.analytics;
+		const charts = element("div", "", "owner-charts");
+		charts.append(
+			distribution(data),
+			historyChart(data),
+			groups(data),
+			feedbackView(data),
+		);
+		fragment.append(overview(data), charts);
+	}
+	const grid = element("div", "", "owner-details");
 	for (const { title, rows } of report.sections) {
 		const panel = element("section", "");
 		panel.className = "panel";
@@ -38,8 +303,9 @@ function reportView(report: OwnerReport, expiry: number) {
 			details.append(pair);
 		}
 		panel.append(element("h2", title), details);
-		fragment.append(panel);
+		grid.append(panel);
 	}
+	fragment.append(grid);
 	return fragment;
 }
 
@@ -85,24 +351,23 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 		container.append(reason, retry);
 	}
 
-	function verification(challenge: string) {
-		// Only the locally generated identifier is displayed in an operator command.
-		if (
-			typeof challenge !== "string" ||
-			!/^[A-Za-z0-9_-]{8,128}$/.test(challenge)
-		)
-			throw new Error("Invalid challenge.");
+	function verification() {
 		const panel = element("section", "");
-		panel.className = "panel";
+		panel.className = "panel owner-verify";
 		const form = element("form", "");
-		form.autocomplete = "off";
-		const label = element("label", "Authorization code");
+		const user = element("input", "");
+		user.type = "text";
+		user.hidden = true;
+		user.autocomplete = "username";
+		user.value = account?.email ?? "";
+		form.append(user);
+		const label = element("label", "Account password");
 		label.className = "field";
 		const input = element("input", "");
 		input.type = "password";
 		input.required = true;
-		input.maxLength = 200;
-		input.autocomplete = "off";
+		input.maxLength = 128;
+		input.autocomplete = "current-password";
 		input.spellcheck = false;
 		label.append(input);
 		const verify = element("button", "Open dashboard");
@@ -118,31 +383,34 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			const request = new AbortController();
 			active = request;
 			verify.disabled = true;
-			const code = input.value.trim();
+			const password = input.value;
 			input.value = "";
-			error.textContent = "Checking code…";
+			error.textContent = "Checking password…";
 			try {
 				const response = await fetch("/api/account/owner/verify", {
 					method: "POST",
+					mode: "same-origin",
+					referrerPolicy: "same-origin",
 					credentials: "same-origin",
 					cache: "no-store",
 					redirect: "error",
 					headers: { ...accountHeaders(), "Content-Type": "application/json" },
-					body: JSON.stringify({ challenge, code }),
+					body: JSON.stringify({ password }),
 					signal: request.signal,
 				});
 				if (!current(request)) return;
 				checkAccountResponse(response);
 				if (response.status === 404) return denied();
 				if (response.ok) return void refresh();
-				if (response.status === 429)
-					return showRetry(
-						"Too many attempts. Wait before checking access again.",
-					);
-				if (response.status === 403 || response.status === 428)
-					return showRetry(
-						"Authorization failed or expired. Check access again to request a new code.",
-					);
+				if ([429, 403, 428].includes(response.status)) {
+					error.textContent =
+						response.status === 429
+							? "Too many attempts. Wait before signing in again."
+							: "The account password was incorrect. Try again.";
+					verify.disabled = false;
+					input.focus();
+					return;
+				}
 				throw new Error("Verification unavailable");
 			} catch {
 				if (current(request))
@@ -150,12 +418,11 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			}
 		};
 		panel.append(
-			element("h2", "Verify owner access"),
+			element("h2", "Continue to dashboard"),
 			element(
 				"p",
-				"From the VODLoot project folder on your Mac, run this command. Approve the request, then enter the code it prints.",
+				"Enter your account password for another five minutes of read-only access.",
 			),
-			element("code", `npm run owner -- authorize ${challenge}`),
 			form,
 		);
 		return panel;
@@ -170,6 +437,7 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 		if (!container.childElementCount)
 			container.textContent = "Checking owner access…";
 		try {
+			const started = performance.now();
 			const response = await fetch("/api/account/owner", {
 				headers: accountHeaders(),
 				credentials: "same-origin",
@@ -190,14 +458,13 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			window.clearTimeout(expires);
 			if (response.status === 428) {
 				stopReportMotion();
-				container.replaceChildren(verification(body.challenge));
+				container.replaceChildren(verification());
 				return;
 			}
 			const { report, expiresAt } = body;
 			// Derive the lifetime from server time so a slow client clock cannot extend a grant.
 			const remaining = Math.min(
-				expiresAt - report.generatedAt,
-				expiresAt - Date.now(),
+				expiresAt - report.generatedAt - (performance.now() - started),
 				300000,
 			);
 			if (!Number.isFinite(remaining) || remaining <= 0)
@@ -205,12 +472,22 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			// Keep periodic report refreshes still.
 			const opening = !container.querySelector("dl");
 			stopReportMotion();
+			const expanded =
+				container.querySelector<HTMLDetailsElement>(".owner-comments")?.open;
+			const focused =
+				document.activeElement ===
+				container.querySelector(".owner-comments summary");
 			container.replaceChildren(reportView(report, expiresAt));
+			const comments =
+				container.querySelector<HTMLDetailsElement>(".owner-comments");
+			if (comments && expanded) comments.open = true;
+			if (comments && focused)
+				comments.querySelector("summary")?.focus({ preventScroll: true });
 			if (opening) stopReveals = reveal(container, ".panel");
-			expires = window.setTimeout(
-				() => showRetry("Owner verification expired."),
-				remaining,
-			);
+			expires = window.setTimeout(() => {
+				clear();
+				container.replaceChildren(verification());
+			}, remaining);
 			poll = window.setTimeout(() => void refresh(), 15000);
 		} catch {
 			if (current(request))

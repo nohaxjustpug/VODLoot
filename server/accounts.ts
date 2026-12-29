@@ -1,9 +1,4 @@
 import {
-	proSchema,
-	publicationStore,
-	PublicationError,
-} from "./publications.ts";
-import {
 	createHash,
 	randomBytes,
 	randomUUID,
@@ -28,10 +23,23 @@ import {
 	type Provider,
 } from "./billing.ts";
 import { assertEncryptedVolume } from "./encrypted-volume.ts";
-import { isTls, localOrigin } from "./local-origin.ts";
+import {
+	deviceSchema,
+	LicenseError,
+	type LicenseOptions,
+	licensing,
+} from "./licensing.ts";
+import { isTls, localOrigin, publicBetaRequest } from "./local-origin.ts";
+import { ownerAnalytics } from "./owner-analytics.ts";
 import { ownerAuth } from "./owner-auth.ts";
 import { buildOwnerReport } from "./owner-report.ts";
+import {
+	PublicationError,
+	proSchema,
+	publicationStore,
+} from "./publications.ts";
 import { queueSchema, queueStore } from "./queue-store.ts";
+import { sharedInsights, sharedSchema } from "./shared-insights.ts";
 import {
 	isDeadWorker,
 	transcriptionJobsSchema,
@@ -49,6 +57,7 @@ const attemptWindow = 15 * 60 * 1000;
 // Cookies are shared across loopback ports. Keep the separate Stripe
 // rehearsal from replacing the founder's ordinary private session.
 function cookieName() {
+	if (process.env.VODLOOT_LICENSE_KEY) return "vodloot_license_session";
 	return process.env.FIRSTCUT_BILLING === "stripe-test" &&
 		process.env.FIRSTCUT_PRIMARY_PREVIEW !== "1"
 		? "firstcut_test_session"
@@ -138,7 +147,13 @@ function derive(password: string, salt: string): Promise<Buffer> {
 function tokenDigest(req: IncomingMessage, token: string) {
 	const hash = createHash("sha256");
 	// Invalidate the previous local HTTP bearer tokens on the HTTPS workspace.
-	if (isTls(req)) hash.update("firstcut-secure-session-v1:");
+	if (process.env.VODLOOT_LICENSE_KEY && isTls(req))
+		hash.update(
+			publicBetaRequest(req)
+				? "vodloot-web-session-v1:"
+				: "vodloot-issuer-session-v1:",
+		);
+	else if (isTls(req)) hash.update("firstcut-secure-session-v1:");
 	return hash.update(token).digest("hex");
 }
 
@@ -152,7 +167,7 @@ function sessionDigest(req: IncomingMessage) {
 	return token && /^[a-f0-9]{64}$/.test(token) ? tokenDigest(req, token) : null;
 }
 
-function checkRecord(data: unknown, id: string) {
+export function checkRecord(data: unknown, id: string) {
 	if (
 		!object(data) ||
 		data.version !== 1 ||
@@ -212,7 +227,8 @@ export function accountDirectory(
 		throw new Error(
 			"Choose a dedicated private data directory outside the app.",
 		);
-	if (lstatSync(actual).uid !== process.getuid?.())
+	if (process.platform === "win32") assertEncryptedVolume(directory);
+	else if (lstatSync(actual).uid !== process.getuid?.())
 		throw new Error("Use a workspace directory owned by this operator.");
 
 	if (
@@ -229,28 +245,50 @@ export function accountDirectory(
 		throw new Error(
 			"Use a dedicated account data directory containing only VODLoot workspace files.",
 		);
-	chmodSync(actual, 0o700);
+	if (process.platform !== "win32") chmodSync(actual, 0o700);
 	return actual;
 }
 
 /** Supply a dedicated directory outside every static and development serving root. */
 export function createAccounts(
-	directory: string,
+	directory: string | null,
 	now: () => number = Date.now,
 	provider?: Provider,
+	options: LicenseOptions = {},
+	attach?: (db: DatabaseSync) => { persist: () => void },
 ) {
-	mkdirSync(directory, { recursive: true, mode: 0o700 });
-	chmodSync(directory, 0o700);
-	const file = join(directory, "accounts.sqlite");
+	if (directory === null) {
+		if (
+			!attach ||
+			provider ||
+			options.signingKey ||
+			process.env.FIRSTCUT_BILLING !== "off"
+		)
+			throw Error(
+				"Desktop storage requires a local encrypted store and disabled payments.",
+			);
+	} else {
+		if (attach) throw Error("Desktop storage must use in-memory SQLite.");
+		mkdirSync(directory, { recursive: true, mode: 0o700 });
+		if (process.platform === "win32") assertEncryptedVolume(directory);
+		else chmodSync(directory, 0o700);
+	}
+	const file =
+		directory === null ? ":memory:" : join(directory, "accounts.sqlite");
 	const db = new DatabaseSync(file);
-	chmodSync(file, 0o600);
+	if (directory !== null && process.platform !== "win32")
+		chmodSync(file, 0o600);
 	db.exec(
 		"PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;",
 	);
+	let store: { persist: () => void } | undefined;
+	const changes = () => db.prepare("SELECT total_changes() AS n").get()?.n;
 	function transaction<T>(fn: () => T): T {
 		db.exec("BEGIN IMMEDIATE");
 		try {
+			const before = store && changes();
 			const value = fn();
+			if (store && before !== changes()) store.persist();
 			db.exec("COMMIT");
 			return value;
 		} catch (error) {
@@ -260,8 +298,8 @@ export function createAccounts(
 	}
 	transaction(() => {
 		const version = db.prepare("PRAGMA user_version").get()?.user_version;
-		if (version === 6) return;
-		if (typeof version !== "number" || version < 0 || version > 5)
+		if (version === 7) return;
+		if (typeof version !== "number" || version < 0 || version > 6)
 			throw Error("Unsupported private workspace database version.");
 		if (version === 0)
 			db.exec(`
@@ -279,10 +317,17 @@ export function createAccounts(
 		if (version < 3) db.exec(transcriptionJobsSchema);
 		if (version < 4) db.exec(queueSchema);
 		if (version < 5) db.exec(billingSchema);
-		db.exec(proSchema);
-		db.exec("PRAGMA user_version=6");
+		if (version < 6) db.exec(proSchema);
+		db.exec(sharedSchema);
+		db.exec("PRAGMA user_version=7");
 	});
 	const owner = ownerAuth(db, directory, now);
+	db.exec(deviceSchema);
+	store = attach?.(db);
+	const shared = sharedInsights(db, now);
+	shared.prune();
+	if (options.local && options.signingKey)
+		throw Error("Separate the license issuer from the desktop workspace.");
 	const billing = billingStore(
 		db,
 		transaction,
@@ -290,11 +335,17 @@ export function createAccounts(
 		undefined,
 		provider,
 		owner.isOwner,
+		options.local?.current,
 	);
+	const devices = options.signingKey
+		? licensing(db, options.signingKey, billing.view, now)
+		: undefined;
 	const publications = publicationStore(db, now);
 	const queue = queueStore(db, transaction, now);
 	let protectedStorage = false;
 	function requireProtectedStorage() {
+		if (directory === null)
+			throw Error("Owner access requires persistent storage.");
 		if (!protectedStorage) {
 			assertEncryptedVolume(directory);
 			protectedStorage = true;
@@ -311,6 +362,8 @@ export function createAccounts(
 		const row = db
 			.prepare("SELECT user_id FROM sessions WHERE digest=? AND expires>?")
 			.get(digest, now());
+		if (row && publicBetaRequest(req) && owner.isOwner(String(row.user_id)))
+			return null;
 		return row ? String(row.user_id) : null;
 	}
 	const month = () => new Date(now()).toISOString().slice(0, 7);
@@ -612,12 +665,16 @@ export function createAccounts(
 			db.close();
 		}
 	}
-	function takeAttempt(email: string) {
+	function takeAttempt(req: IncomingMessage, email: string) {
+		// Public failures must never lock out the private SSH dashboard.
+		const scope = publicBetaRequest(req) ? "public:" : "";
+		const all = `${scope}all`;
+		const address = `${scope}email:${email}`;
 		return transaction(() => {
 			db.prepare("DELETE FROM attempts WHERE expires<=?").run(now());
 			for (const [key, max] of [
-				["all", 40],
-				[`email:${email}`, 8],
+				[all, 40],
+				[address, 8],
 			] as const) {
 				const attempts = db
 					.prepare("SELECT count FROM attempts WHERE key=?")
@@ -631,21 +688,28 @@ export function createAccounts(
 					"INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1",
 				).run(key, now() + attemptWindow);
 			}
-			return db.prepare("SELECT expires FROM attempts WHERE key='all'").get()
-				?.expires;
+			const expires = db
+				.prepare("SELECT expires FROM attempts WHERE key=?")
+				.get(all)?.expires;
+			return { all, address, expires };
 		});
 	}
-	function releaseSuccessfulAttempt(expires: unknown) {
+	function releaseSuccessfulAttempt({
+		all,
+		address,
+		expires,
+	}: ReturnType<typeof takeAttempt>) {
 		if (typeof expires === "number")
 			db.prepare(
-				"UPDATE attempts SET count=count-1 WHERE key='all' AND expires=? AND count>0",
-			).run(expires);
+				"UPDATE attempts SET count=count-1 WHERE key=? AND expires=? AND count>0",
+			).run(all, expires);
+		db.prepare("DELETE FROM attempts WHERE key=?").run(address);
 	}
 	// Issuance is operator-only. There is no HTTP route for minting codes.
 	function issueCode(
 		requested: CodeKind | "tester",
 		rawEmail: string,
-		macVerifiedOwner = false,
+		recoveryFor?: "owner" | "tester",
 	) {
 		const email = normalizeEmail(rawEmail);
 		const kind = requested === "tester" ? "invite" : requested;
@@ -653,15 +717,30 @@ export function createAccounts(
 			const existing = db
 				.prepare("SELECT id FROM users WHERE email=?")
 				.get(email);
-			if (
+			// Check the current grant, owner binding and account in the same
+			// transaction that replaces the one-time code. Never use display roles.
+			if (kind === "recover" && recoveryFor === "tester") {
+				if (
+					!existing ||
+					options.local ||
+					!hasOwner() ||
+					owner.isOwner(String(existing.id)) ||
+					!db
+						.prepare("SELECT 1 FROM tester_grants WHERE user_id=?")
+						.get(existing.id)
+				)
+					throw Error("Choose an active tester account.");
+			}
+			if (kind === "recover" && recoveryFor === "owner") {
+				if (!existing || !owner.isOwner(String(existing.id)))
+					throw Error("Choose the designated owner.");
+				owner.event("owner.recovery-issued");
+			} else if (
 				kind === "recover" &&
 				existing &&
 				owner.isOwner(String(existing.id))
-			) {
-				if (!macVerifiedOwner)
-					throw Error("Use the Mac-verified owner recovery command.");
-				owner.event("owner.recovery-issued");
-			}
+			)
+				throw Error("Use the verified owner recovery command.");
 			if (kind === "recover" && !existing)
 				throw new AccountError(404, "Account unavailable for recovery.");
 			if (kind === "invite" && existing)
@@ -701,9 +780,14 @@ export function createAccounts(
 			throw new AccountError(400, "Use a password of 12–128 characters.");
 		if (inFlight >= 2)
 			throw new AccountError(429, "Sign-in is busy. Try again shortly.");
-		const attemptExpiry = takeAttempt(email);
+		const attempt = takeAttempt(req, email);
 		const target = db.prepare("SELECT id FROM users WHERE email=?").get(email);
 		const isOwnerAttempt = !!target && owner.isOwner(String(target.id));
+		if (isOwnerAttempt && publicBetaRequest(req) && action === "recover")
+			throw new AccountError(
+				403,
+				"The access code is invalid or expired. Check the email and code, or ask for a new one.",
+			);
 		if (isOwnerAttempt && action === "recover")
 			owner.event("owner.recovery-attempt");
 		const invalidCode = () =>
@@ -738,6 +822,7 @@ export function createAccounts(
 			if (
 				action === "login" &&
 				(!user ||
+					(isOwnerAttempt && publicBetaRequest(req)) ||
 					!timingSafeEqual(
 						hash,
 						Buffer.from(String(user.password_hash), "hex"),
@@ -753,6 +838,11 @@ export function createAccounts(
 					db
 						.prepare("SELECT 1 FROM tester_codes WHERE email=? AND digest=?")
 						.get(email, codeDigest);
+				if (publicBetaRequest(req)) {
+					if (action === "invite" && !tester) throw invalidCode();
+					if (owner.isOwner(id))
+						throw action === "login" ? invalidLogin() : invalidCode();
+				}
 				if (
 					action !== "login" &&
 					!db
@@ -778,6 +868,9 @@ export function createAccounts(
 						.run(salt, hash.toString("hex"), id, email);
 					if (!updated.changes) throw invalidCode();
 					db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+					db.prepare(
+						"DELETE FROM owner_auth.desktop_devices WHERE user_id=?",
+					).run(id);
 					if (owner.isOwner(id)) {
 						owner.reset();
 						owner.event("owner.password-reset");
@@ -801,11 +894,12 @@ export function createAccounts(
 						id,
 						now() + sessionLifetime,
 					);
-				releaseSuccessfulAttempt(attemptExpiry);
-				db.prepare("DELETE FROM attempts WHERE key=?").run(`email:${email}`);
+				if (action === "login" && owner.isOwner(id)) {
+					owner.event("owner.signed-in");
+					owner.grant(tokenDigest(req, token));
+				}
+				releaseSuccessfulAttempt(attempt);
 			});
-			if (action === "login" && owner.isOwner(id))
-				owner.event("owner.signed-in");
 			setSessionCookie(req, res, token);
 			return view(token ? id : null);
 		} catch (error) {
@@ -872,7 +966,7 @@ export function createAccounts(
 				429,
 				"Account verification is busy. Try again shortly.",
 			);
-		const attemptExpiry = takeAttempt(String(user.email));
+		const attempt = takeAttempt(req, String(user.email));
 		inFlight++;
 		try {
 			const hash = await derive(password, String(user.salt));
@@ -920,11 +1014,11 @@ export function createAccounts(
 						409,
 						"Your account credentials changed. Sign in again.",
 					);
+				db.prepare(
+					"DELETE FROM owner_auth.desktop_devices WHERE user_id=?",
+				).run(accountId);
 				db.prepare("DELETE FROM access_codes WHERE email=?").run(user.email);
-				releaseSuccessfulAttempt(attemptExpiry);
-				db.prepare("DELETE FROM attempts WHERE key=?").run(
-					`email:${user.email}`,
-				);
+				releaseSuccessfulAttempt(attempt);
 			});
 			setSessionCookie(req, res, "");
 			return { account: null, usage: null };
@@ -941,6 +1035,23 @@ export function createAccounts(
 		if (!sameOrigin(req))
 			throw new AccountError(403, "Use this application's local address.");
 		const route = req.url?.split("?")[0];
+		if (
+			devices &&
+			isTls(req) &&
+			req.method === "POST" &&
+			(route === "/api/account/device/start" ||
+				route === "/api/account/device/refresh" ||
+				route === "/api/account/device/feedback")
+		) {
+			if (route.endsWith("/feedback")) {
+				const input = await body(req, 16384);
+				return transaction(() =>
+					shared.submit(devices.linkedAccount(input.token), input, true),
+				);
+			}
+			const input = await body(req, 512);
+			return devices.issue(route.endsWith("/start"), input.token);
+		}
 		if (route === "/api/account/session" && req.method === "GET")
 			return view(userId(req));
 		if (req.method === "POST") {
@@ -972,51 +1083,159 @@ export function createAccounts(
 				)
 					throw new AccountError(404, "Unknown workspace operation.");
 				requireProtectedStorage();
+				return account;
 			};
-			guardOwner();
+			const id = guardOwner();
 			const digest = sessionDigest(req);
 			if (!digest) throw new AccountError(404, "Unknown workspace operation.");
 			if (route === "/api/account/owner/verify" && req.method === "POST") {
-				const answer = await body(req, 1024);
-				const status = transaction(() => {
-					guardOwner();
-					return owner.verify(digest, answer.challenge, answer.code);
-				});
-				if (status !== 200)
+				const { password } = await body(req, 4096);
+				guardOwner();
+				if (owner.throttled() || inFlight >= 2)
 					throw new AccountError(
-						status,
-						status === 429
-							? "Too many attempts. Wait five minutes before retrying."
-							: "The verification code was incorrect, expired, or already used.",
+						429,
+						"Too many attempts. Wait five minutes before retrying.",
 					);
-				return { ok: true };
+				const user = db
+					.prepare("SELECT email,salt,password_hash FROM users WHERE id=?")
+					.get(id);
+				if (!user) throw new AccountError(404, "Unknown workspace operation.");
+				const email = String(user.email);
+				const attempt = takeAttempt(req, email);
+				inFlight++;
+				try {
+					const matches =
+						typeof password === "string" &&
+						password.length >= 12 &&
+						password.length <= 128 &&
+						timingSafeEqual(
+							await derive(password, String(user.salt)),
+							Buffer.from(String(user.password_hash), "hex"),
+						);
+					const token = randomBytes(32).toString("hex");
+					const fresh = tokenDigest(req, token);
+					const status = transaction(() => {
+						if (
+							guardOwner() !== id ||
+							!db
+								.prepare(
+									"SELECT 1 FROM users WHERE id=? AND salt=? AND password_hash=?",
+								)
+								.get(id, user.salt, user.password_hash)
+						)
+							throw new AccountError(404, "Unknown workspace operation.");
+						if (owner.throttled()) return 429;
+						if (!matches) {
+							owner.failed();
+							return 403;
+						}
+						// Never elevate a copied cookie. Only this response receives the new session.
+						db.prepare(
+							"UPDATE sessions SET digest=?,expires=? WHERE digest=? AND user_id=?",
+						).run(fresh, now() + sessionLifetime, digest, id);
+						owner.grant(fresh);
+						releaseSuccessfulAttempt(attempt);
+						return 200;
+					});
+					if (status !== 200)
+						throw new AccountError(
+							status,
+							status === 429
+								? "Too many attempts. Wait five minutes before retrying."
+								: "The account password was incorrect.",
+						);
+					setSessionCookie(req, res, token);
+					return { ok: true };
+				} finally {
+					inFlight--;
+				}
 			}
 			if (route === "/api/account/owner" && req.method === "GET") {
 				const state = transaction(() => {
 					guardOwner();
 					const expiresAt = owner.expires(digest);
-					if (expiresAt) {
-						// The verified event records each grant once, independent of dashboard polling.
-						return { expiresAt, securityEvents: owner.events() };
-					}
-					return { challenge: owner.challenge(digest) };
+					if (!expiresAt)
+						throw new AccountError(
+							428,
+							"Sign in again to view the owner dashboard.",
+						);
+					return { expiresAt, securityEvents: owner.events() };
 				});
-				if (!state.expiresAt) {
-					res.statusCode = 428;
-					return {
-						error: "Verify access on the workspace Mac.",
-						challenge: state.challenge,
-					};
-				}
-				const report = await buildOwnerReport(directory, state.securityEvents);
+				if (directory === null)
+					throw new AccountError(404, "Unknown workspace operation.");
+				const report = await buildOwnerReport(
+					directory,
+					state.securityEvents,
+					!!devices,
+				);
 				guardOwner();
 				if (!owner.expires(digest))
 					throw new AccountError(403, "Verification expired. Verify again.");
-				return { report, expiresAt: state.expiresAt };
+				const analytics = transaction(() => {
+					guardOwner();
+					shared.prune();
+					return ownerAnalytics(db, billing.view, now(), billing.mode);
+				});
+				guardOwner();
+				if (!owner.expires(digest))
+					throw new AccountError(403, "Verification expired.");
+				return { report: { ...report, analytics }, expiresAt: state.expiresAt };
 			}
 			throw new AccountError(404, "Unknown workspace operation.");
 		}
 		const account = guardUser(req);
+		if (
+			devices &&
+			isTls(req) &&
+			route === "/api/account/devices" &&
+			(req.method === "POST" || req.method === "GET")
+		) {
+			const input = req.method === "POST" ? await body(req, 512) : undefined;
+			if (guardUser(req) !== account)
+				throw new AccountError(412, "Account changed.");
+			return transaction(() => devices.manage(account, input));
+		}
+		if (
+			options.local &&
+			isTls(req) &&
+			route === "/api/account/activation" &&
+			(req.method === "GET" || req.method === "POST")
+		) {
+			const input = req.method === "POST" ? await body(req, 512) : undefined;
+			if (guardUser(req) !== account)
+				throw new AccountError(412, "Account changed.");
+			return options.local.status(input?.action);
+		}
+		if (
+			route === "/api/account/feedback" &&
+			req.method === "POST" &&
+			isTls(req)
+		) {
+			const input = await body(req, 16384);
+			if (guardUser(req) !== account)
+				throw new AccountError(412, "Account changed.");
+			if (options.local) {
+				const u = usage(account);
+				if (!options.local.share || !options.local.current())
+					throw new AccountError(403, "Link your device to share feedback.");
+				return options.local.share({
+					action: "share",
+					worked: input.worked,
+					obstacle: input.obstacle,
+					change: input.change,
+					next_use: input.next_use,
+					...(input.includeUsage === true
+						? {
+								includeUsage: true,
+								month: month(),
+								seconds: u.usedSeconds,
+								projects: u.projects,
+							}
+						: {}),
+				});
+			}
+			return transaction(() => shared.submit(account, input));
+		}
 		if (route === "/api/account/intel") {
 			const check = () => {
 				if (guardUser(req) !== account || billing.view(account).plan !== "pro")
@@ -1054,7 +1273,7 @@ export function createAccounts(
 		)
 			throw new AccountError(
 				403,
-				"Revoke the owner designation on the workspace Mac before deleting this account.",
+				"Revoke the owner designation on the account host before deleting this account.",
 			);
 		if (route === "/api/account/delete" && req.method === "POST")
 			return deleteAccount(req, res, account);
@@ -1069,6 +1288,7 @@ export function createAccounts(
 				return {
 					version: 1,
 					...view(account),
+					...(!options.local ? { shared: shared.read(account) } : {}),
 					...(billing.enabled ? { billing: billing.view(account) } : {}),
 					projects: projectRecords(account),
 					publications: publications.list(account),
@@ -1153,6 +1373,7 @@ export function createAccounts(
 			const expected =
 				error instanceof AccountError ||
 				error instanceof BillingError ||
+				error instanceof LicenseError ||
 				error instanceof PublicationError;
 			res.statusCode = expected ? error.status : 500;
 			res.end(
@@ -1163,6 +1384,7 @@ export function createAccounts(
 		}
 	}
 	return {
+		licensing: !!devices,
 		billing,
 		hasOwner,
 		designateOwner: (rawEmail: string) => {
@@ -1189,10 +1411,6 @@ export function createAccounts(
 				);
 			});
 		},
-		authorizeOwner: (challenge: string) => {
-			requireProtectedStorage();
-			return transaction(() => owner.authorize(challenge));
-		},
 		revokeOwner: () =>
 			transaction(() => {
 				db.prepare(
@@ -1202,12 +1420,11 @@ export function createAccounts(
 			}),
 		recoverOwner: (rawEmail: string) => {
 			requireProtectedStorage();
-			const user = db
-				.prepare("SELECT id FROM users WHERE email=?")
-				.get(normalizeEmail(rawEmail));
-			if (!user || !owner.isOwner(String(user.id)))
-				throw Error("Choose the designated owner.");
-			return issueCode("recover", rawEmail, true);
+			return issueCode("recover", rawEmail, "owner");
+		},
+		recoverTester: (rawEmail: string) => {
+			requireProtectedStorage();
+			return issueCode("recover", rawEmail, "tester");
 		},
 		handle,
 		userId,
@@ -1230,13 +1447,20 @@ export function createAccounts(
 					.run(email);
 				const ended = db
 					.prepare(
-						"DELETE FROM tester_grants WHERE user_id=(SELECT id FROM users WHERE email=?)",
+						"DELETE FROM tester_grants WHERE user_id=(SELECT id FROM users WHERE email=?) RETURNING user_id",
 					)
-					.run(email);
-				return !!(pending.changes || ended.changes);
+					.get(email);
+				// Do not leave a tester reset usable after access ends. A
+				// designated owner's separate reset must remain untouched.
+				if (ended && !owner.isOwner(String(ended.user_id)))
+					db.prepare(
+						"DELETE FROM access_codes WHERE kind='recover' AND email=?",
+					).run(email);
+				return !!(pending.changes || ended);
 			});
 		},
-		issueCode,
+		issueCode: (kind: CodeKind | "tester", email: string) =>
+			issueCode(kind, email),
 		close,
 	};
 }

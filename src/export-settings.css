@@ -1,0 +1,95 @@
+.cut-editor .output-options {
+	display: grid;
+	grid-template-columns: 1.4fr 1fr 1fr 0.9fr;
+	gap: 8px 12px;
+	padding: 0;
+	margin: 0;
+	min-width: 0;
+	border: none;
+}
+.cut-editor .cut-head .output-options {
+	flex: 1 1 100%;
+	order: 1;
+}
+.cut-editor .cut-head .output-options .field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+	margin: 0;
+	font-size: 13px;
+	line-height: 16px;
+	color: var(--muted);
+	font-weight: 500;
+}
+.cut-editor .output-options select {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+.cut-editor .output-options small {
+	grid-column: 1 / -1;
+	font: 400 12px / 16px var(--mono);
+	color: var(--muted);
+	font-variant-numeric: tabular-nums slashed-zero;
+}
+.cut-editor .cut-head > div:first-child {
+	min-width: 0;
+	flex: 1;
+}
+.cut-editor .cut-title {
+	margin: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--muted);
+	font-size: 14px;
+}
+@media (min-width: 875px) {
+	.desktop .cut-editor .cut-head .output-options {
+		flex: 0 1 clamp(568px, 61vw, 664px);
+		order: 0;
+	}
+	.desktop .cut-editor .cut-head > div:first-child {
+		display: grid;
+		gap: 4px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (min-width: 875px) and (max-width: 1059px) {
+	.desktop .cut-editor .cut-head .output-options {
+		gap: 4px 8px;
+		grid-template-columns: 1.42fr 1fr 1fr 0.87fr;
+	}
+	.desktop .cut-editor .cut-head .output-options .field select {
+		padding-left: 8px;
+	}
+	@supports (appearance: base-select) {
+		.desktop .cut-editor .cut-head .output-options .field select {
+			padding-right: 12px;
+			gap: 8px;
+		}
+	}
+}
+@media (max-width: 710px) {
+	.cut-editor .output-options {
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+		gap: 8px;
+	}
+	:root .cut-editor .output-options .field select {
+		padding-block: 8px;
+		padding-left: 8px;
+		font-size: 14px;
+	}
+	@supports (appearance: base-select) {
+		:root .cut-editor .output-options .field select {
+			gap: 8px;
+			padding-right: 12px;
+		}
+	}
+}
+@media (max-width: 360px) {
+	.cut-editor .output-options .field:first-child,
+	.cut-editor .output-options .field:last-of-type {
+		grid-column: span 2;
+	}
+}

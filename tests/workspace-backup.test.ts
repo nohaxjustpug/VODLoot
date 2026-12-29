@@ -16,10 +16,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
-import { workspaceStatus } from "../server/operations.ts";
 import { createAccounts } from "../server/accounts.ts";
 import { generateBackupKey } from "../server/backup-envelope.ts";
 import { backupEvidence } from "../server/backup-evidence.ts";
+import { workspaceStatus } from "../server/operations.ts";
 import {
 	backupWorkspace,
 	restoreWorkspace,
@@ -51,10 +51,10 @@ function fixture(t: TestContext) {
 
 test("the operator status check accepts the migrated workspace and rejects unknown versions", (t) => {
 	const f = fixture(t);
-	assert.equal(workspaceStatus(f.root, f.live).schemaVersion, 6);
+	assert.equal(workspaceStatus(f.root, f.live).schemaVersion, 7);
 	const db = new DatabaseSync(f.dbFile);
 	try {
-		db.exec("PRAGMA user_version=7");
+		db.exec("PRAGMA user_version=8");
 	} finally {
 		db.close();
 	}
@@ -273,7 +273,7 @@ test("restoring an older database permits normal app migrations", async (t) => {
 	const db = new DatabaseSync(f.dbFile);
 	try {
 		db.exec(
-			"DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
+			"DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE tester_grants; DROP TABLE tester_codes; DROP TABLE billing_events; DROP TABLE subscriptions; DROP TABLE recording_queue; DROP TABLE transcription_jobs; DROP TABLE access_codes; PRAGMA user_version=1",
 		);
 		db.exec(
 			"INSERT INTO users VALUES('legacy','legacy@example.invalid','s','h')",
@@ -353,7 +353,7 @@ test("version 5 Starter archives restore through the Pro migration without upgra
 	const db = new DatabaseSync(f.dbFile);
 	const { billingSchema } = await import("../server/billing.ts");
 	db.exec(
-		"DROP TABLE tester_codes; DROP TABLE tester_grants; DROP TABLE publications; DROP TABLE billing_events; DROP TABLE subscriptions;",
+		"DROP TABLE tester_codes; DROP TABLE tester_grants; DROP TABLE desktop_usage; DROP TABLE owner_feedback; DROP TABLE publications; DROP TABLE billing_events; DROP TABLE subscriptions;",
 	);
 	db.exec(billingSchema);
 	db.exec(`INSERT INTO users VALUES ('legacy','legacy@example.invalid','s','h');
@@ -375,8 +375,52 @@ test("version 5 Starter archives restore through the Pro migration without upgra
 			"starter",
 		);
 		assert.equal(copy.prepare("SELECT * FROM tester_grants").get(), undefined);
-		assert.equal(copy.prepare("PRAGMA user_version").get()?.user_version, 6);
+		assert.equal(copy.prepare("PRAGMA user_version").get()?.user_version, 7);
 	} finally {
 		copy.close();
+	}
+});
+
+test("a v6 account backup restores through the feedback migration without copying owner or device access", async (t) => {
+	const f = fixture(t);
+	const db = new DatabaseSync(f.dbFile);
+	db.exec(
+		"DROP TABLE owner_feedback;DROP TABLE desktop_usage;PRAGMA user_version=6;INSERT INTO users VALUES('a','a@example.invalid','s','h');INSERT INTO tester_grants VALUES('a')",
+	);
+	db.close();
+	await backupWorkspace(f.root, f.live, f.snapshot, f.keyFile);
+	await restoreWorkspace(f.root, f.snapshot, f.restored, f.live, {
+		keyFile: f.keyFile,
+	});
+	// Restore preserves the snapshot version until the first private service startup.
+	createAccounts(f.restored).close();
+	const restored = new DatabaseSync(join(f.restored, "accounts.sqlite"));
+	try {
+		assert.equal(
+			restored.prepare("PRAGMA user_version").get()?.user_version,
+			7,
+		);
+		assert.equal(
+			restored.prepare("SELECT count(*) AS n FROM owner_feedback").get()?.n,
+			0,
+		);
+		assert.equal(
+			restored.prepare("SELECT count(*) AS n FROM desktop_usage").get()?.n,
+			0,
+		);
+		assert.equal(
+			restored.prepare("SELECT count(*) AS n FROM tester_grants").get()?.n,
+			1,
+		);
+		assert.equal(
+			restored
+				.prepare(
+					"SELECT count(*) AS n FROM sqlite_schema WHERE name IN ('binding','desktop_devices')",
+				)
+				.get()?.n,
+			0,
+		);
+	} finally {
+		restored.close();
 	}
 });

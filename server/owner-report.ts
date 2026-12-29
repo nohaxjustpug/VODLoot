@@ -61,6 +61,7 @@ function studyRows(): Row[] {
 export function buildOwnerReport(
 	directory: string,
 	securityEvents: { at: number; event: string }[],
+	accountOnly = false,
 ) {
 	const generatedAt = Date.now(),
 		month = new Date(generatedAt).toISOString().slice(0, 7);
@@ -103,42 +104,51 @@ export function buildOwnerReport(
 		sections.push({
 			title: "Service health",
 			rows: [
-				row(
-					"Speech tools",
-					ready ? "Installed on this Mac" : "Setup incomplete",
-				),
-				row(
-					"Background workers",
-					`${capacity.processing} of ${workerCount} active`,
-				),
-				row("Waiting", capacity.waiting),
-				row(
-					"Oldest pending upload",
-					capacity.oldest
-						? `${Math.max(0, Math.round((generatedAt - capacity.oldest) / 1000))} s`
-						: "Queue empty",
-				),
-				row(
-					"Average wait and processing time · 30 days",
-					capacity.samples
-						? `${(capacity.waitMs / 1000).toFixed(1)} s waiting · ${(capacity.timeMs / 1000).toFixed(1)} s processing · ${capacity.samples} completed without restart`
-						: "No completed background imports yet",
-				),
-				row(
-					"Processing speed",
-					capacity.msPerSecond
-						? `${(1000 / capacity.msPerSecond).toFixed(1)}× playback speed`
-						: "Awaiting measurements",
-				),
-				row(
-					"Recording outcomes in the past 30 days (latest per job)",
-					`${job("succeeded")} completed · ${job("failed")} failed · ${job("interrupted")} interrupted · ${job("canceled")} canceled`,
-				),
+				...(accountOnly
+					? [
+							row("Processing", "Recordings stay on the desktop"),
+							row("Device licenses", "Enabled · refresh every 15 minutes"),
+						]
+					: [
+							row(
+								"Speech tools",
+								ready ? "Installed on this host" : "Setup incomplete",
+							),
+							row(
+								"Background workers",
+								`${capacity.processing} of ${workerCount} active`,
+							),
+							row("Waiting", capacity.waiting),
+							row(
+								"Oldest pending upload",
+								capacity.oldest
+									? `${Math.max(0, Math.round((generatedAt - capacity.oldest) / 1000))} s`
+									: "Queue empty",
+							),
+							row(
+								"Average wait and processing time · 30 days",
+								capacity.samples
+									? `${(capacity.waitMs / 1000).toFixed(1)} s waiting · ${(capacity.timeMs / 1000).toFixed(1)} s processing · ${capacity.samples} completed without restart`
+									: "No completed background imports yet",
+							),
+							row(
+								"Processing speed",
+								capacity.msPerSecond
+									? `${(1000 / capacity.msPerSecond).toFixed(1)}× playback speed`
+									: "Awaiting measurements",
+							),
+							row(
+								"Recording outcomes in the past 30 days (latest per job)",
+								`${job("succeeded")} completed · ${job("failed")} failed · ${job("interrupted")} interrupted · ${job("canceled")} canceled`,
+							),
+						]),
 				row(
 					"Free space on data volume",
 					gb.toFixed(1) +
 						" GiB" +
-						(gb < 33 ? " · below room for a maximum-size upload" : ""),
+						(!accountOnly && gb < 33
+							? " · below room for a maximum-size upload"
+							: ""),
 				),
 				row("Last encrypted backup (UTC)", stamp(history.lastBackupAt)),
 				row("Last verified restore (UTC)", stamp(history.lastRestoreAt)),
@@ -243,7 +253,10 @@ export function buildOwnerReport(
 			}
 		} else usage.push(row("Operations counters", "Collection has not started"));
 		sections.push(
-			{ title: "Usage and cost", rows: usage },
+			{
+				title: accountOnly ? "Web usage and cost" : "Usage and cost",
+				rows: usage,
+			},
 			{ title: "Beta progress", rows: [...beta, ...studyRows()] },
 			{
 				title: "Security activity",
