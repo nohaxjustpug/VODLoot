@@ -1,5 +1,29 @@
 # Decisions
 
+## Tester invitations by email · 29 December 2026
+
+Use one owner action for one eligible, consenting request. The app supplies the email address from the stored form. An explicit approval creates a 24-hour link and sends the setup instructions. No mail on receipt, page load, editing notes, status changes alone or prior approvals. Only a successful provider response with a message identifier records the sent date. Never automatically resend or cancel a link following an uncertain response. Retain the manual invitation and revocation controls.
+
+Use [Resend](https://resend.com/docs/dashboard/domains/introduction) for outgoing invitations. Set From and Reply-To to support@vodloot.com. Keep existing inbound mail with Zoho. Its [mail usage policy](https://www.zoho.com/mail/help/usage-policy.html) excludes automated messages. Use a sending-only key restricted to the verified domain. Leave link tracking off. The link is a credential. Do not copy it into the dashboard notes, server logs or project files.
+
+## Owner access from a phone or computer · 29 December 2026
+
+The admin site has its own origin, browser session and allowlist. It requires a user-verified passkey and the designated VODLoot account. An expiring code is issued privately for first enrollment. The existing five-minute owner verification window applies to both the inbox and tester actions. The private session cookie stays on the server. The tester portal has no owner access.
+
+Two verified Netlify forms feed the inbox through a signed notification. The server retains each program’s first request for an email. Repeated deliveries preserve the original date and subsequent decisions. The explicit email action combines approval and delivery. Manual creation and redemption remain separate. Consent is specific to each program. The admin service has no Netlify account token. A separate encrypted-volume store keeps contact reviews out of the desktop app and the account database. Its on-server copies share a failure domain with the original. Independent backup and a restart rehearsal remain open.
+
+## Private tester management · 29 December 2026
+
+Keep the owner off the public portal. A separate private service handles the report and tester changes. The existing service continues to handle sign-in, password verification and device approval so pending device codes remain usable. Both share the current account database. The dashboard has no access to recovery archives or the license signing key. It requires the bound owner and a five-minute verification window. A change must still match the invitation or active tester the owner selected.
+
+Display each invitation or recovery code once for private delivery. Retain only the code digest and record the action without the address or secret in the security log. Pause new issues when either installer, encrypted storage, monitoring or recovery checks fail. Keep cancellation and revocation available during a pause. Revocation preserves accounts and local projects. The dashboard runs for the current server boot and must be recovered with the paired service.
+
+## Invite-only beta · 29 December 2026
+
+After testing both desktop builds, the founder approved closing the temporary download early. Use one HTTPS account portal for device linking, consented feedback and both protected downloads. Use the same identity as the existing clients. The private owner session remains separate. The marketing forms collect interest only.
+
+Only the operator can issue a single-use link bound to the chosen email. The link expires in 24 hours. Redemption grants free Pro for the duration of the test. There is no automatic renewal, subscription or checkout. Device authorization is a separate ten-minute confirmation. Only the designated owner may authorize an invitation. Manual links still need private delivery.
+
 ## Standard library revision · 29 December 2026
 
 The founder confirmed that VODLoot may use the 20 supplied clips and requested that they replace Drop and Garden across both releases and the preview. This supersedes the earlier two-library plan. Use one approved set of 16 Mega Ramp and four Parkour choices. Keep custom videos local and preserve existing projects. Do not add the raw recordings or pack to GitHub. The source of the permission statement is the founder. Retain the underlying terms separately.

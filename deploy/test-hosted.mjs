@@ -101,7 +101,16 @@ async function privateChrome(invitation, paired) {
 	try {
 		if (paired) {
 			const { testTesterJourney } = await import("./test-tester-journey.mjs");
+			const { receiveInvitation } = await import("../tests/invite-journey.mjs");
+			const applicant = await receiveInvitation({
+				root,
+				cert,
+				owner,
+				password,
+				issuerPort: web.admin.address().port,
+			});
 			return await testTesterJourney({
+				...applicant,
 				browser,
 				endpoint,
 				operator: op,

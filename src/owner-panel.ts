@@ -5,6 +5,7 @@ import {
 	checkAccountResponse,
 } from "./account-client.ts";
 import type { OwnerAnalytics } from "./owner-model.ts";
+import { mountTesters } from "./owner-testers.ts";
 import { reveal } from "./reveal.js";
 
 interface OwnerReport {
@@ -271,7 +272,7 @@ function feedbackView({ feedback: f }: OwnerAnalytics) {
 	return panel;
 }
 
-function reportView(report: OwnerReport, expiry: number) {
+function overviewView(report: OwnerReport, expiry: number) {
 	const fragment = document.createDocumentFragment();
 	const localTime = (value: number) => new Date(value).toLocaleTimeString();
 	const status = element("p", "", "owner-status");
@@ -281,6 +282,12 @@ function reportView(report: OwnerReport, expiry: number) {
 		element("span", `Locks at ${localTime(expiry)}`),
 	);
 	fragment.append(status);
+	if (report.analytics) fragment.append(overview(report.analytics));
+	return fragment;
+}
+
+function reportView(report: OwnerReport) {
+	const fragment = document.createDocumentFragment();
 	if (report.analytics) {
 		const data = report.analytics;
 		const charts = element("div", "", "owner-charts");
@@ -290,7 +297,7 @@ function reportView(report: OwnerReport, expiry: number) {
 			groups(data),
 			feedbackView(data),
 		);
-		fragment.append(overview(data), charts);
+		fragment.append(charts);
 	}
 	const grid = element("div", "", "owner-details");
 	for (const { title, rows } of report.sections) {
@@ -309,12 +316,20 @@ function reportView(report: OwnerReport, expiry: number) {
 	return fragment;
 }
 
-export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
+export function mountOwnerPanel(
+	container: HTMLElement,
+	denied: () => void,
+	mountRequests?: typeof import("./owner-inbox.ts").mountInbox,
+) {
 	const listeners = new AbortController();
 	const ownerId = account?.id;
 	let active: AbortController | undefined;
 	let expires = 0;
 	let poll = 0;
+	const summary = element("div");
+	const reports = element("div");
+	let testers: ReturnType<typeof mountTesters> | undefined;
+	let inbox: { destroy(): void } | undefined;
 	let stopReveals: (() => void) | undefined;
 	function stopReportMotion() {
 		stopReveals?.();
@@ -326,7 +341,18 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 		active?.abort();
 		window.clearTimeout(expires);
 		window.clearTimeout(poll);
+		inbox?.destroy();
+		inbox = undefined;
+		testers?.destroy();
+		testers = undefined;
+		summary.replaceChildren();
+		reports.replaceChildren();
 		container.replaceChildren();
+	}
+
+	function lock() {
+		clear();
+		container.append(verification());
 	}
 
 	function current(request: AbortController) {
@@ -421,7 +447,7 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			element("h2", "Continue to dashboard"),
 			element(
 				"p",
-				"Enter your account password for another five minutes of read-only access.",
+				"Enter your account password to unlock the dashboard for five minutes.",
 			),
 			form,
 		);
@@ -456,11 +482,7 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			const body = await response.json();
 			if (!current(request)) return;
 			window.clearTimeout(expires);
-			if (response.status === 428) {
-				stopReportMotion();
-				container.replaceChildren(verification());
-				return;
-			}
+			if (response.status === 428) return lock();
 			const { report, expiresAt } = body;
 			// Derive the lifetime from server time so a slow client clock cannot extend a grant.
 			const remaining = Math.min(
@@ -470,24 +492,51 @@ export function mountOwnerPanel(container: HTMLElement, denied: () => void) {
 			if (!Number.isFinite(remaining) || remaining <= 0)
 				return showRetry("Owner verification expired.");
 			// Keep periodic report refreshes still.
-			const opening = !container.querySelector("dl");
+			const opening = !summary.isConnected;
 			stopReportMotion();
 			const expanded =
 				container.querySelector<HTMLDetailsElement>(".owner-comments")?.open;
 			const focused =
 				document.activeElement ===
 				container.querySelector(".owner-comments summary");
-			container.replaceChildren(reportView(report, expiresAt));
+			// Keep the form and one-time credentials in place across report polls.
+			if (opening) container.replaceChildren(summary, reports);
+			summary.replaceChildren(overviewView(report, expiresAt));
+			reports.replaceChildren(reportView(report));
+			if (body.testerManagement === true) {
+				if (!testers) {
+					testers = mountTesters(
+						reports,
+						lock,
+						() => {
+							clear();
+							denied();
+						},
+						refresh,
+					);
+					inbox = mountRequests?.(
+						testers.panel,
+						lock,
+						() => {
+							clear();
+							denied();
+						},
+						(email) => testers?.selectEmail(email),
+					);
+				}
+			} else {
+				inbox?.destroy();
+				inbox = undefined;
+				testers?.destroy();
+				testers = undefined;
+			}
 			const comments =
 				container.querySelector<HTMLDetailsElement>(".owner-comments");
 			if (comments && expanded) comments.open = true;
 			if (comments && focused)
 				comments.querySelector("summary")?.focus({ preventScroll: true });
 			if (opening) stopReveals = reveal(container, ".panel");
-			expires = window.setTimeout(() => {
-				clear();
-				container.replaceChildren(verification());
-			}, remaining);
+			expires = window.setTimeout(lock, remaining);
 			poll = window.setTimeout(() => void refresh(), 15000);
 		} catch {
 			if (current(request))

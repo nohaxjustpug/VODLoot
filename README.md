@@ -1,6 +1,6 @@
 # VODLoot
 
-**Mac and Windows · [0.2.6 desktop editor and QuickTime exports](SHORT-FORM.md).** [Tester setup and installer qualification](DESKTOP-BETA.md) · [Hosting and recovery](deploy/README.md) · [Tester links](TESTER-LINKS.md). The [24-hour owner download](deploy/README.md) is separate from the private account service. General distribution remains closed.
+**Mac and Windows · [0.2.6 desktop editor and QuickTime exports](SHORT-FORM.md).** [Tester setup and installer qualification](DESKTOP-BETA.md) · [Hosting and recovery](deploy/README.md) · [Tester links](TESTER-LINKS.md). The [account portal](https://app.vodloot.com/) accepts invited testers. Sign in for protected downloads. General registration and payments remain closed.
 
 [Public source repository](https://github.com/nohaxjustpug/VODLoot) · [Setup and billing](BILLING.md) · [Readiness](STATUS.md)
 
@@ -12,7 +12,7 @@ Find the moments worth clipping in an authorized stream, podcast or recording. R
 
 Use Fast or Detailed transcription. Add more recordings while one is processing. Pending jobs run in order on this computer and can be canceled. Keep the app open until the queue is finished. The waiting list lives in memory.
 
-Since 0.2.4 the desktop builds include [reusable source links, project deletion, vertical editing, real bottom videos and timed captions](SHORT-FORM.md). Each desktop installer includes 16 Mega Ramp cuts and four Parkour videos. Both support your own local background video. For licensing, the [account rehearsal](deploy/README.md) must wait for the download window to close and cleanup to pass.
+Since 0.2.4 the desktop builds include [reusable source links, project deletion, vertical editing, real bottom videos and timed captions](SHORT-FORM.md). Each desktop installer includes 16 Mega Ramp cuts and four Parkour videos. Both support your own local background video. Open your personal invitation to create a free Pro tester account. In the app, choose **License → Connect account**, then approve the matching device code in your browser.
 
 ## Desktop storage and setup
 
@@ -98,14 +98,16 @@ To rehearse a paid plan use an ordinary invitation and a different account. In *
 
 ### Free Pro tester links
 
-Run the first command to print a private, single-use link. Use the second only when you want to revoke a pending link or end free access.
+For the hosted beta, use the [owner dashboard](https://admin.vodloot.com/) on a phone or computer. Sign in with the enrolled passkey and designated account. **Form requests** shows tester and affiliate interest from Netlify. **Tester access** manages single-use invitations and revocation. [Review requests and manage access](TESTER-LINKS.md#review-requests-from-a-phone-or-computer). For a consenting tester, choose **Approved** and **Approve & email invite**. The dashboard sets **Link sent** when Resend accepts the email. Send manually created links privately. The original Mac shortcut remains available for fallback access.
+
+For a separate local development workspace, the first command prints a private, single-use link. The second withdraws a pending link or ends free access in that workspace.
 
 ```sh
 npm run access -- tester tester@example.invalid
 npm run access -- end-test tester@example.invalid
 ```
 
-Open the link while signed out, enter the matching email and choose a password. The link expires in 24 hours. Reissuing an invitation invalidates the previous one for that email. If you refresh before signing up, reopen the original link. The app clears the secret from the address bar and sends no email. Keep the link private. The default address works on this Mac only. For a future approved private host, set `VODLOOT_PRIVATE_ORIGIN` to its trusted HTTPS origin on both server and operator shells and point `FIRSTCUT_ACCOUNT_DIR` at the same private workspace as the server. External invitations remain on hold.
+Open the link while signed out, enter the matching email and choose a password. The link expires in 24 hours. Reissuing an invitation invalidates the previous one for that email. If you refresh before signing up, reopen the original link. The app clears the secret from the address bar. The local command does not send email. Keep the link private. The default address works on this Mac only. For a future approved private host, set `VODLOOT_PRIVATE_ORIGIN` to its trusted HTTPS origin on both server and operator shells and point `FIRSTCUT_ACCOUNT_DIR` at the same private workspace as the server. External invitations remain on hold.
 
 Testers get all customer features with Pro limits even when billing is off. No card, renewal or owner access. Ending access returns the account to Trial with its usage, projects and workspace download intact. The link expiry governs signup only. End each grant explicitly when testing ends.
 
@@ -142,9 +144,9 @@ Open **Settings → Recent recording imports** to see the last ten attempts and 
 
 ### Owner dashboard and secure setup
 
-Start the private preview first. In Finder open **setup-owner.command** on the Mac running VODLoot. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing VODLoot account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
+For a separate local owner setup, start the private preview first. In Finder open **setup-owner.command** on the Mac running VODLoot. The launcher shows the generated local certificate's fingerprint and offers to trust that specific certificate for HTTPS on 127.0.0.1 in your login keychain. Use an existing VODLoot account you control. Enter its email in Terminal and confirm the designation with Touch ID or the Mac account password in the macOS prompt. The server binds the role to the matching internal account ID and signs out its existing sessions. A new workspace starts with no owner. If you need to create an account first, follow the invitation instructions above.
 
-Bookmark the [Mac owner dashboard](https://127.0.0.1:44238/#owner) or use **Settings → Owner dashboard**. The private VPS has a [separate link](https://127.0.0.1:44240/#owner) while connected. Sign in with the designated account. A fresh sign-in opens the read-only report for five minutes. Re-enter the account password in that browser after it locks. No Terminal command or approval code is needed to view the report. Each request checks the current owner and session. Hiding the page clears the report and a visible page refreshes every 15 seconds. An owner workspace export also requires recent authentication. Keep your password private.
+The [local development dashboard](https://127.0.0.1:44238/#owner) displays a read-only report. The [private hosted dashboard](https://127.0.0.1:44240/#owner) also manages testers through the owner Mac connection. Sign in with the designated account. A fresh sign-in unlocks the dashboard for five minutes. Re-enter the account password in that browser after it locks. Each request checks the current owner and session. Hiding the page clears the report and any one-time link. The visible report refreshes every 15 seconds. Choose **Refresh list** for the latest tester changes. An owner workspace export also requires recent authentication. Keep your password private.
 
 The current dashboard shows subscriber tiers, complimentary Pro grants, linked devices and shared feedback, with a six-month usage chart. The earlier web editor also shows active workers, waiting jobs, oldest wait, average wait and processing times, speed relative to playback, recording outcomes, available space, backup and restore times, current accounts, invite redemptions and monthly usage. Counters start with this version. Capacity refusals while speech recognition is busy are counted separately from size, duration and account limits. Recent outcomes reflect the latest state of each job, including retries. A connected, consented study ledger adds aggregate first analysis, export and seven-day retention with missing observations shown. Set `FIRSTCUT_STUDY_CSV` to the private ledger path outside the checkout on FileVault storage and restrict it to your Mac user (0600). Prices and hosting bills are never inferred. After a billing month closes, enter its attributable total in USD with `npm run owner:bill -- YYYY-MM AMOUNT`. The report shows cost per completed import only when counters covered the full month and there was a completion. Invite counts and operational counters have a separate lifetime from the account backup.
 

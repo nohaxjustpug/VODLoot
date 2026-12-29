@@ -14,6 +14,8 @@ import {
 	verifyRunningBeta,
 } from "./hosted.ts";
 import { testerInvitation } from "./issuer-admission.ts";
+import { startOwnerHost } from "./owner-host.ts";
+import { testerReadiness } from "./owner-readiness.ts";
 import {
 	backupDrill,
 	createRecoveryKeys,
@@ -224,9 +226,16 @@ if (extra.length) throw Error("Unexpected issuer arguments.");
 if (
 	action === "serve" ||
 	action === "serve-accounts" ||
-	action === "serve-hosted"
+	action === "serve-hosted" ||
+	action === "serve-owner"
 ) {
-	if (action !== "serve") {
+	const ready = () => testerReadiness(base, "/srv/vodloot/watch");
+	if (action === "serve-owner") {
+		// The private dashboard never reads the issuer signing key or backup keys.
+		process.env.VODLOOT_PRIVATE_ORIGIN = "https://app.vodloot.com";
+		if (!(await ready()))
+			throw Error("Check the paired service and restore evidence.");
+	} else if (action !== "serve") {
 		if (action === "serve-accounts") configureAccounts(base);
 		else configureHosted(base, root);
 		const accounts = createAccounts(accountDirectory(root));
@@ -238,18 +247,20 @@ if (
 		}
 	}
 	const host =
-		action !== "serve"
-			? await startHosted(44241, 44238, action)
-			: await startHost(
-					44238,
-					undefined,
-					"native",
-					(request) =>
-						(request.headers.host === "127.0.0.1:44238" ||
-							request.headers.host === "localhost:44240") &&
-						request.headersDistinct.host?.length === 1 &&
-						(request.headersDistinct.origin?.length ?? 0) <= 1,
-				);
+		action === "serve-owner"
+			? await startOwnerHost(44242, ready)
+			: action !== "serve"
+				? await startHosted(44241, 44238, action)
+				: await startHost(
+						44238,
+						undefined,
+						"native",
+						(request) =>
+							(request.headers.host === "127.0.0.1:44238" ||
+								request.headers.host === "localhost:44240") &&
+							request.headersDistinct.host?.length === 1 &&
+							(request.headersDistinct.origin?.length ?? 0) <= 1,
+					);
 	let stopping = false;
 	function stop() {
 		if (stopping) return;

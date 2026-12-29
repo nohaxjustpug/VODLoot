@@ -2,9 +2,12 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { verifyLicense } from "../desktop/license-client.mjs";
+import { deviceClient } from "../desktop/license-client.mjs";
 
 export async function testTesterJourney({
+	email,
+	invitation,
+	verifyFeedback,
 	browser,
 	endpoint,
 	operator,
@@ -17,9 +20,6 @@ export async function testTesterJourney({
 		serviceWorkers: "block",
 		acceptDownloads: true,
 	});
-	const email = "hosted-journey@example.invalid";
-	const invitation = operator.issueCode("tester", email);
-	const token = randomBytes(32).toString("hex");
 	const password = randomBytes(24).toString("hex");
 	const denied = [];
 	try {
@@ -45,6 +45,19 @@ export async function testTesterJourney({
 			}
 			return route.continue();
 		});
+		for (const path of ["/", "/#register", "/#tester/invalid"]) {
+			await page.goto(endpoint + path);
+			await page
+				.getByRole("heading", { name: "Sign in", exact: true })
+				.waitFor();
+			await page.getByText(/personal tester link/).waitFor();
+			assert.equal(
+				await page.locator("[data-act=auth-register],a[download]").count(),
+				0,
+			);
+		}
+		// Start a fresh document as a recipient opening the invitation would.
+		await page.goto("about:blank");
 		const visit = await page.goto(`${endpoint}/#tester/${invitation}`);
 		assert.equal((await visit.serverAddr()).ipAddress, "127.0.0.1");
 		await page
@@ -93,9 +106,38 @@ export async function testTesterJourney({
 			assert.deepEqual(readFileSync(await download.path()), content);
 			await download.delete();
 		}
-		const { code } = JSON.parse(
-			await call("/api/account/device/start", 200, { token }),
+		// Run the desktop client against the same loopback HTTPS fixture as
+		// the browser. Keep its activation state in memory for this run only.
+		let state;
+		const device = deviceClient(
+			process.env.FIRSTCUT_ACCOUNT_DIR,
+			{
+				origin: endpoint,
+				publicKey: publicKey.export({ type: "spki", format: "pem" }),
+			},
+			async (_, route, token, input) => ({
+				status: 200,
+				result: JSON.parse(
+					await call(`/api/account/device/${route}`, 200, { ...input, token }),
+				),
+			}),
+			Date.now,
+			{
+				load: () => state,
+				save: (data) => {
+					state = data;
+				},
+			},
 		);
+		const { code } = await device.status("start");
+		assert.match(code, /^[A-Z2-9]{12}$/);
+		const { token } = JSON.parse(state.toString());
+		const review = {
+			action: "share",
+			worked: "Synthetic tester feedback",
+			next_use: "yes",
+		};
+		await call("/api/account/device/feedback", 403, { ...review, token });
 		await page.goto(`${endpoint}/#desktop/link/${code}`);
 		await page.locator("#lic-match").waitFor();
 		assert.equal(
@@ -105,15 +147,38 @@ export async function testTesterJourney({
 		await call("/api/account/device/refresh", 409, { token });
 		await page.locator("#lic-approve").click();
 		await page.getByRole("heading", { name: "Device linked" }).waitFor();
-		const refresh = async () => {
-			const { license } = JSON.parse(
-				await call("/api/account/device/refresh", 200, { token }),
+		const grant = await device.status("refresh");
+		assert.equal(grant.plan, "pro");
+		assert.equal(grant.source, "tester");
+		assert.equal(grant.offline, false);
+		assert.deepEqual(await device.share(review), { shared: true });
+		const account = device.current().account;
+		const exported = await page.evaluate(async (id) => {
+			const res = await fetch("/api/account/export", {
+				cache: "no-store",
+				headers: { "x-firstcut-account": id },
+			});
+			return res.json();
+		}, account);
+		assert.equal(exported.account.email, email);
+		assert.equal(exported.usage.tester, true);
+		assert.equal(exported.usage.plan, "pro");
+		assert.equal(exported.billing, undefined);
+		assert.equal(exported.shared.feedback.worked, review.worked);
+		assert.equal(exported.shared.feedback.next_use, review.next_use);
+		assert.deepEqual(exported.shared.snapshots, []);
+		await verifyFeedback(review.worked);
+		for (const route of ["/api/account/owner", "/api/account/billing"]) {
+			assert.equal(
+				await page.evaluate(async (path) => (await fetch(path)).status, route),
+				404,
 			);
-			return verifyLicense(license, publicKey, token)?.plan;
-		};
-		assert.equal(await refresh(), "pro");
+		}
 		operator.endTest(email);
-		assert.equal(await refresh(), "trial");
+		const ended = await device.status("refresh");
+		assert.equal(ended.linked, true);
+		assert.equal(ended.offline, false);
+		assert.equal(ended.plan, "trial");
 		for (const path of [
 			"/api/account/installer",
 			"/api/account/installer/mac",
@@ -127,7 +192,7 @@ export async function testTesterJourney({
 		}
 		assert.deepEqual(denied, []);
 		console.log(
-			"PASS invited signup, wrong address and replay refused, both fixture downloads, approved Pro, revocation and download denial.",
+			"PASS invited signup, wrong address and replay refused, both fixture downloads, desktop tester Pro, linked feedback without usage, no billing or owner access, revocation and download denial.",
 		);
 	} finally {
 		await context.close();

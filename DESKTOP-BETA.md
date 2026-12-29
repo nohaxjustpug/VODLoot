@@ -1,10 +1,6 @@
 # VODLoot desktop beta for Mac and Windows
 
-**Private 0.2.6 owner build.** The [quick tour and export guide](SHORT-FORM.md) covers first use, QuickTime, quality, frame rate and output size. Check the selection on the playback bar and the active sequence row. Confirm the tour appears on the first empty Radar, then use Settings to replay it. Check a MOV sequence and the default MP4 clip in an independent player.
-
-**0.2.6 owner review.** This private pair includes the [20-video library, custom backgrounds, saved links, project deletion and captions](SHORT-FORM.md). Keep the founder’s download code private. The same video library is included in tester candidates. Check [current verification](STATUS.md) before downloading. Tester distribution is closed.
-
-**29 December 2026 · Internal qualification for 0.2.6.** The owner can [test the two downloads](#first-pass-on-a-clean-computer) during the approved private window. General account access, tester invitations and payments remain closed. Both platforms still need checks on clean computers with normal browser and operating system protections.
+**Invite-only beta 0.2.6.** [Sign in](https://app.vodloot.com/) for the Windows and Mac installers. New testers need a personal invitation. The temporary download page has closed. The [quick tour and export guide](SHORT-FORM.md) covers the 20-video library, custom backgrounds, captions and QuickTime export. See [current verification](STATUS.md) for test results and signing limitations.
 
 ## What a tester will do
 
@@ -29,14 +25,14 @@ One computer can be linked at a time. Use **Desktop → Unlink device** before m
 
 ### First pass on a clean computer
 
-Use a browser on the computer you want to test. During the approved 24-hour window, open [download.vodloot.com](https://download.vodloot.com), enter the owner’s private download code and select **Continue**. Keep the code private. This checks installer access only. Leave account activation for the hosted test.
+Use a browser on the computer you want to test. Create a tester account with the invitation first, then [sign in](https://app.vodloot.com/) on that computer to download the installer.
 
 1. Choose **Windows** for **VODLoot-0.2.6-x64.exe** or **Mac** for **VODLoot-0.2.6-arm64.dmg**. Once downloaded, select **Choose installer** under **Check downloaded file** and pick the saved installer. Proceed only if it matches. Sign out of the download page and follow the setup instructions above. Stop at a security warning, blocked launch or administrator request.
 2. Choose **Continue with Trial**. Use **Explore sample** to try suggestions and **Save to Vault**. This sample contains only text. Use a separate spoken recording for export.
 3. Select **Import recording**. Choose a short English MP4 you own or the project's [20-second speech sample](examples/clock-workshop.mp4). The sample has a solid background and synthesized speech. Confirm permission, select **Transcribe and analyze**, check progress and play a suggestion. Use **Edit clip** to trim the selection.
-4. Choose **Format → Split → Browse library**. Check 16 Mega Ramp, four Parkour and two More videos. Select a background, preview it, choose **Use video** and adjust **Loop start**. Also try **My video** with a local file you can use. Save your edit, use **Add to sequence**, then **Export this clip**. Add another selection and choose **Export sequence**. Play both MP4s outside VODLoot, checking sound, cuts and sequence order. Quit, reopen and check the Vault and draft. Leave the original and any custom background in place. Confirm that both reconnect without a file picker and the style and background selection persist.
+4. Choose **Format → Split → Browse library**. Check 16 Mega Ramp and four Parkour videos. Select a background, preview it, choose **Use video** and adjust **Loop start**. Also try **My video** with a local file you can use. Save your edit, use **Add to sequence**, then **Export this clip**. Add another selection and choose **Export sequence**. Play both MP4s outside VODLoot, checking sound, cuts and sequence order. Quit, reopen and check the Vault and draft. Leave the original and any custom background in place. Confirm that both reconnect without a file picker and the style and background selection persist.
 5. Quit VODLoot. On Windows, reopen the same Setup, choose **Uninstall** and confirm, or use **Settings → Apps → Installed apps → VODLoot Beta → Uninstall**. On Mac, move VODLoot from Applications to the Trash. Leave the saved workspace intact. Reinstall using the same checked file and verify that your projects return under the same operating system login.
-6. Record the OS, hardware, elapsed times and any warning without personal details. The hosted exercise below still needs a separate account download, device approval and free Pro verification.
+6. Record the OS, hardware, elapsed times and any warning without personal details. Repeat with the account linked and confirm free Pro and review sharing.
 
 On the build Mac, `npm run stage:installers` puts both files in **VODLoot Installers 0.2.6** beside the checkout. The command verifies release identity, size and hash and refuses to overwrite an existing folder. Run `npm run test:installers` to check corrupt or substituted inputs. Separate optional internal worksheets use `npm run stage:qualification` and `npm run test:qualification`. Simulated worksheet answers never qualify a build.
 
@@ -57,11 +53,11 @@ Check the following against the independently retained release record before any
 
 ## Distribution after founder approval
 
-1. Complete the [private maintenance procedure](deploy/README.md), [recovery checks](deploy/README.md) and [hosted rehearsal](deploy/README.md). Obtain separate approval for public account access, installer delivery and outreach. Review **Netlify → VODLoot → Forms → testers** for opt-in requests, including the platform and its matching eligibility confirmation. Reconfirm older submissions. Affiliate interest is separate.
-2. After internal qualification, start with one to three consenting testers. Use the [operator admission procedure](deploy/README.md) to issue one email-bound `tester` link per person. Send each link privately from the monitored inbox only when authorized. Never post a link publicly or attach installers. Cancel expired or unused grants with `end-test` before reviewing a replacement.
+1. Review [current service and recovery checks](STATUS.md) and **Netlify → VODLoot → Forms → testers** for opt-in requests, including the platform and its matching eligibility confirmation. Reconfirm older submissions. Affiliate interest is separate.
+2. After internal qualification, start with one to three consenting testers. Use [Tester access in the private dashboard](TESTER-LINKS.md#create-a-link-on-the-owner-mac) to create one invitation per email. Send each link privately from the monitored inbox only when authorized. Never post a link publicly or attach installers. A replacement link cancels the prior unused invitation.
 3. Follow the tester steps above. Confirm each tester gets Pro without a charge and cannot see the owner dashboard. The designated owner retains complimentary Pro through the [private account connection](https://127.0.0.1:44240/#desktop) on the Mac and approves their own Mac or Windows code there. Owner sign-in stays private. Never share the operator launcher.
 4. Ask where setup was confusing, how long processing took, where the first useful moment appeared, which moments were missed and whether both exports played. Missing usage can mean someone declined sharing. Keep personal content out of feedback.
-5. Use `end-test` to withdraw a grant. Verify both downloads are denied and the next online refresh shows Trial when no separate subscription applies. An offline device can retain access until the issued license expires. Handle deletion requests separately.
+5. In **Tester access**, search for the email. Choose **Cancel invite** for an unused link or **Revoke access** for an active tester, then confirm. Verify both downloads are denied and the next online refresh shows Trial when no separate subscription applies. An offline device can retain access until the issued license expires. Handle deletion requests separately.
 
 ## Reproduce on the release Mac
 

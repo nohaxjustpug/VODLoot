@@ -29,7 +29,13 @@ import {
 	type LicenseOptions,
 	licensing,
 } from "./licensing.ts";
-import { isTls, localOrigin, publicBetaRequest } from "./local-origin.ts";
+import {
+	isTls,
+	localOrigin,
+	operatorConnection,
+	privateOrigin,
+	publicBetaRequest,
+} from "./local-origin.ts";
 import { ownerAnalytics } from "./owner-analytics.ts";
 import { ownerAuth } from "./owner-auth.ts";
 import { buildOwnerReport } from "./owner-report.ts";
@@ -705,64 +711,189 @@ export function createAccounts(
 			).run(all, expires);
 		db.prepare("DELETE FROM attempts WHERE key=?").run(address);
 	}
-	// Issuance is operator-only. There is no HTTP route for minting codes.
-	function issueCode(
+	// Call inside the same write transaction that checks the operator and target.
+	function issueInsideTransaction(
 		requested: CodeKind | "tester",
 		rawEmail: string,
 		recoveryFor?: "owner" | "tester",
 	) {
 		const email = normalizeEmail(rawEmail);
 		const kind = requested === "tester" ? "invite" : requested;
-		return transaction(() => {
-			const existing = db
-				.prepare("SELECT id FROM users WHERE email=?")
-				.get(email);
-			// Check the current grant, owner binding and account in the same
-			// transaction that replaces the one-time code. Never use display roles.
-			if (kind === "recover" && recoveryFor === "tester") {
-				if (
-					!existing ||
-					options.local ||
-					!hasOwner() ||
-					owner.isOwner(String(existing.id)) ||
-					!db
-						.prepare("SELECT 1 FROM tester_grants WHERE user_id=?")
-						.get(existing.id)
-				)
-					throw Error("Choose an active tester account.");
-			}
-			if (kind === "recover" && recoveryFor === "owner") {
-				if (!existing || !owner.isOwner(String(existing.id)))
-					throw Error("Choose the designated owner.");
-				owner.event("owner.recovery-issued");
-			} else if (
-				kind === "recover" &&
-				existing &&
-				owner.isOwner(String(existing.id))
+		const existing = db
+			.prepare("SELECT id FROM users WHERE email=?")
+			.get(email);
+		// Check the current grant, owner binding and account in the same
+		// transaction that replaces the one-time code. Never use display roles.
+		if (kind === "recover" && recoveryFor === "tester") {
+			if (
+				!existing ||
+				options.local ||
+				!hasOwner() ||
+				owner.isOwner(String(existing.id)) ||
+				!db
+					.prepare("SELECT 1 FROM tester_grants WHERE user_id=?")
+					.get(existing.id)
 			)
-				throw Error("Use the verified owner recovery command.");
-			if (kind === "recover" && !existing)
-				throw new AccountError(404, "Account unavailable for recovery.");
-			if (kind === "invite" && existing)
-				throw new AccountError(
-					409,
-					"An account already exists for this email.",
-				);
-			const code = randomBytes(32).toString("base64url");
+				throw Error("Choose an active tester account.");
+		}
+		if (kind === "recover" && recoveryFor === "owner") {
+			if (!existing || !owner.isOwner(String(existing.id)))
+				throw Error("Choose the designated owner.");
+			owner.event("owner.recovery-issued");
+		} else if (
+			kind === "recover" &&
+			existing &&
+			owner.isOwner(String(existing.id))
+		)
+			throw Error("Use the verified owner recovery command.");
+		if (kind === "recover" && !existing)
+			throw new AccountError(404, "Account unavailable for recovery.");
+		if (kind === "invite" && existing)
+			throw new AccountError(409, "An account already exists for this email.");
+		const code = randomBytes(32).toString("base64url");
+		db.prepare(
+			"DELETE FROM access_codes WHERE expires<=? OR (kind=? AND email=?)",
+		).run(now(), kind, email);
+		const digest = createHash("sha256").update(code).digest("hex");
+		db.prepare(
+			"INSERT INTO access_codes VALUES (?,?,?,?) ON CONFLICT(kind,email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires",
+		).run(kind, email, digest, now() + codeLifetime[kind]);
+		if (requested === "tester")
+			db.prepare("INSERT INTO tester_codes VALUES('invite',?,?)").run(
+				email,
+				digest,
+			);
+		return code;
+	}
+	function issueCode(
+		kind: CodeKind | "tester",
+		email: string,
+		recoveryFor?: "owner" | "tester",
+	) {
+		return transaction(() => issueInsideTransaction(kind, email, recoveryFor));
+	}
+	function endInsideTransaction(email: string) {
+		const pending = db
+			.prepare(
+				"DELETE FROM access_codes WHERE kind='invite' AND email=? AND digest IN (SELECT digest FROM tester_codes)",
+			)
+			.run(email);
+		const ended = db
+			.prepare(
+				"DELETE FROM tester_grants WHERE user_id=(SELECT id FROM users WHERE email=?) RETURNING user_id",
+			)
+			.get(email);
+		// Do not leave a tester reset usable after access ends. A
+		// designated owner's separate reset must remain untouched.
+		if (ended && !owner.isOwner(String(ended.user_id)))
 			db.prepare(
-				"DELETE FROM access_codes WHERE expires<=? OR (kind=? AND email=?)",
-			).run(now(), kind, email);
-			const digest = createHash("sha256").update(code).digest("hex");
-			db.prepare(
-				"INSERT INTO access_codes VALUES (?,?,?,?) ON CONFLICT(kind,email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires",
-			).run(kind, email, digest, now() + codeLifetime[kind]);
-			if (requested === "tester")
-				db.prepare("INSERT INTO tester_codes VALUES('invite',?,?)").run(
-					email,
-					digest,
-				);
-			return code;
-		});
+				"DELETE FROM access_codes WHERE kind='recover' AND email=?",
+			).run(email);
+		return !!(pending.changes || ended);
+	}
+	// A reference identifies exactly one invitation or redeemed tester, without
+	// returning the stored code digest, session token, or account identifier.
+	function testerRows(session: string, target?: string) {
+		const at = now();
+		return db
+			.prepare(`
+			SELECT email, expires, identity FROM (
+				SELECT t.email, a.expires, t.digest AS identity
+				FROM tester_codes t JOIN access_codes a USING (kind, email, digest)
+				UNION ALL
+				SELECT u.email, NULL, u.id FROM tester_grants g JOIN users u ON u.id=g.user_id
+				WHERE NOT EXISTS (SELECT 1 FROM owner_auth.binding WHERE id=u.id)
+			) WHERE (? IS NULL OR email=?) ORDER BY expires IS NULL, expires DESC, email`)
+			.all(target ?? null, target ?? null)
+			.map((row) => {
+				const expiresAt = row.expires === null ? null : Number(row.expires);
+				const status =
+					expiresAt === null
+						? "active"
+						: expiresAt > at
+							? "pending"
+							: "expired";
+				const ref = createHash("sha256")
+					.update(JSON.stringify([session, status, row.email, row.identity]))
+					.digest("base64url");
+				return { email: String(row.email), status, expiresAt, ref };
+			});
+	}
+	function changeTester(input: Fields, session: string) {
+		const { action, ref } = input;
+		const email = normalizeEmail(input.email);
+		if (
+			typeof action !== "string" ||
+			!["create", "replace", "cancel", "revoke", "recover"].includes(action) ||
+			Object.keys(input).some((k) => !["action", "email", "ref"].includes(k)) ||
+			(action === "create" ? ref !== undefined : typeof ref !== "string") ||
+			/[\p{Cc}\p{Cf}]/u.test(email)
+		)
+			throw new AccountError(400, "Check the email and selected action.");
+		const stale = () =>
+			new AccountError(
+				409,
+				"This address or invitation has changed. Refresh the tester list.",
+			);
+		const row = testerRows(session, email)[0];
+		if (action === "create") {
+			if (
+				row ||
+				db
+					.prepare(
+						"SELECT 1 FROM users WHERE email=? UNION ALL SELECT 1 FROM access_codes WHERE kind='invite' AND email=? AND expires>?",
+					)
+					.get(email, email, now())
+			)
+				throw stale();
+		} else if (
+			!row ||
+			row.ref !== ref ||
+			(action === "revoke" || action === "recover") !==
+				(row.status === "active")
+		)
+			throw stale();
+		const currentTime = now();
+		if (action === "cancel" || action === "revoke") {
+			if (!endInsideTransaction(email)) throw stale();
+			owner.event(
+				action === "cancel" ? "tester.invite-canceled" : "tester.access-ended",
+			);
+			return { ok: true };
+		}
+		const recent = db
+			.prepare(
+				"SELECT COUNT(*) AS n FROM owner_auth.events WHERE at>? AND event IN ('tester.invited','tester.replaced','tester.reset-issued')",
+			)
+			.get(currentTime - 60000);
+		if (Number(recent?.n) >= 20)
+			throw new AccountError(
+				429,
+				"Wait a minute before generating another link or code.",
+			);
+		const recovery = action === "recover";
+		const code = recovery
+			? issueInsideTransaction("recover", email, "tester")
+			: issueInsideTransaction("tester", email);
+		const expiresAt = Number(
+			db
+				.prepare("SELECT expires FROM access_codes WHERE email=? AND kind=?")
+				.get(email, recovery ? "recover" : "invite")?.expires,
+		);
+		owner.event(
+			recovery
+				? "tester.reset-issued"
+				: action === "create"
+					? "tester.invited"
+					: "tester.replaced",
+		);
+		return recovery
+			? { ok: true, code, expiresAt }
+			: {
+					ok: true,
+					link: `https://app.vodloot.com/#tester/${code}`,
+					expiresAt,
+				};
 	}
 	let inFlight = 0;
 	async function authenticate(
@@ -1026,7 +1157,11 @@ export function createAccounts(
 			inFlight--;
 		}
 	}
-	async function dispatch(req: IncomingMessage, res: ServerResponse) {
+	async function dispatch(
+		req: IncomingMessage,
+		res: ServerResponse,
+		readiness?: () => Promise<boolean>,
+	) {
 		if (hasOwner()) {
 			if (!isTls(req))
 				throw new AccountError(403, "Use the secure private workspace.");
@@ -1071,7 +1206,8 @@ export function createAccounts(
 		}
 		if (
 			route === "/api/account/owner" ||
-			route === "/api/account/owner/verify"
+			route === "/api/account/owner/verify" ||
+			route === "/api/account/owner/testers"
 		) {
 			const guardOwner = () => {
 				const account = userId(req);
@@ -1088,6 +1224,44 @@ export function createAccounts(
 			const id = guardOwner();
 			const digest = sessionDigest(req);
 			if (!digest) throw new AccountError(404, "Unknown workspace operation.");
+			// Only the separate private dashboard supplies this capability. Neither
+			// a forwarded header nor an owner cookie on the public host can enable it.
+			const manage =
+				readiness &&
+				operatorConnection(req) &&
+				privateOrigin() === "https://app.vodloot.com" &&
+				!billing.enabled &&
+				!options.local &&
+				process.env.FIRSTCUT_BILLING === "off";
+			if (route === "/api/account/owner/testers") {
+				if (!manage || req.url !== route || !readiness)
+					throw new AccountError(404, "Unknown workspace operation.");
+				const verify = () => {
+					guardOwner();
+					if (!owner.expires(digest))
+						throw new AccountError(428, "Verify your owner account again.");
+				};
+				verify();
+				if (req.method !== "GET" && req.method !== "POST")
+					throw new AccountError(405, "Use the tester access panel.");
+				const input = req.method === "POST" ? await body(req, 2048) : null;
+				verify();
+				const needsCheck =
+					!input || (input.action !== "cancel" && input.action !== "revoke");
+				const ready = needsCheck && (await readiness().catch(() => false));
+				return transaction(() => {
+					// Never keep a write lock during async checks. Authorization, target
+					// version and the actual change are checked together afterwards.
+					verify();
+					if (!input) return { ready, testers: testerRows(digest) };
+					if (needsCheck && !ready)
+						throw new AccountError(
+							503,
+							"Check service health and recovery before issuing a link or code.",
+						);
+					return changeTester(input, digest);
+				});
+			}
 			if (route === "/api/account/owner/verify" && req.method === "POST") {
 				const { password } = await body(req, 4096);
 				guardOwner();
@@ -1166,7 +1340,7 @@ export function createAccounts(
 				const report = await buildOwnerReport(
 					directory,
 					state.securityEvents,
-					!!devices,
+					!!devices || !!manage,
 				);
 				guardOwner();
 				if (!owner.expires(digest))
@@ -1179,7 +1353,11 @@ export function createAccounts(
 				guardOwner();
 				if (!owner.expires(digest))
 					throw new AccountError(403, "Verification expired.");
-				return { report: { ...report, analytics }, expiresAt: state.expiresAt };
+				return {
+					report: { ...report, analytics },
+					expiresAt: state.expiresAt,
+					...(manage ? { testerManagement: true } : {}),
+				};
 			}
 			throw new AccountError(404, "Unknown workspace operation.");
 		}
@@ -1362,12 +1540,16 @@ export function createAccounts(
 			return { revision: revision + 1 };
 		});
 	}
-	async function handle(req: IncomingMessage, res: ServerResponse) {
+	async function handle(
+		req: IncomingMessage,
+		res: ServerResponse,
+		readiness?: () => Promise<boolean>,
+	) {
 		res.setHeader("Content-Type", "application/json");
 		res.setHeader("Cache-Control", "no-store");
 		res.setHeader("X-Content-Type-Options", "nosniff");
 		try {
-			const result = await dispatch(req, res);
+			const result = await dispatch(req, res, readiness);
 			res.end(JSON.stringify(result));
 		} catch (error) {
 			const expected =
@@ -1437,28 +1619,8 @@ export function createAccounts(
 		},
 		transcriptionStatus,
 		recoverTranscriptions,
-		endTest(rawEmail: string) {
-			const email = normalizeEmail(rawEmail);
-			return transaction(() => {
-				const pending = db
-					.prepare(
-						"DELETE FROM access_codes WHERE kind='invite' AND email=? AND digest IN (SELECT digest FROM tester_codes)",
-					)
-					.run(email);
-				const ended = db
-					.prepare(
-						"DELETE FROM tester_grants WHERE user_id=(SELECT id FROM users WHERE email=?) RETURNING user_id",
-					)
-					.get(email);
-				// Do not leave a tester reset usable after access ends. A
-				// designated owner's separate reset must remain untouched.
-				if (ended && !owner.isOwner(String(ended.user_id)))
-					db.prepare(
-						"DELETE FROM access_codes WHERE kind='recover' AND email=?",
-					).run(email);
-				return !!(pending.changes || ended);
-			});
-		},
+		endTest: (email: string) =>
+			transaction(() => endInsideTransaction(normalizeEmail(email))),
 		issueCode: (kind: CodeKind | "tester", email: string) =>
 			issueCode(kind, email),
 		close,

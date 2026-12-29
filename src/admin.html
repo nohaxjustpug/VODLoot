@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/vodloot.svg">
+<title>Owner dashboard · VODLoot</title>
+<link rel="stylesheet" href="/admin.css">
+<script type="module" src="/admin.js"></script>
+</head>
+<body>
+<div class="admin-bar"><div><span class="admin-logo"><img src="/vodloot.svg" width="30" height="30" alt="">VODLoot</span><span class="admin-label">Owner</span><button type="button" id="logout" class="btn" hidden>Sign out</button></div></div>
+<main id="admin">
+<div id="entry">
+<h1>Owner sign-in</h1>
+<div id="gate" hidden>
+<p>Use your passkey to continue to your VODLoot account.</p>
+<button class="btn primary" id="passkey" type="button">Use passkey</button>
+<details id="setup"><summary>First time here?</summary>
+<form id="registration" autocomplete="off">
+<p>Paste the one-time setup code from your Mac. Save the passkey somewhere you can use on both your phone and computer.</p>
+<label class="field" for="code">Setup code<input id="code" type="password" required minlength="64" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<button class="btn" id="enroll">Save passkey</button></form></details>
+</div>
+<form id="credentials" hidden>
+<p>Passkey verified. Sign in with your owner account.</p>
+<label class="field" for="email">Email<input id="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false"></label>
+<label class="field" for="password">Password<input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<button class="btn primary" id="login">Sign in</button>
+</form>
+<p id="notice" role="status">Checking this browser…</p>
+</div>
+<div id="workspace" hidden><h1>Owner dashboard</h1>
+<div id="owner-panel"></div></div>
+<noscript>Enable JavaScript to use your passkey.</noscript>
+</main></body></html>

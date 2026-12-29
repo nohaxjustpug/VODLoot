@@ -1,5 +1,47 @@
 # VODLoot private beta
 
+## Reliability, desktop updates and guided reviews
+
+- [ ] Review and sync previously tested owner, licensing, notification and documentation changes. Exclude local deployment material, credentials and media.
+- [ ] Verify account backup timers. Add independent encrypted admin recovery, test restoration, preserve restart configuration and document supervised recovery.
+- [ ] Add five review topics while retaining optional sharing and compatibility with the running service.
+- [ ] Implement authenticated signed update checks, verified background downloads and a user-controlled installation for Windows and Mac. Keep OS protections and work in progress intact.
+- [ ] Build both 0.2.7 candidates, exercise the update and refusal paths, and verify both installers. Keep distribution gated on explicit release authorization and recovery checks.
+- [ ] Sync reviewed source changes to GitHub. Record actual tests, live status and outstanding physical device checks.
+
+## Email an invitation on tester approval
+
+- [x] Verify the existing tester journey, hosting boundaries and sending options. Keep real applicants out of tests.
+- [x] Add one deliberate approval and email action protected by the existing owner checks, consent, version checks and a durable delivery record. Preserve manual link controls and affiliate workflows.
+- [x] Give testers a clear 24-hour invitation with installation, licensing, feedback and support instructions for both desktop platforms.
+- [x] Exercise the full journey with disposable accounts, duplicate actions, rejected sends, access checks and real application code. Document what still needs a live sender.
+- [x] Connect a verified sender, confirm delivery to an approved test inbox, and verify the live settings without sending anything to existing applicants.
+
+## Remote owner access and requests
+
+- [x] Confirm the admin address and existing service boundaries. Retain the private Mac recovery path and public tester restrictions.
+- [x] Add a dedicated admin site with a device passkey and designated owner verification. Keep owner credentials, sessions and enrollment off the tester domain.
+- [x] Bring verified Netlify tester and affiliate requests into a private inbox. Keep decisions, notes and sent dates across repeated submissions. Keep invitations and delivery manual.
+- [x] Verify on a phone-sized browser and desktop. Test denied access, callbacks, duplicate handling and stale actions. Run the full project checks.
+- [x] Publish the separate owner site with rollback checks, verify owner sign-in and connect a signed form notification. Reconcile existing submissions.
+- [ ] Confirm the next genuine submission from each program and rehearse restoration of the new admin store after a server restart.
+
+## Private owner dashboard · Tester invitations
+
+- [x] Verify the private owner connection and confirm the founder has signed in. Keep the owner out of public sign-in.
+- [x] Add an owner-only invitation list, single-use link creation and replacement, cancellation, ending tester access and verified tester recovery. Keep delivery manual.
+- [x] Test private access, expiration, stale actions, free Pro redemption, withdrawal and the dashboard in a real browser. Keep the existing public tester service running.
+- [x] Enable the private dashboard through the existing operator connection, verify its isolation and document [ongoing use and fallback](TESTER-LINKS.md#create-a-link-on-the-owner-mac).
+
+## Invite-only accounts · 29 December 2026
+
+- [x] Confirm the founder's PC, Mac and Firefox results and reproduce the account service connection failure.
+- [x] Verify independent recovery, preserve the approved pair, retire temporary delivery and verify shutdown.
+- [x] Bring up HTTPS accounts, device approval, reviews and authenticated downloads with only email-bound tester registration. Keep payments off and the owner private.
+- [x] Verify Pro, review sharing, both downloads and device unlinking with a temporary account on the live service. Verify operator revocation on the local test service. Hand over [private link creation](TESTER-LINKS.md). No outreach.
+- [ ] Confirm the owner's installed app shows complimentary Pro and accepts feedback after approval through the private Mac connection. Unlink before switching machines.
+- [ ] Rehearse resuming hosted service after encrypted storage is unlocked. The current beta requires manual recovery after a server restart.
+
 ## Desktop 0.2.6 and sites · Interface review
 
 - [x] Review the current visitor, editor, account, download and native desktop views against the founder’s references. Keep the graphite palette, bolt and ultraviolet selections.
@@ -9,7 +51,7 @@
 - [x] Verify that the four-step tour and offline gallery contain no private dashboard material. Check both packaged renderers.
 - [x] Validate both 0.2.6 owner installers and the updated page against the same code and window. Verify the tester journey on loopback with synthetic accounts.
 - [x] Switch the private download and verify both live files, access controls and health. Use the same 20-video library in both candidates and verify both files in a local tester session.
-- [ ] Verify clean Windows and Mac installations, protected downloads for both standard builds and the account handoff. Follow [tester release steps](TESTER-LINKS.md).
+- [ ] Record clean Windows and Mac installation checks with the protected downloads and account handoff. Follow [tester release steps](TESTER-LINKS.md).
 
 ## Desktop 0.2.5 · Export compatibility and first run
 

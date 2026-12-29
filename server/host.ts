@@ -21,7 +21,7 @@ const types: Record<string, string> = {
 	".txt": "text/plain",
 };
 
-function assets(root: string) {
+export function assets(root: string) {
 	const dir = realpathSync(join(root, "dist"));
 	if (dir !== join(root, "dist")) throw Error("Use a local production build.");
 	const files = new Map<string, { type: string; data: Buffer }>();

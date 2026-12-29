@@ -20,7 +20,7 @@
     "test:windows": "node desktop/windows-installer.mjs",
     "test:windows-layout": "node tests/windows-layout.mjs \"$PWD/.tools/windows-beta/VODLoot-win32-x64/resources/engine/dist\"",
     "test:windows-download": "node tests/windows-download.mjs \"$PWD/../VODLoot Windows 0.2.6/VODLoot-0.2.6-x64.exe\"",
-    "test:hosted": "node deploy/test-hosted.mjs",
+    "test:hosted": "npm run build:admin && node deploy/test-hosted.mjs",
     "stage:windows": "(test -f deploy/stage-windows.sh || { echo 'Requires the private operations kit on the release Mac. See deploy/README.md.' >&2; exit 1; }) && bash deploy/stage-windows.sh",
     "test:portal": "node tests/marketing-portal.mjs",
     "test:issuer-recovery": "node deploy/test-issuer-recovery.mjs",
@@ -84,17 +84,23 @@
     "test:protected-store": "node tests/protected-store.mjs",
     "test:private-download": "node tests/private-download-checks.mjs",
     "test:installers": "node tests/single-installers.mjs",
-    "test:storage": "(test -f deploy/storage/test-volume.py || { echo 'Requires the private operations kit on the release Mac. See deploy/README.md.' >&2; exit 1; }) && python3 -I -B deploy/storage/test-volume.py && python3 -I -B deploy/storage/test-compare.py && python3 -I -B deploy/ops/test-storage-key.py"
+    "test:storage": "(test -f deploy/storage/test-volume.py || { echo 'Requires the private operations kit on the release Mac. See deploy/README.md.' >&2; exit 1; }) && python3 -I -B deploy/storage/test-volume.py && python3 -I -B deploy/storage/test-compare.py && python3 -I -B deploy/ops/test-storage-key.py",
+    "test:owner-testers": "node tests/owner-testers.mjs",
+    "build:admin": "node deploy/build-admin.mjs",
+    "test:admin": "npm run build:admin && node tests/admin-private.mjs && node tests/admin-browser.mjs && node tests/owner-inbox.browser.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",
     "@types/node": "24.10.1",
     "axe-core": "4.11.0",
+    "esbuild": "0.28.2",
     "playwright-core": "1.56.1",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "mediabunny": "1.66.8",
     "stripe": "23.4.0"
   }

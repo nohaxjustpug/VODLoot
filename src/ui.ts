@@ -17,6 +17,7 @@ import {
 	licensing,
 	listPublications,
 	logout,
+	macInstaller,
 	portableAudio,
 	privateAccounts,
 	recentRecordingJobs,
@@ -121,7 +122,9 @@ function authRoute(): AuthAction | null {
 		case "#plans/pro/register":
 		case "#plans/register":
 		case "#register":
-			return hostedSignInOnly() ? "login" : "register";
+			return hostedPortal() && !(installer && macInstaller && testerCode)
+				? "login"
+				: "register";
 		case "#desktop/recover":
 		case "#plans/pro/recover":
 		case "#plans/recover":
@@ -138,7 +141,7 @@ function authRoute(): AuthAction | null {
 		case "#settings":
 			return "login";
 		default:
-			return hostedSignInOnly() ? "login" : null;
+			return hostedPortal() ? "login" : null;
 	}
 }
 let selected = "";
@@ -627,13 +630,13 @@ function studyFeedback() {
 		</form>`,
 	);
 }
-// Only the hosted portal is sign-in only while downloads are closed.
-// The private operator setup and disposable local accounts stay independent.
-function hostedSignInOnly() {
-	return licensing && location.hostname === "app.vodloot.com" && !installer;
+// The account host accepts new users through an invitation only. The
+// server checks the invitation, address and expiry before granting Pro.
+function hostedPortal() {
+	return licensing && location.hostname === "app.vodloot.com";
 }
 function accountGate(authAction: AuthAction = "login") {
-	const restricted = hostedSignInOnly();
+	const restricted = hostedPortal();
 	const signingIn = authAction === "login";
 	const registering = authAction === "register";
 	const title = signingIn
@@ -645,7 +648,9 @@ function accountGate(authAction: AuthAction = "login") {
 		? licensing && deviceCode
 			? "Sign in to connect VODLoot on your computer. You’ll check the code from the app before approving."
 			: restricted
-				? "Sign in to manage your VODLoot account. New invitations and downloads are closed."
+				? installer && macInstaller
+					? "Sign in to download VODLoot or manage your device. First time here? Open your personal tester link to create an account."
+					: "Sign in to manage your VODLoot account. New invitations and downloads are closed."
 				: "Open your private VODLoot workspace."
 		: registering
 			? "Use the invitation code issued for your email address."

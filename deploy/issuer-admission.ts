@@ -2,8 +2,8 @@ import type { createAccounts } from "../server/accounts.ts";
 import { privateOrigin } from "../server/local-origin.ts";
 import { issuerStatus } from "./issuer-recovery.ts";
 
-// This module is only called from an interactive sudo session. No HTTP
-// endpoint can create a link. Ending a test remains possible during outages.
+// Interactive operator fallback. The private dashboard separately checks
+// owner verification and readiness. The public portal cannot issue links.
 export function testerInvitation(
 	api: ReturnType<typeof createAccounts>,
 	base: string,

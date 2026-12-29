@@ -483,3 +483,120 @@
 .owner-ring strong {
 	font-weight: 550;
 }
+
+#owner-panel .owner-testers {
+	margin-bottom: 16px;
+}
+.owner-testers :is(.ot-header, .ot-tools, .ot-list li, .ot-confirm) {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 12px;
+}
+.owner-testers .ot-header {
+	margin-bottom: 4px;
+}
+.owner-testers .ot-header .btn {
+	color: var(--accent-hover);
+}
+.owner-testers :is(.ot-create, .ot-result:not(:empty)) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: end;
+	gap: 8px 12px;
+	margin-block: 16px;
+}
+.owner-testers .ot-result:not(:empty) {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	border-left: 3px solid var(--accent);
+	padding: 4px 0 4px 16px;
+}
+.owner-testers .ot-result p {
+	grid-column: 1 / -1;
+}
+.owner-testers .ot-result bdi {
+	color: var(--fg);
+}
+#owner-panel .ot-result input {
+	font: 14px / 1.4 var(--mono);
+	font-variant-numeric: slashed-zero;
+}
+.owner-testers .ot-tools {
+	border-top: 1px solid var(--edge);
+	padding: 16px 0 12px;
+	margin-top: 16px;
+}
+.owner-testers .ot-tools .field {
+	max-width: 100%;
+}
+#owner-panel .owner-testers [role="status"] {
+	color: var(--success);
+}
+.owner-testers .ot-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	max-height: min(60vh, 440px);
+	overflow: auto;
+	scroll-padding-block: 12px;
+}
+.owner-testers .ot-list li {
+	border-top: 1px solid var(--edge);
+	padding: 14px 6px;
+}
+.owner-testers .ot-identity {
+	min-width: 0;
+	flex: 1 1 220px;
+}
+.owner-testers .ot-identity bdi {
+	font-weight: 550;
+}
+#owner-panel .ot-identity p {
+	margin-top: 4px;
+}
+.owner-testers .ot-active {
+	color: var(--success);
+}
+.owner-testers .ot-pending {
+	color: var(--accent-hover);
+}
+.owner-testers .ot-confirm {
+	flex: 1 1 100%;
+	padding: 12px;
+	justify-content: flex-end;
+	background: var(--inset);
+	border-radius: var(--control-radius);
+}
+#owner-panel .ot-confirm p {
+	color: var(--body);
+	flex: 1 1 280px;
+}
+@container (max-width: 610px) {
+	.owner-testers .ot-tools .field,
+	.owner-testers .ot-list .actions {
+		flex: 1 1 100%;
+	}
+	.owner-testers .ot-list .btn {
+		flex: 1 1 auto;
+	}
+	.owner-testers .ot-result:not(:empty) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.owner-testers .ot-result .field {
+		grid-column: 1 / -1;
+	}
+}
+@container (max-width: 410px) {
+	.owner-testers :is(.ot-create, .ot-result:not(:empty)) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.owner-testers .btn {
+		min-height: 44px;
+		justify-self: stretch;
+		white-space: normal;
+	}
+	.owner-testers .ot-list li {
+		padding-inline: 6px;
+	}
+}
