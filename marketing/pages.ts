@@ -181,8 +181,9 @@ function articles(contact: string) {
 			`
  <h2>Public sample</h2><p>The sample uses an original transcript. You can explore it without an account. We do not add advertising trackers, analytics scripts or media uploads to this site. Netlify receives connection information such as your IP address when delivering the site.</p>
  <h2 id="interest">Tester and affiliate requests</h2>
- <p>Netlify hosts this site and stores submissions. Its spam checks use Akismet. When you submit a form we receive your email, your answer about editing or your audience, your Windows or Mac choice and compatibility confirmation for tester requests, and your permission to contact you about that program. Our inbox uses Zoho Mail. Hosting, spam and mail providers process connection and delivery information such as IP addresses.</p>
- <p>We use your request to review interest and contact you about the program you chose. Each list is separate. You can withdraw by replying to a message or <a href="/support.html#contact">contacting support</a>. We remove requests from our active lists and notification inbox when you withdraw or when we finish reviewing the program. Providers may keep separate security logs and backups.</p>
+ <p>Netlify hosts this site and stores form submissions. Its spam checks use Akismet. Our private dashboard on InterServer keeps your email, form answers, submission date and permission to contact you about the program you chose. For tester requests, this includes your Windows or Mac choice and compatibility confirmation. We keep the two lists separate.</p>
+ <p>To send a tester invitation, we share your email address and the message, including your private signup link, with Resend. The link works once and expires after 24 hours. We record the sending status and when Resend accepts the message. Replies go to our support inbox in Zoho Mail.</p>
+ <p>You can withdraw by replying or <a href="/support.html#contact">contacting support</a>. We remove requests from our active lists and notification inbox when you withdraw or when we finish reviewing the program. We keep a coded record to prevent old requests from reappearing. Providers process connection and delivery information such as IP addresses and may keep separate security logs and backups.</p>
  <h2>Private accounts</h2><p>InterServer hosts the account service. VODLoot stores your email, a password hash, device link and plan status to sign you in and verify your license. An essential secure session cookie lasts up to 12 hours. Security and operational records help investigate failed sign-ins and service issues. The app tracks transcription limits locally on your PC or Mac.</p>
  <h2>Sharing feedback</h2>
  <p>Download answers to keep a private copy. Only “Share with owner” sends answers to VODLoot. The latest response is tied to your account for up to 90 days. The owner sees comments without account names, so avoid identifying details. You can also include a monthly desktop summary of transcription time and project count. We keep these summaries for up to six calendar months. Remove both from Desktop in your web account. Previously created encrypted backups may retain older copies until they expire.</p>
@@ -283,11 +284,16 @@ export function pages(details?: PublicDetails) {
 				return `<h2 id="${id}">${heading}</h2>`;
 			},
 		);
+		// An invitation disclosure changed only the privacy notice.
+		const revision =
+			file === "privacy.html" && details && details.reviewed < "2026-12-29"
+				? "2026-12-29"
+				: details?.reviewed;
 		add(
 			file,
 			title,
 			desc,
-			`<article class="page measure guide"><p class="mono light">VODLoot / ${details ? `Updated ${escapeHTML(details.reviewed)}` : "Preview"}</p><h1>${title}</h1><p class="intro">${desc}</p>
+			`<article class="page measure guide"><p class="mono light">VODLoot / ${revision ? `Updated ${escapeHTML(revision)}` : "Preview"}</p><h1>${title}</h1><p class="intro">${desc}</p>
 			<div class="guide-body"><nav aria-label="On this page">${links.join("")}</nav><div>${article}</div></div></article>`,
 		);
 	}
