@@ -1,4 +1,4 @@
-// Offline, owner-only preparation. From the repository root run
+// Offline release preparation. From the repository root run
 // node scripts/prepare-starter.mjs <input folder> [private filenames.json]
 // Default filenames are ramp.mp4 and parkour-1.mp4 through parkour-4.mp4.
 // The optional JSON array lists those five basenames in the same order.
@@ -276,7 +276,7 @@ try {
 }
 assert(
 	total < 176 * 1024 * 1024,
-	"Starter assets exceed the private installer budget",
+	"Starter assets exceed the desktop installer budget",
 );
 await writeFile(
 	resolve(root, "choices.json"),

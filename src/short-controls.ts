@@ -2,8 +2,8 @@ import {
 	backgroundById,
 	backgrounds,
 	defaultBackground,
-	initialOffset,
 	isBackground,
+	migrateBackground,
 } from "./background-library.ts";
 import { openBackgroundPicker } from "./background-picker.ts";
 import {
@@ -16,7 +16,6 @@ import {
 	unlinkVideo,
 } from "./desktop-media.ts";
 import type { Segment } from "./engine.ts";
-import { footage } from "./footage.ts";
 import { createShortRenderer, type ShortSettings } from "./short-render.ts";
 import "./short-controls.css";
 
@@ -27,22 +26,6 @@ const palette = [
 	["Coral", "#ff968f"],
 	["White", "#ffffff"],
 ] as const;
-
-// Migrate only the three retired backgrounds, leaving the rest of a saved
-// project subject to the same validation as a newly created one.
-function migrateStyle(raw: unknown) {
-	if (
-		raw &&
-		typeof raw === "object" &&
-		!Array.isArray(raw) &&
-		"background" in raw &&
-		(raw.background === "bounce" ||
-			raw.background === "rush" ||
-			raw.background === "skyline")
-	)
-		return { ...raw, background: "drop", offset: initialOffset("drop") };
-	return raw;
-}
 
 function validStyle(raw: unknown): raw is ShortSettings {
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
@@ -108,7 +91,7 @@ export function mountShortControls(
 		background: defaultBackground,
 		accent: palette[0][1],
 		split: 50,
-		offset: initialOffset(defaultBackground),
+		offset: 0,
 	};
 	const stage = preview.closest<HTMLElement>(".cut-stage");
 	root.setAttribute("aria-label", "Video format and captions");
@@ -136,25 +119,6 @@ export function mountShortControls(
 								<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>My video
 							</button>
 						</div>
-						<small data-owner-notice hidden>Private preview · Keep exports with this footage private.</small>
-					</div>
-					<div data-short-panel="license">
-						<div class="short-credit-row">
-							<button type="button" data-credit-toggle aria-expanded="false" title="Show credit and license">
-								<span><strong data-credit-author></strong><small data-credit-license></small></span>
-								<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-							</button>
-							<button type="button" data-credit-copy>Copy credit</button>
-						</div>
-						<small role="status" data-credit-message></small>
-						<div class="short-credit-body" data-credit-body hidden>
-							<small>Include this credit when posting. Mention any other changes you make.</small>
-							<div data-credit-text tabindex="0"></div>
-						</div>
-						<label class="check" data-share-note hidden>
-							<input type="checkbox" autocomplete="off" data-share-alike>
-							I can share this edit under CC BY-SA 4.0. Others may reuse and remix it, including commercially.
-						</label>
 					</div>
 					<div data-short-panel="file">
 						<label class="check"><input type="checkbox" data-short-rights>I have permission to use this background video.</label>
@@ -212,7 +176,7 @@ export function mountShortControls(
 	const mine = find<HTMLButtonElement>("[data-own-video]");
 	const poster = find<HTMLImageElement>("[data-clip-poster]");
 	const activeTitle = find("[data-clip-title]");
-	const ownerNotice = find("[data-owner-notice]");
+	find(".short-backgrounds").hidden = !backgrounds.length;
 	let dismissPicker: (() => void) | undefined;
 	const rights = find<HTMLInputElement>("[data-short-rights]");
 	const file = find<HTMLInputElement>("[data-short-file]");
@@ -224,13 +188,6 @@ export function mountShortControls(
 	const caption = find("[data-short-caption]");
 	const splitPanel = find('[data-short-panel="split"]');
 	const filePanel = find('[data-short-panel="file"]');
-	const licensePanel = find('[data-short-panel="license"]');
-	const creditToggle = find<HTMLButtonElement>("[data-credit-toggle]");
-	const creditBody = find("[data-credit-body]");
-	const creditText = find("[data-credit-text]");
-	const creditMessage = find("[data-credit-message]");
-	const shareNote = find("[data-share-note]");
-	const share = find<HTMLInputElement>("[data-share-alike]");
 	const captionPanel = find('[data-short-panel="captions"]');
 	const layoutText = find("[data-short-layout]");
 	const note = find("[data-style-note]");
@@ -244,71 +201,6 @@ export function mountShortControls(
 	let changes = 0;
 	let revision = 0;
 	let checkedLink = false;
-	let currentCredit: keyof typeof footage | undefined;
-	function showCredit(open: boolean) {
-		creditBody.hidden = !open;
-		creditToggle.setAttribute("aria-expanded", String(open));
-		creditToggle.title = open
-			? "Hide credit and license"
-			: "Show credit and license";
-	}
-	function updateCredit(background: ShortSettings["background"]) {
-		const id =
-			background === "drop" || background === "garden" ? background : undefined;
-		licensePanel.hidden = !id;
-		if (id === currentCredit) return;
-		currentCredit = id;
-		showCredit(false);
-		creditMessage.textContent = "";
-		shareNote.hidden = id !== "garden";
-		share.checked = false;
-		share.removeAttribute("aria-invalid");
-		if (!id) return;
-		const clip = footage[id];
-		find("[data-credit-author]").textContent = clip.author;
-		find("[data-credit-license]").textContent =
-			`${clip.license} · Credit required`;
-		creditText.textContent = clip.credit;
-		creditToggle.setAttribute(
-			"aria-label",
-			`${clip.title} by ${clip.author}. ${clip.license}. Credit required. Show or hide terms.`,
-		);
-	}
-	creditToggle.onclick = () => showCredit(creditBody.hidden);
-	find("[data-credit-copy]").onclick = async (event) => {
-		const id = currentCredit;
-		if (!id || destroyed) return;
-		if (event.isTrusted && navigator.clipboard?.writeText) {
-			try {
-				await navigator.clipboard.writeText(footage[id].credit);
-				if (!destroyed && id === currentCredit)
-					creditMessage.textContent =
-						"Credit copied. Include it with your post.";
-				return;
-			} catch {
-				// Some desktop or browser policies allow only manual copying.
-			}
-		}
-		if (destroyed || id !== currentCredit) return;
-		showCredit(true);
-		creditText.focus();
-		window.getSelection()?.selectAllChildren(creditText);
-		creditMessage.textContent =
-			"Credit selected. Use your computer’s Copy command.";
-	};
-	share.onchange = () => share.removeAttribute("aria-invalid");
-	function checkExport() {
-		if (
-			settings.layout === "split" &&
-			settings.background === "garden" &&
-			!share.checked
-		) {
-			share.setAttribute("aria-invalid", "true");
-			throw Error(
-				"Open Format and confirm the ShareAlike terms for Garden before exporting.",
-			);
-		}
-	}
 	function clearStatus() {
 		status.removeAttribute("title");
 		status.removeAttribute("data-result");
@@ -426,7 +318,6 @@ export function mountShortControls(
 		updateRange(focus, settings.focus ?? 50, wide ? "from left" : "from top");
 		root.style.setProperty("--caption-accent", settings.accent);
 		splitPanel.hidden = layout !== "split";
-		if (splitPanel.hidden) share.removeAttribute("aria-invalid");
 		filePanel.hidden = background !== "file";
 		const clip = backgroundById(background);
 		if (browse.dataset.current !== background) {
@@ -442,10 +333,8 @@ export function mountShortControls(
 			poster.hidden = !clip;
 			if (clip) poster.src = `/backgrounds/${clip.id}.jpg`;
 			else poster.removeAttribute("src");
-			ownerNotice.hidden = !clip?.ownerOnly;
 			mine.setAttribute("aria-pressed", String(background === "file"));
 		}
-		updateCredit(background);
 		captionPanel.hidden = captions === "off";
 		layoutText.textContent =
 			layout === "split"
@@ -456,7 +345,7 @@ export function mountShortControls(
 		caption.textContent = !segments.length
 			? "Captions need a timestamped transcript."
 			: captions === "off"
-				? "Choose a style to add captions to the MP4."
+				? "Choose a style to add captions to your video."
 				: "Word timing is estimated. Preview before exporting.";
 		renderer.set({ ...settings });
 	}
@@ -490,7 +379,7 @@ export function mountShortControls(
 		if (destroyed || !isBackground(id)) return;
 		if (settings.background !== id) {
 			settings.background = id;
-			settings.offset = initialOffset(id);
+			settings.offset = 0;
 			changed();
 			void restoreBackground(false);
 		}
@@ -546,7 +435,8 @@ export function mountShortControls(
 	};
 	async function restore() {
 		if (!desktop) return;
-		const saved = migrateStyle(await savedStyle(projectId).catch(() => false));
+		const raw = await savedStyle(projectId).catch(() => false);
+		const saved = migrateBackground(raw);
 		if (destroyed || changes || saved == null) return;
 		if (!validStyle(saved)) {
 			note.dataset.result = "error";
@@ -554,19 +444,31 @@ export function mountShortControls(
 				"Couldn’t load the saved style. Choose a layout to start again.";
 			return;
 		}
+		if (saved !== raw && saved.layout === "split") {
+			note.textContent = backgrounds.length
+				? "The previous background is unavailable. Preview the replacement before exporting."
+				: "Choose a video from your device to replace the previous background.";
+		}
 		Object.assign(settings, saved);
-		settings.offset = saved.offset ?? initialOffset(saved.background);
+		settings.offset = saved.offset ?? 0;
 		if (!segments.length) settings.captions = "off";
 		for (const sync of syncChoices) sync();
 		update();
-		await restoreBackground(true);
+		await restoreBackground(saved === raw);
 	}
 	video.addEventListener("loadedmetadata", update);
 	update();
 	return {
 		...renderer,
 		vertical: () => settings.layout !== "source",
-		checkExport,
+		checkExport() {
+			if (
+				settings.layout === "split" &&
+				settings.background === "file" &&
+				(!rights.checked || !renderer.hasLocalVideo())
+			)
+				throw Error("Attach a permitted background video before exporting.");
+		},
 		ready: restore(),
 		destroy() {
 			if (timer !== undefined) {

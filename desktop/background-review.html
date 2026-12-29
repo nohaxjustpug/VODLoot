@@ -3,78 +3,102 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>VODLoot · Bottom video preview</title>
+<title>VODLoot · Background library</title>
 <style>
-*{box-sizing:border-box}
-body{background:#0b0b0d;color:#f5f5f7;font:16px/1.45 system-ui,sans-serif;margin:0 auto;padding:clamp(16px,4vw,48px);max-width:1040px}
-header,.controls,.bar{display:flex;gap:12px;align-items:center}
-header{font:600 20px/1 ui-monospace,monospace;letter-spacing:-1px;border-bottom:1px solid #333238;padding-bottom:20px}
-header span{color:#aaa9b2;margin-left:auto;font:500 14px/1.4 system-ui;letter-spacing:0}
-.bar{justify-content:space-between;flex-wrap:wrap;margin:24px 0 16px}
-h1,h2,p{margin:0} h1{font-size:clamp(25px,3.5vw,36px);font-weight:550;letter-spacing:-.028em}h2{font-size:20px;font-weight:550;letter-spacing:-.02em}
-p{font-size:14px;color:#bdbbc7;margin:7px 0}a{color:#b69bff;text-underline-offset:3px}
-button{font:inherit;font-size:15px;font-weight:600;color:#f9f9fa;background:#1b1b1f;border:1px solid #45454e;border-radius:8px;min-height:44px;padding:12px 16px;cursor:pointer}
-button:hover{background:#33323b}button:first-child{color:#120b20;background:#b69bff;border-color:transparent;min-width:106px}button:first-child:hover{background:#ceb8ff}
-:focus-visible{outline:3px solid #fff;outline-offset:3px}
-main{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-video{display:block;object-fit:cover;width:100%;aspect-ratio:9/8;border-radius:12px;background:#161619}
-h2{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
-time{color:#bcb9ca;font:14px ui-monospace,monospace}
-footer{border-top:1px solid #333238;margin-top:20px;padding-top:12px}
-@media(max-width:690px){main{grid-template-columns:1fr}header span{font-size:12px}}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1120px; padding: clamp(16px,4vw,48px); background: #0b0b0d; color: #f5f5f7; font: 16px/1.45 system-ui,sans-serif; color-scheme: dark }
+header,figcaption { display: flex; align-items: center; gap: 12px }
+header { font: 600 20px/1 ui-monospace,monospace; letter-spacing: -1px; border-bottom: 1px solid #333238; padding-bottom: 20px }
+header span,output { color: #aaaab4; margin-left: auto; font: 500 14px/1.4 system-ui; letter-spacing: normal }
+h1,h2,figure,p { margin: 0 }
+h1 { font-size: clamp(24px,3vw,32px); font-weight: 550; letter-spacing: -.025em; margin: 24px 0 }
+h2,figcaption { font-size: 18px; font-weight: 550; margin-bottom: 12px }
+p { margin: 12px 0; color: #aaaab4; font-size: 14px }
+main { display: grid; grid-template-columns: 1fr 1.3fr; align-items: start; gap: 32px }
+figure { position: sticky; top: 16px; background: #0b0b0d }
+video { display: block; object-fit: cover; width: 100%; aspect-ratio: 9/8; border-radius: 8px; background: #161619 }
+.clips { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 24px }
+button { position: relative; border: 0; padding: 0; font: 500 14px ui-monospace,monospace; color: white; background: #1b1b1f; border-radius: 6px; min-height: 44px; cursor: pointer }
+img { display: block }
+button img { aspect-ratio: 9/8; width: 100%; object-fit: cover; border-radius: inherit }
+button span { position: absolute; left: 6px; bottom: 6px; padding: 2px 5px; background: #0b0b0ddd; border-radius: 3px }
+button:hover,button:focus-visible { outline: 2px solid white; outline-offset: 2px }
+button[aria-pressed="true"] { outline: 2px solid #b69bff; outline-offset: 2px }
+button[aria-pressed="true"] span { background: #b69bff; color: #0b0b0d }
+@media(max-width:690px) {
+	main { grid-template-columns: 1fr; gap: 12px }
+	figure { position: static }
+	video { max-width: min(100%,48vh) }
+	.clips { gap: 8px }
+}
 </style>
-<header><img src="../public/vodloot.svg" alt="" width="30" height="30">VODLoot<span>0.2.6 &nbsp; / &nbsp; Local preview</span></header>
-<div class="bar">
-<h1>Bottom video</h1>
-<div class="controls"><button id="play">Play both</button><button id="restart">Reset to edit</button></div>
-</div>
+<header><img src="../public/vodloot.svg" alt="" width="30" height="30">VODLoot<span>Local preview</span></header>
+<h1>Background library</h1>
 <main>
-<article>
-<video preload="auto" aria-label="Drop, front seat of a roller coaster" poster="backgrounds/drop.jpg" src="backgrounds/drop.mp4" data-start=".64" playsinline muted loop></video>
-<h2>Drop <time>18s</time></h2>
-<p><a href="https://commons.wikimedia.org/wiki/File:Tumbili_Kings_Dominion_POV.webm">Tumbili Kings Dominion Front POV // NEW 2022 ROLLER COASTER</a> by The Coaster Scoop</p>
-<p><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · Include credit when you share.</p>
-</article>
-<article>
-<video preload="auto" aria-label="Garden, first-person freefall" poster="backgrounds/garden.jpg" src="backgrounds/garden.mp4" data-start=".48" playsinline muted loop></video>
-<h2>Garden <time>27s</time></h2>
-<p><a href="https://commons.wikimedia.org/wiki/File:Manifold_Garden_B-roll.webm">Manifold Garden B-roll</a> by William Chyr</p>
-<p><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Credit and share adaptations under the same terms. These edits use that license.</p>
-</article>
+	<figure>
+		<figcaption><span id="name"></span><output></output></figcaption>
+		<video controls muted loop playsinline preload="metadata" aria-label="Silent background loop"></video>
+		<p role="status">Choose a clip to see the crop for a 50% split.</p>
+	</figure>
+	<div id="groups"></div>
 </main>
-<footer>
-<p>Both clips are trimmed, muted, resized and looped. This preview shows the crop for a 50% split. The editor adds the footage credit to the exported picture.</p>
-<p id="error" aria-live="polite"></p>
-</footer>
 <script>
-const clips = Array.from(document.querySelectorAll("video"));
-const button = document.querySelector("#play");
-function backToEdit(video) {
-	if (Number.isFinite(video.duration)) video.currentTime = video.duration * Number(video.dataset.start);
+const player = document.querySelector("video");
+const nameField = document.querySelector("#name");
+const statusField = document.querySelector("[role=status]");
+const durationField = document.querySelector("output");
+const media = "../.tools/starter-024/footage/";
+const narrow = matchMedia("(max-width:690px)");
+function unavailable() {
+	statusField.textContent = "Open this file locally in the build checkout with the background pack installed.";
 }
-function pauseBoth() {
-	for(const video of clips) video.pause();
-	button.textContent = "Play both";
-}
-for (const video of clips) {
-	video.addEventListener("loadedmetadata", () => backToEdit(video), {once:true});
-	video.addEventListener("error", () => {
-		pauseBoth();
-		document.querySelector("#error").textContent = "Keep this preview beside the backgrounds folder and open it in your browser.";
-	});
-	if (video.readyState >= 1) backToEdit(video);
-}
-button.onclick = async () => {
-	if(clips.some(video => !video.paused)) return pauseBoth();
-	try{
-		await Promise.all(clips.map(video => video.play()));
-		button.textContent = "Pause both";
-	} catch {
-		pauseBoth();
-		document.querySelector("#error").textContent = "Couldn’t play both local videos. Open the MP4 files directly in the backgrounds folder.";
-	}
+player.onerror = unavailable;
+player.onloadedmetadata = () => {
+	durationField.textContent = Math.round(player.duration) + "s";
+	statusField.textContent = "The preview shows the crop for a 50% split.";
 };
-document.querySelector("#restart").onclick = () => clips.forEach(backToEdit);
-document.addEventListener("visibilitychange", () => { if (document.hidden) pauseBoth(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
+let active;
+function select(button, id, play) {
+	active?.setAttribute("aria-pressed", "false");
+	button.setAttribute("aria-pressed", "true");
+	active = button;
+	nameField.textContent = button.getAttribute("aria-label");
+	durationField.textContent = "";
+	player.pause();
+	player.poster = media + id + ".jpg";
+	player.src = media + id + ".mp4";
+	if (play) {
+		if (narrow.matches) player.scrollIntoView({block:"center"});
+		player.play().catch(() => { if (active === button && !player.error) statusField.textContent = "Press Play to start the preview."; });
+	}
+}
+function group(name, prefix, count) {
+	const title = document.createElement("h2");
+	title.textContent = name;
+	const clips = document.createElement("div");
+	clips.className = "clips";
+	for (let i = 1; i <= count; i++) {
+		const n = String(i).padStart(2, "0");
+		const id = prefix + "-" + n;
+		const button = document.createElement("button");
+		button.setAttribute("aria-label", name + " " + n);
+		button.setAttribute("aria-pressed", "false");
+		const image = document.createElement("img");
+		image.alt = "";
+		image.src = media + id + ".jpg";
+		const number = document.createElement("span");
+		number.textContent = n;
+		button.append(image, number);
+		button.onclick = () => select(button, id, true);
+		clips.append(button);
+		if (!active) select(button, id, false);
+	}
+	document.getElementById("groups").append(title, clips);
+}
+if (location.protocol === "file:") {
+	group("Mega Ramp", "gta", 16);
+	group("Parkour", "extra", 4);
+} else unavailable();
 </script>
 </html>

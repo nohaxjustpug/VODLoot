@@ -3,39 +3,34 @@ export type Background = {
 	title: string;
 	category: string;
 	seconds: number;
-	ownerOnly: boolean;
 };
 
-// Set at build time in the two desktop bundles. Ordinary builds and local
-// browser sessions contain only the reviewed, redistributable collection.
+// Only desktop bundles and the local editor with the separately provisioned
+// media pack receive the catalogue. A source-only checkout can use My video.
 declare const __VODLOOT_OWNER_CLIPS__: readonly Background[] | undefined;
-const ownerClips =
+export const backgrounds: readonly Background[] =
 	typeof __VODLOOT_OWNER_CLIPS__ === "undefined"
 		? []
 		: (__VODLOOT_OWNER_CLIPS__ ?? []);
-export const backgrounds: readonly Background[] = [
-	...ownerClips,
-	{
-		id: "drop",
-		title: "Drop",
-		category: "More",
-		seconds: 18,
-		ownerOnly: false,
-	},
-	{
-		id: "garden",
-		title: "Garden",
-		category: "More",
-		seconds: 27,
-		ownerOnly: false,
-	},
-];
 
 const byId = new Map(backgrounds.map((clip) => [clip.id, clip]));
 export const backgroundById = (id: string) => byId.get(id);
 export const isBackground = (id: unknown): id is string =>
 	typeof id === "string" && (id === "file" || byId.has(id));
-export const defaultBackground = backgrounds[0].id;
-export function initialOffset(id: string) {
-	return id === "drop" ? 64 : id === "garden" ? 48 : 0;
+export const defaultBackground = backgrounds[0]?.id ?? "file";
+
+// Only replace known retired choices. Keep the original edit intact until
+// the user changes it, and let the caller validate the rest of the style.
+const retired = new Set(["bounce", "rush", "skyline", "drop", "garden"]);
+export function migrateBackground(raw: unknown) {
+	if (
+		raw &&
+		typeof raw === "object" &&
+		!Array.isArray(raw) &&
+		"background" in raw &&
+		typeof raw.background === "string" &&
+		retired.has(raw.background)
+	)
+		return { ...raw, background: defaultBackground, offset: 0 };
+	return raw;
 }

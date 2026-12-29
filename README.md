@@ -12,7 +12,7 @@ Find the moments worth clipping in an authorized stream, podcast or recording. R
 
 Use Fast or Detailed transcription. Add more recordings while one is processing. Pending jobs run in order on this computer and can be canceled. Keep the app open until the queue is finished. The waiting list lives in memory.
 
-Since 0.2.4 the desktop builds include [reusable source links, project deletion, vertical editing, real bottom videos and timed captions](SHORT-FORM.md). The private owner pair includes 16 Mega Ramp cuts, four Parkour videos and two reviewed choices. Ordinary builds include only the two reviewed choices. Both support your own local background video. For licensing, the [account rehearsal](deploy/README.md) must wait for the download window to close and cleanup to pass.
+Since 0.2.4 the desktop builds include [reusable source links, project deletion, vertical editing, real bottom videos and timed captions](SHORT-FORM.md). Each desktop installer includes 16 Mega Ramp cuts and four Parkour videos. Both support your own local background video. For licensing, the [account rehearsal](deploy/README.md) must wait for the download window to close and cleanup to pass.
 
 ## Desktop storage and setup
 

@@ -10,13 +10,13 @@ import { desktopInstaller, macInstaller } from "../server/distribution.ts";
 export const releaseFiles = [
 	{
 		name: "VODLoot-0.2.6-x64.exe",
-		bytes: 437538952,
-		sha256: "c022cb02575d1f85184db6de21d9d1e3edd8eb25296213e1ba2d1159878fc00d",
+		bytes: 413498635,
+		sha256: "c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf",
 	},
 	{
 		name: "VODLoot-0.2.6-arm64.dmg",
-		bytes: 459657843,
-		sha256: "15abcbeac206c88d8b6a5bc0aa633b89d136ef416f617768bd98184643b5f9d4",
+		bytes: 435914326,
+		sha256: "bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa",
 	},
 ] as const;
 export const hostname = "download.vodloot.com";

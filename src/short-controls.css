@@ -112,16 +112,13 @@
 	color: var(--muted);
 	font-size: 12px;
 }
-.short-backgrounds svg,
-.short-credit-row svg {
+.short-backgrounds svg {
 	fill: none;
 	stroke: currentColor;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 	stroke-width: 1.5;
 	color: var(--muted);
-}
-.short-backgrounds svg {
 	width: 16px;
 	height: 16px;
 	flex: none;
@@ -130,8 +127,8 @@
 	flex-direction: column;
 	gap: 4px;
 }
-.short-controls [data-owner-notice] {
-	font-size: 12px;
+.short-backgrounds[hidden] {
+	display: none;
 }
 @container shorts (max-width: 300px) {
 	.short-backgrounds [data-browse-backgrounds] svg {
@@ -140,57 +137,6 @@
 	.short-backgrounds button {
 		padding-inline: 6px;
 	}
-}
-.short-credit-row {
-	display: flex;
-	gap: 8px;
-	align-items: stretch;
-	flex-wrap: wrap;
-}
-.short-controls [data-credit-toggle] {
-	flex: 1 1 156px;
-	justify-content: space-between;
-	gap: 4px;
-	padding: 8px;
-	text-align: left;
-	overflow-wrap: anywhere;
-}
-.short-credit-row strong {
-	font-weight: 500;
-}
-.short-credit-row svg {
-	flex: 0 0 16px;
-	width: 16px;
-	height: 16px;
-}
-.short-credit-row [aria-expanded="true"] svg {
-	transform: rotate(180deg);
-}
-.short-controls [data-credit-copy] {
-	flex: 1 0 auto;
-	padding-inline: 8px;
-	color: var(--body);
-}
-.short-credit-body {
-	min-width: 0;
-}
-.short-controls [data-credit-text] {
-	border-radius: 8px;
-	margin: 4px 0 0;
-	padding: 8px;
-	background: var(--inset);
-	font-size: 12px;
-	line-height: 1.5;
-	color: var(--body);
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-	user-select: text;
-}
-.short-controls [data-credit-text]:focus-visible {
-	outline: 2px solid var(--accent);
-}
-.short-controls [data-share-note]:has([aria-invalid="true"]) {
-	color: var(--error);
 }
 .short-controls button:enabled:hover {
 	background-color: var(--edge);
@@ -330,9 +276,6 @@
 	}
 }
 @media (prefers-reduced-motion: no-preference) {
-	.short-credit-row svg {
-		transition: transform 160ms var(--ease-out, ease-out);
-	}
 	.short-controls button {
 		transition:
 			background-color 160ms var(--ease-out, ease-out),

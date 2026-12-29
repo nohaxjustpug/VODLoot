@@ -1,9 +1,6 @@
 // Run from the repository root with the actual app executable as the argument.
 // Run on a disposable profile with the project's test recording and installed backgrounds.
-const ownerPack = process.env.VODLOOT_TEST_STARTERS === "1";
-const savedBackground = ownerPack
-	? (process.env.VODLOOT_TEST_BACKGROUND ?? "extra-03")
-	: "drop";
+const savedBackground = process.env.VODLOOT_TEST_BACKGROUND ?? "extra-03";
 
 import assert from "node:assert/strict";
 import {
@@ -21,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron } from "playwright-core";
 
 assert.ok(process.argv[2], "Pass the packaged VODLoot executable");
-assert.ok(["extra-03", "gta-12", "file", "drop"].includes(savedBackground));
+assert.ok(["extra-03", "gta-12", "file"].includes(savedBackground));
 const executablePath = await realpath(resolve(process.argv[2]));
 const root = fileURLToPath(new URL("../", import.meta.url));
 const workshop = await realpath(join(root, "examples", "clock-workshop.mp4"));
@@ -652,8 +649,8 @@ try {
 	await editor.locator("[data-browse-backgrounds]").click();
 	const library = page.getByRole("dialog", { name: "Background library" });
 	await library.locator("[data-library-item]").first().waitFor();
-	if (ownerPack) {
-		assert.equal(await library.locator("[data-library-item]").count(), 22);
+	{
+		assert.equal(await library.locator("[data-library-item]").count(), 20);
 		await capture(page, "background-library");
 		const gta = savedBackground === "gta-12";
 		await library

@@ -8,7 +8,7 @@ Netlify builds only `marketing-dist` from the reviewed main branch. The [Windows
 
 ## Private installer test
 
-The existing code-protected download at [download.vodloot.com](https://download.vodloot.com/) is for the founder alone. The current window closes at **03:50:55 UTC on 30 December 2026**. A new browser session can use the same code until then. Use the [desktop checklist](../DESKTOP-BETA.md) and the matching version of each file. After the window, verify the shutdown record, absence of all download services, sockets, firewall exceptions and payloads, then confirm the private issuer and both monitoring timers are healthy. Keep the account rehearsal closed until these checks pass.
+The existing code-protected download at [download.vodloot.com](https://download.vodloot.com/) is for the founder alone. The current window closes at **03:50:55 UTC on 30 December 2026**. A new browser session can use the same code until then. Check for **20 backgrounds** next to the 0.2.6 version. Use the [desktop checklist](../DESKTOP-BETA.md) and the matching version of each file. After the window, verify the shutdown record, absence of all download services, sockets, firewall exceptions and payloads, then confirm the private issuer and both monitoring timers are healthy. Keep the account rehearsal closed until these checks pass.
 
 ## Account service and invitations
 

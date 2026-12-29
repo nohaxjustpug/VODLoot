@@ -8,7 +8,7 @@
 
 - [x] Verify that the four-step tour and offline gallery contain no private dashboard material. Check both packaged renderers.
 - [x] Validate both 0.2.6 owner installers and the updated page against the same code and window. Verify the tester journey on loopback with synthetic accounts.
-- [x] Switch the private download and verify both live files, access controls and health. Build a separate pair with the standard library and check both files in a local tester session.
+- [x] Switch the private download and verify both live files, access controls and health. Use the same 20-video library in both candidates and verify both files in a local tester session.
 - [ ] Verify clean Windows and Mac installations, protected downloads for both standard builds and the account handoff. Follow [tester release steps](TESTER-LINKS.md).
 
 ## Desktop 0.2.5 · Export compatibility and first run
@@ -29,7 +29,7 @@
 
 - [x] Add on-device queuing, Fast and Detailed speech, and check the 0.2.3 owner download on both platforms.
 - [x] Restore original file links on desktop, remove projects by confirmation, add portrait and split MP4 editing and timed captions.
-- [x] Replace generated backgrounds with reviewed [footage and permissions](SHORT-FORM.md). Include credit and test the ShareAlike check and silent lower track.
+- [x] Replace generated backgrounds with reviewed [footage and permissions](SHORT-FORM.md). Use the founder-approved library and test the silent lower track.
 - [ ] Continue sourcing actual parkour, ball runs and vehicle stunts with explicit commercial library and export rights. Review any founder-provided files before inclusion.
 - [ ] Check the 0.2.4 editor on clean target hardware. Measure Fast and Detailed with the same authorized long Windows recording and check transcription quality. Use the 0.2.4 pair only for the existing owner window.
 - [ ] Verify closure, then run the [owner activation rehearsal](deploy/README.md). Keep release approval separate.

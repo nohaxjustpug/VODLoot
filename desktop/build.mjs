@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, X509Certificate } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { FuseV1Options as F, FuseVersion, flipFuses } from "@electron/fuses";
@@ -15,12 +15,12 @@ const qa = process.argv.includes("--qa");
 const licensed =
 	process.env.VODLOOT_LICENSED === "1" || process.argv.includes("--licensed");
 const beta = process.argv.includes("--beta");
-const includeOwner = process.argv.includes("--owner-footage");
-assert(
-	!includeOwner || (licensed && (beta || qa)),
-	"Owner footage needs an explicit private build",
-);
-const pack = includeOwner ? ownerFootage() : undefined;
+// A release without the reviewed library is incomplete. Keep source-only
+// previews usable with personal uploads when the media is not installed.
+const pack =
+	beta || qa || existsSync(".tools/starter-024/choices.json")
+		? ownerFootage()
+		: undefined;
 const clipDefine = {
 	__VODLOOT_OWNER_CLIPS__: JSON.stringify(pack?.clips ?? []),
 };
@@ -152,14 +152,6 @@ try {
 	});
 	const reelDir = join(engine, "dist", "backgrounds");
 	await mkdir(reelDir);
-	for (const file of [
-		"drop.jpg",
-		"garden.jpg",
-		"drop.mp4",
-		"garden.mp4",
-		"CREDITS.txt",
-	])
-		await copyFile(join("desktop", "backgrounds", file), join(reelDir, file));
 	if (pack) {
 		for (const clip of pack.clips) {
 			for (const ext of ["jpg", "mp4"]) {
@@ -167,7 +159,10 @@ try {
 				await copyFile(join(pack.folder, name), join(reelDir, name));
 			}
 		}
-		console.log("Included private preview backgrounds", pack.clips.length);
+		console.log(
+			"Included Mega Ramp and Parkour backgrounds",
+			pack.clips.length,
+		);
 	}
 	const { metafile } = await bundle({
 		metafile: true,

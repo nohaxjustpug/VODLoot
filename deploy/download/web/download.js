@@ -80,7 +80,7 @@ function choose(id) {
 	link.download = active.name;
 	link.querySelector("span").textContent = `Download for ${option.label}`;
 	get("meta").textContent =
-		"v0.2.6 · " +
+		"v0.2.6 · 20 backgrounds · " +
 		(id === "mac" ? "DMG" : "EXE") +
 		" · " +
 		Math.round(active.bytes / 1000000) +

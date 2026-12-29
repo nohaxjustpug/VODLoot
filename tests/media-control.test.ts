@@ -5,7 +5,7 @@ import { mediaControl } from "../desktop/media-control.mjs";
 
 const style = {
 	layout: "split",
-	background: "garden",
+	background: "file",
 	offset: 52,
 	captions: "ink",
 	accent: "#77f3cc",

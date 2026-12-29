@@ -7,8 +7,8 @@
     "node": ">=24.12.0 <25"
   },
   "scripts": {
-    "build:owner:mac": "node desktop/build.mjs --licensed --beta --owner-footage && node desktop/mac-candidate.mjs",
-    "build:owner:windows": "node desktop/build.mjs --licensed --beta --windows --owner-footage && node desktop/windows-candidate.mjs",
+    "build:owner:mac": "npm run build:mac",
+    "build:owner:windows": "npm run build:windows",
     "setup:mac": "bash desktop/mac-speech.sh",
     "build:mac": "node desktop/build.mjs --licensed --beta && node desktop/mac-candidate.mjs",
     "test:mac": "node desktop/mac-candidate.mjs --test",

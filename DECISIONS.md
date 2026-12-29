@@ -1,5 +1,11 @@
 # Decisions
 
+## Standard library revision · 29 December 2026
+
+The founder confirmed that VODLoot may use the 20 supplied clips and requested that they replace Drop and Garden across both releases and the preview. This supersedes the earlier two-library plan. Use one approved set of 16 Mega Ramp and four Parkour choices. Keep custom videos local and preserve existing projects. Do not add the raw recordings or pack to GitHub. The source of the permission statement is the founder. Retain the underlying terms separately.
+
+Keep 0.2.6 as requested. Replace the release digests and label the corrected download with “20 backgrounds” so that duplicate filenames can be distinguished. The earlier two-video and 22-video pairs are retired. The temporary code is still for founder testing only.
+
 ## Separate owner and tester deliveries · 29 December 2026
 
 The founder approved syncing source, publishing the marketing changes and switching the private download to Mac and Windows 0.2.6 within the existing window. Keep the app tour focused on editing. Omit the dashboard image entirely from the offline review. The public repository may contain only redistributable assets, reusable code and non-sensitive documentation. Keep machine-specific operations, credentials, footage supplied for private testing and generated installers off GitHub. Use the standard library for both tester packages. A tester application records interest. Only an approved single-use invitation can grant complimentary Pro.

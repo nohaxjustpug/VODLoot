@@ -2,7 +2,7 @@
 
 **Private 0.2.6 owner build.** The [quick tour and export guide](SHORT-FORM.md) covers first use, QuickTime, quality, frame rate and output size. Check the selection on the playback bar and the active sequence row. Confirm the tour appears on the first empty Radar, then use Settings to replay it. Check a MOV sequence and the default MP4 clip in an independent player.
 
-**0.2.6 owner review.** This private pair includes the [22-video library, custom backgrounds, saved links, project deletion and captions](SHORT-FORM.md). Keep the installers, download code and any edits using the supplied footage private. Check [current verification](STATUS.md) before downloading. Tester distribution is closed.
+**0.2.6 owner review.** This private pair includes the [20-video library, custom backgrounds, saved links, project deletion and captions](SHORT-FORM.md). Keep the founder’s download code private. The same video library is included in tester candidates. Check [current verification](STATUS.md) before downloading. Tester distribution is closed.
 
 **29 December 2026 · Internal qualification for 0.2.6.** The owner can [test the two downloads](#first-pass-on-a-clean-computer) during the approved private window. General account access, tester invitations and payments remain closed. Both platforms still need checks on clean computers with normal browser and operating system protections.
 
@@ -48,8 +48,8 @@ Check the following against the independently retained release record before any
 
 | Candidate | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `VODLoot Mac 0.2.6/VODLoot-0.2.6-arm64.dmg` | 459657843 | `15abcbeac206c88d8b6a5bc0aa633b89d136ef416f617768bd98184643b5f9d4` |
-| `VODLoot Windows 0.2.6/VODLoot-0.2.6-x64.exe` | 437538952 | `c022cb02575d1f85184db6de21d9d1e3edd8eb25296213e1ba2d1159878fc00d` |
+| `VODLoot Mac 0.2.6/VODLoot-0.2.6-arm64.dmg` | 435914326 | `bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa` |
+| `VODLoot Windows 0.2.6/VODLoot-0.2.6-x64.exe` | 413498635 | `c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf` |
 
 - **Mac.** Run `npm run test:mac` from the release checkout to inspect the candidate, verify its manifest, rehearse a local browser transfer, mount the image and check a temporary copy. This does not launch the downloaded app. Use a separate clean Apple silicon Mac and a standard user profile for the real internet download. Test the minimum macOS version before claiming compatibility. Check Finder layout, Applications shortcut, launch, integrated traffic lights, dragging, full screen, keyboard shortcuts, relaunch and removal. Keep the private workspace at `~/Library/Application Support/VODLoot Beta/Workspace` intact. The older Preview, License Test and InterServer images are founder-only builds with separate profiles.
 - **Windows.** Follow [the PC checks](WINDOWS-BETA.md#first-run-on-a-controlled-pc). Inspect installation, scaling, controls, speech, profile permissions, relaunch, uninstall and reinstall on an actual Windows 11 x64 PC. Browser layout previews and payload inspection cannot substitute for these checks.
@@ -87,7 +87,7 @@ npm run build:windows
 npm run build:mac
 ```
 
-The current checkout builds locally into `VODLoot Windows 0.2.6` and `VODLoot Mac 0.2.6`. The ordinary build commands above include the two reviewed backgrounds. Only the owner commands in [the media guide](SHORT-FORM.md) include the 20 private clips. The pins in this document apply only to the owner pair. Never substitute another build under the same hash. Each builder requires a fresh output directory for a new version. Keep both folders outside version control. Use the following checks with existing candidates.
+The current checkout builds locally into `VODLoot Windows 0.2.6` and `VODLoot Mac 0.2.6`. Prepare the [20-video library](SHORT-FORM.md#prepare-the-desktop-library) before either release build. Match the checksums below for the revised pair. The download page identifies this revision with **20 backgrounds**. Never substitute another build under the same hash. Each builder requires a fresh output directory for a new version. Keep both folders outside version control. Use the following checks with existing candidates.
 
 ```sh
 npm run test:windows

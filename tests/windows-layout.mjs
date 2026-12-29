@@ -1,7 +1,6 @@
 // Browser check of the packaged Windows renderer. The app's native controls,
 // file picker and actual OS behavior still require a Windows acceptance run.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,10 +16,6 @@ assert(
 	"Pass the absolute packaged resources/engine/dist directory.",
 );
 const origin = "https://desktop.invalid";
-const owner =
-	process.env.VODLOOT_TEST_STARTERS === undefined
-		? existsSync(join(root, "backgrounds/gta-01.mp4"))
-		: process.env.VODLOOT_TEST_STARTERS === "1";
 const browser = await chromium.launch(
 	process.env.CHROME_PATH
 		? { executablePath: process.env.CHROME_PATH }
@@ -70,9 +65,7 @@ try {
 			if (url.origin === origin) {
 				if (req.method() === "GET") {
 					if (
-						/^\/backgrounds\/(?:drop|garden|gta-\d{2}|extra-\d{2})\.(?:jpg|mp4)$/.test(
-							path,
-						)
+						/^\/backgrounds\/(?:gta-\d{2}|extra-\d{2})\.(?:jpg|mp4)$/.test(path)
 					) {
 						const file = join(root, path.slice(1));
 						if (path.endsWith(".jpg")) return route.fulfill({ path: file });
@@ -181,15 +174,15 @@ try {
 		const library = page.getByRole("dialog", { name: "Background library" });
 		await library.waitFor();
 		const items = library.locator("[data-library-item]:visible");
-		assert.equal(await items.count(), owner ? 22 : 2);
-		if (owner) {
+		assert.equal(await items.count(), 20);
+		{
 			const search = library.getByRole("searchbox");
 			await search.fill("GTA");
 			assert.equal(await items.count(), 16);
 			await search.fill("Minecraft");
 			assert.equal(await items.count(), 4);
 		}
-		const choice = owner ? "extra-02" : "drop";
+		const choice = "extra-02";
 		await library.locator(`[data-library-item="${choice}"]`).click();
 		await library.locator("[data-library-use]:enabled").waitFor();
 		assert(

@@ -199,11 +199,8 @@ export function openBackgroundPicker(
 		}
 		find("h3").textContent = clip.title;
 		find("[data-library-category]").textContent = clip.category;
-		find("[data-library-note]").textContent = clip.ownerOnly
-			? "Owner preview only. Keep footage and edits private."
-			: clip.id === "garden"
-				? "Credit required. Share edits under CC BY-SA 4.0."
-				: "Credit required. Copy it from Format before sharing.";
+		find("[data-library-note]").textContent =
+			"This video loops silently below your clip.";
 		use.disabled = seek.disabled = true;
 		status.textContent = "Loading preview…";
 		video.pause();

@@ -1,7 +1,7 @@
+import { defaultBackground } from "./background-library.ts";
 import type { CutRange } from "./cut-draft.ts";
 import type { LocalVideo } from "./desktop-media.ts";
 import type { Segment } from "./engine.ts";
-import { footage } from "./footage.ts";
 import { maxRecordingBytes } from "./recording-limits.ts";
 
 export type ShortSettings = {
@@ -181,39 +181,6 @@ function caption(
 	ctx.restore();
 }
 
-// Keep attribution attached even when a platform drops file metadata.
-function drawCredit(
-	ctx: Context,
-	name: keyof typeof footage,
-	w: number,
-	h: number,
-) {
-	const item = footage[name];
-	const lines = [
-		`${item.title}  ·  ${item.author}`,
-		item.source.slice(8),
-		(name === "garden" ? "Adaptation " : "Footage ") +
-			item.license +
-			"  ·  " +
-			item.terms.slice(8) +
-			"  ·  Edited, muted & looped",
-	];
-	const unit = w / 1080;
-	const shade = ctx.createLinearGradient(0, h - 133 * unit, 0, h);
-	shade.addColorStop(0, "rgba(5,4,10,0)");
-	shade.addColorStop(0.4, "rgba(5,4,10,0.74)");
-	shade.addColorStop(1, "rgba(5,4,10,0.9)");
-	ctx.fillStyle = shade;
-	ctx.fillRect(0, h - 133 * unit, w, 133 * unit);
-	ctx.fillStyle = "#fff";
-	ctx.textAlign = "left";
-	ctx.textBaseline = "middle";
-	for (const [i, text] of lines.entries()) {
-		ctx.font = `${(i === 0 ? "600 " : "400 ") + 22 * unit}px system-ui, sans-serif`;
-		ctx.fillText(text, 28 * unit, h - (78 - 26 * i) * unit, w - 56 * unit);
-	}
-}
-
 function cover(
 	ctx: Context,
 	video: HTMLVideoElement,
@@ -279,7 +246,7 @@ export function createShortRenderer(
 	const lookup = captionTrack(segments);
 	let settings: ShortSettings = {
 		layout: "source",
-		background: "drop",
+		background: defaultBackground,
 		captions: "off",
 		accent: "#b69bff",
 	};
@@ -389,12 +356,6 @@ export function createShortRenderer(
 				ctx.fillStyle = "#19191f";
 				ctx.fillRect(0, 0, w, h - top);
 			}
-			if (
-				(settings.background === "drop" || settings.background === "garden") &&
-				background &&
-				background.readyState >= 2
-			)
-				drawCredit(ctx, settings.background, w, h - top);
 			ctx.restore();
 		}
 		caption(ctx, settings, lookup(time, settings.captions, piece));
@@ -552,6 +513,7 @@ export function createShortRenderer(
 		styled,
 		sync,
 		attach,
+		hasLocalVideo: () => !!localBackground,
 		set(next: ShortSettings) {
 			settings = {
 				...next,

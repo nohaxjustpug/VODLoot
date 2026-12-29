@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// Opt-in only. The private cut sheet also contains original file names and
-// edit points. Whitelist the four fields that can travel with the owner copy.
+// The cut sheet also contains original filenames and edit points.
+// Allow only the four fields needed by the desktop editor.
 export function ownerFootage(dir = resolve(".tools/starter-024")) {
 	const folder = join(dir, "footage");
 	const selections = JSON.parse(
@@ -16,7 +16,7 @@ export function reviewSelections(selections, folder) {
 	let bytes = 0;
 	assert(
 		Array.isArray(selections) && selections.length === 20,
-		"Expected the complete private pack",
+		"Expected all 20 background videos",
 	);
 	const clips = selections.map(({ id, title, category, seconds }) => {
 		assert(
@@ -45,7 +45,7 @@ export function reviewSelections(selections, folder) {
 					file.nlink === 1 &&
 					realpathSync(path) === path &&
 					file.size > 0,
-				"Invalid private clip asset",
+				"Invalid background asset",
 			);
 			bytes += file.size;
 		}
@@ -54,12 +54,11 @@ export function reviewSelections(selections, folder) {
 			title,
 			category,
 			seconds: Math.round(seconds),
-			ownerOnly: true,
 		};
 	});
 	assert(
 		bytes <= 176 * 1024 * 1024,
-		"Keep the private installer within its size limit",
+		"Keep the installer within its size limit",
 	);
 	return clips;
 }

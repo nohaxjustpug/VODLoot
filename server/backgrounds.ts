@@ -2,24 +2,32 @@ import { createReadStream, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { pipeline } from "node:stream";
-import { backgrounds } from "../src/background-library.ts";
+import { type Background, backgrounds } from "../src/background-library.ts";
 import { byteRange } from "./byte-range.ts";
 
-const files = new Map<string, string>();
-for (const name of [
-	"CREDITS.txt",
-	...backgrounds.flatMap(({ id }) => [`${id}.jpg`, `${id}.mp4`]),
-])
-	files.set(`/backgrounds/${name}`, name);
+export function createBackgroundServer(clips: readonly Background[]) {
+	const files = new Map<string, string>();
+	for (const { id } of clips) {
+		if (!/^(?:gta-(?:0[1-9]|1[0-6])|extra-0[1-4])$/.test(id))
+			throw Error("Invalid background ID");
+		for (const ext of ["jpg", "mp4"]) {
+			const name = `${id}.${ext}`;
+			files.set(`/backgrounds/${name}`, name);
+		}
+	}
+	return (root: string, req: IncomingMessage, res: ServerResponse) =>
+		streamBackground(root, files.get(req.url ?? ""), req, res);
+}
+export const serveBackground = createBackgroundServer(backgrounds);
 
 // Only bundled assets are served here. User videos require the device session
 // and a saved project link. Stream ranges so a seek never loads both loops.
-export function serveBackground(
+function streamBackground(
 	root: string,
+	name: string | undefined,
 	req: IncomingMessage,
 	res: ServerResponse,
 ) {
-	const name = files.get(req.url ?? "");
 	if (!name || (req.method !== "GET" && req.method !== "HEAD")) {
 		res.writeHead(404).end();
 		return;
@@ -41,11 +49,7 @@ export function serveBackground(
 	const [start, end] = span;
 	const partial = req.headers.range !== undefined;
 	res.writeHead(partial ? 206 : 200, {
-		"Content-Type": name.endsWith(".mp4")
-			? "video/mp4"
-			: name.endsWith(".jpg")
-				? "image/jpeg"
-				: "text/plain; charset=utf-8",
+		"Content-Type": name.endsWith(".mp4") ? "video/mp4" : "image/jpeg",
 		"Content-Length": end - start + 1,
 		"Accept-Ranges": "bytes",
 		"Cache-Control": "private, no-cache",

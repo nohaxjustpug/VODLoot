@@ -2,7 +2,7 @@
 
 **Private 0.2.6 owner build.** The [quick tour and export guide](../SHORT-FORM.md) covers first use, QuickTime, quality, frame rate and output size. Check the selection on the playback bar and the active sequence row. Confirm the tour appears on the first empty Radar, then use Settings to replay it. Check a MOV sequence and the default MP4 clip in an independent player.
 
-For the Mac and Windows 0.2.6 builds, follow the [editor guide](../SHORT-FORM.md). Standard builds contain two reviewed videos with posters and credits. The owner builds use an explicit private option to include 20 additional silent videos and matching posters. Keep them out of tester distribution. The marketing build and account service do not serve the library.
+For the Mac and Windows 0.2.6 builds, follow the [editor guide](../SHORT-FORM.md). Mac and Windows builds require the same 16 Mega Ramp and four Parkour videos and their thumbnails. Keep source recordings and the preparation list outside Git. The marketing build and account service do not serve the library.
 
 Start with the [Mac and Windows tester guide](../DESKTOP-BETA.md) for the two private 0.2.6 candidates. Both support the same browser-based invitation and app license flow. Only administrators perform server maintenance in Terminal. A clean internet installation on Mac and a native Windows PC test are still required. Use only the approved [owner download window](../deploy/README.md). Invitations remain closed.
 

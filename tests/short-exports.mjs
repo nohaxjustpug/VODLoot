@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
-import { serveBackground } from "../server/backgrounds.ts";
+import { ownerFootage } from "../desktop/owner-footage.mjs";
+import { createBackgroundServer } from "../server/backgrounds.ts";
 
-const root = fileURLToPath(new URL("../desktop/backgrounds", import.meta.url));
+const { clips, folder: root } = ownerFootage();
+const serveBackground = createBackgroundServer(clips);
 
 // Original test card: red/320 Hz, green/530 Hz, blue/790 Hz, two seconds each.
 // Use blue then red as the foreground, the full card as the independent loop.
@@ -24,6 +26,7 @@ document.querySelector("button").onclick = () => openCutEditor({
 </script>`;
 const server = await createServer({
 	configFile: false,
+	define: { __VODLOOT_OWNER_CLIPS__: JSON.stringify(clips) },
 	publicDir: false,
 	logLevel: "error",
 	server: { host: "127.0.0.1", port: 0 },
@@ -237,8 +240,8 @@ try {
 	await field("[data-add]").click();
 	await field("[data-style-mode]").click();
 	await field('[data-layout="split"]').click();
-	await field('[data-current="drop"]').waitFor();
-	assert.equal(await field("[data-short-offset]").inputValue(), "64");
+	await field('[data-current="gta-01"]').waitFor();
+	assert.equal(await field("[data-short-offset]").inputValue(), "0");
 	await field("[data-caption-mode]").click();
 	await field('[data-captions="pop"]').click();
 	await field('[data-accent="#ffdf57"]').click();
@@ -287,7 +290,7 @@ try {
 			);
 		return samples;
 	}
-	const [first, next, gap] = await checkBackground("drop");
+	const [first, next, gap] = await checkBackground("gta-01");
 	assert.ok(first.accent > 1000 && next.accent > 1000, "Missing Pop captions");
 	assert.ok(
 		next.highlightX > first.highlightX + 60,
@@ -298,28 +301,55 @@ try {
 	await field("[data-style-mode]").click();
 	await field("[data-browse-backgrounds]").click();
 	const library = page.getByRole("dialog", { name: "Background library" });
-	await library.locator('[data-library-item="garden"]').click();
+	assert.equal(await library.locator("[data-library-item]").count(), 20);
+	assert.equal(
+		await library
+			.locator('[data-library-item="garden"], [data-library-item="drop"]')
+			.count(),
+		0,
+	);
+	for (const { id, seconds } of clips) {
+		const item = library.locator(`[data-library-item="${id}"]`);
+		await item.click();
+		await item.locator("img").evaluate((image) => image.decode());
+		await library.locator("[data-library-use]:enabled").waitFor();
+		await page.waitForFunction(
+			(name) => {
+				const video = document.querySelector(".background-picker[open] video");
+				return (
+					video?.currentSrc.endsWith(`/${name}.mp4`) &&
+					video.muted &&
+					video.readyState >= 2 &&
+					video.videoWidth > 0
+				);
+			},
+			id,
+			{ timeout: 8000 },
+		);
+		const length = await library
+			.locator("video")
+			.evaluate((video) => video.duration);
+		assert.ok(Math.abs(length - seconds) < 1, `Unexpected duration for ${id}`);
+	}
+	console.log("PASS all 20 video previews, durations and thumbnail decodes");
+	await library.locator('[data-library-item="extra-03"]').click();
 	await page.keyboard.press("Escape");
 	await library.waitFor({ state: "detached" });
 	assert.equal(
 		await field("[data-browse-backgrounds]").getAttribute("data-current"),
-		"drop",
+		"gta-01",
 	);
 	await field("[data-browse-backgrounds]").click();
-	await library.locator("[data-library-search]").fill("garden");
-	await library.locator('[data-library-item="garden"]').click();
+	await library.locator("[data-library-search]").fill("minecraft");
+	assert.equal(await library.locator("[data-library-item]:visible").count(), 4);
+	await library.locator('[data-library-item="extra-03"]').click();
 	await library.locator("[data-library-use]").click();
-	assert.equal(await field("[data-short-offset]").inputValue(), "48");
-	const consent = field("[data-share-alike]");
-	await consent.waitFor();
-	assert.equal(await consent.isChecked(), false);
-	await field("[data-single]").click();
-	await field("[data-export-stage]")
-		.filter({ hasText: "ShareAlike" })
-		.waitFor();
-	assert.equal(downloads.length, 1, "Garden exported without acknowledgment");
-	await consent.check();
-	await checkBackground("garden");
+	assert.equal(await field("[data-short-offset]").inputValue(), "0");
+	assert.equal(
+		await field("[data-clip-title]").textContent(),
+		clips.find((clip) => clip.id === "extra-03").title,
+	);
+	await checkBackground("extra-03");
 
 	await field("[data-browse-backgrounds]").click();
 	await library.locator("[data-library-file]").click();
@@ -370,7 +400,7 @@ try {
 	]);
 	assert.deepEqual(errors, []);
 	console.log(
-		"PASS decoded short MP4s with timed captions, Drop and Garden motion, ShareAlike confirmation, continuous custom background, source-only audio and mute restoration",
+		"PASS decoded short MP4s with timed captions, Mega Ramp and Parkour motion, continuous custom background, source-only audio and mute restoration",
 	);
 } finally {
 	await browser?.close();

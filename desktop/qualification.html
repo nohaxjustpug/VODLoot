@@ -128,16 +128,16 @@ header {margin:20px auto 32px}
 "use strict";
 const versions = {
   mac: {
-    name:"VODLoot-0.2.6-arm64.dmg", bytes:459657843,
-    sha256:"15abcbeac206c88d8b6a5bc0aa633b89d136ef416f617768bd98184643b5f9d4",
+    name:"VODLoot-0.2.6-arm64.dmg", bytes:435914326,
+    sha256:"bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa",
     requirements:"Apple silicon with macOS 14 or later. Use a private APFS profile. Your Mac login protects the encrypted workspace. FileVault is recommended. This build has an ad hoc signature and lacks Apple notarization.",
     install:"Drag VODLoot to Applications, eject the disk image and open from Applications.",
     remove:"Quit VODLoot. Move VODLoot from Applications to the Trash. Keep the saved workspace intact.",
     controls:"Check the integrated window controls, dragging, full screen, menus and keyboard navigation."
   },
   windows: {
-    name:"VODLoot-0.2.6-x64.exe", bytes:437538952,
-    sha256:"c022cb02575d1f85184db6de21d9d1e3edd8eb25296213e1ba2d1159878fc00d",
+    name:"VODLoot-0.2.6-x64.exe", bytes:413498635,
+    sha256:"c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf",
     requirements:"Windows 11 x64 on Intel or AMD. Use a private NTFS profile. Your Windows login protects the encrypted workspace. Device Encryption or BitLocker is recommended. Setup is unsigned.",
     install:"Run Setup under your standard account and launch VODLoot Beta from Start.",
     remove:"Quit VODLoot. Reopen Setup, choose Uninstall and confirm. You can also remove VODLoot Beta in Settings → Apps → Installed apps. Keep the saved workspace intact.",
@@ -163,7 +163,7 @@ const steps = trial ? [
 ] : [
  ["Access",[
    ["computer","Use a clean standard account on a supported computer. Plan for 4 GiB free after installation, plus media and export space."],
-   ["grant","Use a private one-time link with the invited address. Confirm Tester · Free Pro without a card or access to the owner dashboard."],
+   ["grant","Use a private one-time link with the invited address. Confirm Tester · Free Pro without a card."],
    ["download","Download through the approved account site in a normal browser. Check that no warnings appear and verify the file in Desktop."],
  ]],
  ["Installation",[

@@ -4,12 +4,12 @@
 
 ## Standard candidates for internal qualification
 
-The owner and standard packages use identical filenames. Verify the specific release by its full hash. Only the following two standard candidates contain the reviewed Drop and Garden library without the additional 20 private recordings. Neither file is hosted for testers. Separate local packaging, installer extraction and browser download checks passed. On the release Mac the reviewed files, test report and checksums are under the ignored tester026 folder.
+The founder confirmed permission to include the 20 supplied videos on Windows and Mac. Both refreshed 0.2.6 packages include 16 Mega Ramp and four Parkour choices. Match the full hash before use. Older builds with the same filenames contained either 22 videos or two. They are retired. Only the temporary founder download is online. No installer is hosted for testers yet.
 
 | Standard installer | Bytes | SHA-256 |
 | --- | ---: | --- |
-| VODLoot-0.2.6-x64.exe | 292325386 | `3e7bd5f767e77d3b74f50b881888540aaeb98e79d013121f1671634143029378` |
-| VODLoot-0.2.6-arm64.dmg | 316075833 | `135c3cc503146657d94348638728533cde97c4305eaeedc73058e39b28482a01` |
+| VODLoot-0.2.6-x64.exe | 413498635 | `c33ff2d9e3dc60f79b8c779acb755218143c5b3e2b654baaa7e013b5085382bf` |
+| VODLoot-0.2.6-arm64.dmg | 435914326 | `bc3ba9238863c396e657d558338211474c76a987636b6efb3743ba1122013faa` |
 
 Windows remains unsigned. The Mac app has an ad hoc signature and lacks notarization. Stop on a browser or system block. Keep protections enabled. This release needs a clean-machine check for each platform.
 
@@ -29,7 +29,7 @@ For the [browser walkthrough](deploy/test-tester-journey.mjs), use the prepared 
 ## Before creating a real invitation
 
 - [ ] Confirm [private delivery has shut down](deploy/README.md) and complete the owner sign-in and device test. The `serve-accounts` rehearsal keeps enrollment closed.
-- [x] Use separate standard builds from `npm run build:windows` and `npm run build:mac` in a clean release workspace. Preserve the private candidates. Confirm only Drop and Garden ship with the [standard library](SHORT-FORM.md) and check their credits. Exclude the 20 private videos. Review the actual version, sizes, hashes and issuer identity for both files. Use the new manifests in place of older filenames in example commands.
+- [x] Prepare the [standard pack](SHORT-FORM.md), build both platforms and verify each of the 20 videos and matching posters in both packages. Keep the five source recordings and cut sheet off public hosting.
 - [ ] Complete [clean Windows and Mac checks](DESKTOP-BETA.md#internal-qualification). Stop for any browser or OS security warning. The owner builds have no Windows publisher signature or Apple notarization.
 - [ ] Obtain approval for the [paired hosting procedure](deploy/README.md) and a founder-controlled tester rehearsal. Verify the live `serve-hosted` service against both approved manifests. Confirm a current, independently restorable off-host backup, working monitoring, `ownerBound`, `diskReady`, `recentRestore` and billing off. Keep public owner access and server media processing closed.
 - [ ] Rehearse the steps below with a new founder-controlled address. Confirm each installer downloads only with access. Test one linked device at a time, switching platforms before revocation. Confirm Intel Lite, relaunch, refresh and withdrawal. Record the UTC time, versions, platforms and outcomes without email addresses, links, codes or account data.
