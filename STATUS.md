@@ -1,4 +1,12 @@
-# VODLoot readiness decision · 29 December 2026
+# VODLoot readiness decision · 30 December 2026
+
+## Search visibility · Marketing only
+
+The pre-release check found no direct block on crawling the homepage. The project hostname and both forms of the download URL returned 200. The public sitemap used .html addresses. A US search sample for the brand and domain did not show the site. Only Google's [URL Inspection report](https://support.google.com/webmasters/answer/9012289) can confirm its status in Google Search.
+
+The candidate uses a consistent site name, ten canonical URLs and a [guide to clipping a VOD](https://vodloot.com/how-to-clip-a-vod). Both existing application forms retain their original fields. Lint passed with eight informational suggestions. Type checking, production and preview builds and all seven marketing unit checks passed. Of 271 unit tests, 270 passed and the Windows-only permission check was skipped on macOS. Chrome tested 320, 390 and 1280 px layouts, internal links, keyboard navigation, accessibility and simulated submissions. No paid requests, installer changes or account updates are part of this release.
+
+After publication, verify the [sitemap](https://vodloot.com/sitemap.xml), primary host and live form markup. Verify the domain in [Search Console](https://search.google.com/search-console/welcome), submit the sitemap and request indexing for the homepage and guide. Track branded queries separately from stream and podcast queries. No traffic or ranking gains have been measured.
 
 ## 0.2.7 · Protected desktop release and recovery · 29 December 2026
 

@@ -8,14 +8,15 @@ import { parseTranscript, SAMPLE } from "../src/engine.ts";
 
 const pages = [
 	"/",
-	"/pricing.html",
-	"/download.html",
-	"/testers.html",
-	"/affiliates.html",
-	"/support.html",
-	"/terms.html",
-	"/privacy.html",
-	"/billing.html",
+	"/how-to-clip-a-vod",
+	"/pricing",
+	"/download",
+	"/testers",
+	"/affiliates",
+	"/support",
+	"/terms",
+	"/privacy",
+	"/billing",
 ];
 
 const files = publicFiles();
@@ -115,7 +116,7 @@ try {
 			assert.equal(await response.headerValue("set-cookie"), null);
 			assert.equal(await page.locator("h1").count(), 1, path);
 			assert.ok((await page.title()).trim(), path);
-			await inspect(path === "/" ? "home" : path.slice(1, -5), width);
+			await inspect(path === "/" ? "home" : path.slice(1), width);
 			targets.set(
 				path,
 				await page.locator("[id]").evaluateAll((els) => els.map((el) => el.id)),
@@ -127,10 +128,10 @@ try {
 				if (target.origin === base && target.protocol === "http:")
 					links.add(href);
 			}
-			if (["/testers.html", "/affiliates.html"].includes(path)) {
+			if (["/testers", "/affiliates"].includes(path)) {
 				await page.locator("#email").fill("sample@example.org");
 				await page.locator("select").selectOption({ index: 1 });
-				if (path === "/testers.html") {
+				if (path === "/testers") {
 					await page.locator("#windows").check();
 					await page.locator("[name=windows]").check();
 				}
@@ -141,12 +142,12 @@ try {
 					/Nothing was sent/,
 				);
 			}
-			if (path === "/download.html") {
+			if (path === "/download") {
 				assert.equal(
 					await page
 						.locator("#windows .download-copy .primary")
 						.getAttribute("href"),
-					"/testers.html#windows",
+					"/testers#windows",
 				);
 				assert.ok(
 					await page
@@ -173,7 +174,7 @@ try {
 				assert.equal(new URL(page.url()).hash, "#mac");
 				assert.equal(
 					await page.locator("#mac .primary").getAttribute("href"),
-					"/testers.html#mac",
+					"/testers#mac",
 				);
 				assert.ok(
 					await page
@@ -216,7 +217,7 @@ try {
 			]);
 			assert.equal(
 				await membership.locator("a").getAttribute("href"),
-				"/pricing.html",
+				"/pricing",
 			);
 			assert.equal(await membership.locator("button").count(), 0);
 			assert.ok(
@@ -285,13 +286,13 @@ try {
 			);
 	}
 	for (const path of pages.slice(1)) {
-		const clean = path.slice(0, -5);
-		for (const suffix of ["", "/", "?source=demo"]) {
+		const clean = path;
+		for (const suffix of [".html", "/", "?source=demo"]) {
 			const response = await fetch(base + clean + suffix, {
 				redirect: "manual",
 			});
 			assert.equal(response.status, 200, clean);
-			assert.equal(await response.text(), files.get(path.slice(1)));
+			assert.equal(await response.text(), files.get(`${path.slice(1)}.html`));
 		}
 	}
 	for (const path of [
@@ -351,10 +352,10 @@ try {
 				.locator(
 					program === "testers"
 						? ".lead a.primary"
-						: "header nav a[href='/affiliates.html']",
+						: "header nav a[href='/affiliates']",
 				)
 				.click();
-			assert.equal(page.url(), `${base}/${path}`);
+			assert.equal(page.url(), `${base}/${program}`);
 			await inspect(`published-${program}`, width);
 			if (program === "testers") {
 				const check = page.locator(".compat summary");
@@ -452,7 +453,7 @@ try {
 				data.get("focus"),
 				program === "testers" ? "Gaming & streams" : "YouTube",
 			);
-			assert.equal(page.url(), `${base}/${path}`);
+			assert.equal(page.url(), `${base}/${program}`);
 			await inspect(`sent-${program}`, width);
 		}
 	}
@@ -498,8 +499,8 @@ try {
 		await page.setViewportSize({ width, height: 830 });
 		await page.goto(base);
 		await settleNavigation();
-		await page.locator("header nav a[href='/download.html']").click();
-		assert.equal(page.url(), `${base}/download.html`);
+		await page.locator("header nav a[href='/download']").click();
+		assert.equal(page.url(), `${base}/download`);
 		assert.equal(
 			await page
 				.locator("#windows .download-copy .primary")

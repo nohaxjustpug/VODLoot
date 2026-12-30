@@ -417,6 +417,32 @@ blockquote:after {
 	border-top: 1px solid var(--edge);
 	padding-top: 40px;
 }
+.cut-notes {
+	list-style: none;
+	padding: 0;
+	margin: 24px 0;
+	border-block: 1px solid var(--edge);
+}
+.cut-notes li {
+	padding: 18px 0;
+}
+.cut-notes li + li {
+	border-top: 1px solid var(--edge);
+}
+.cut-notes .time {
+	display: inline-block;
+	color: var(--accent);
+	margin-right: 18px;
+}
+.cut-notes p {
+	margin: 8px 0 0;
+}
+.workflow a {
+	display: inline-block;
+	color: var(--accent);
+	padding-block: 12px;
+	text-underline-offset: 4px;
+}
 .guide-body h2 {
 	scroll-margin-top: 32px;
 }

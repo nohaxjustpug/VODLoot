@@ -1,4 +1,5 @@
-import { platforms, systems, platformIcon } from "./platforms.ts";
+import { platformIcon, platforms, systems } from "./platforms.ts";
+
 const programs = {
 	testers: {
 		title: "Test VODLoot",
@@ -82,7 +83,7 @@ export function programPage(name: Program, email?: string) {
 		name === "testers"
 			? `<details class="compat">
 	<summary>Check computer requirements</summary>
-	${systems.map((name) => `<p><strong>${platforms[name].system}</strong> · ${platforms[name].requirements} ${platforms[name].safety} <a href="/download.html#${name}">${platforms[name].label} setup guide</a></p>`).join("")}
+	${systems.map((name) => `<p><strong>${platforms[name].system}</strong> · ${platforms[name].requirements} ${platforms[name].safety} <a href="/download#${name}">${platforms[name].label} setup guide</a></p>`).join("")}
 	<p>Keep at least 4 GiB free after installation, plus room for recordings and exports.</p>
 	</details>`
 			: ""
@@ -107,12 +108,12 @@ export function programPage(name: Program, email?: string) {
 			: ""
 	}
 	<label class="consent"><input type="checkbox" name="consent" value="${p.consent}" required><span>${p.consent}</span></label>
-	<p class="fine">${name === "testers" ? "Use the email you’ll sign up with. " : ""}Reply to opt out at any time. <a href="/privacy.html#interest">How we use your details</a></p>
+	<p class="fine">${name === "testers" ? "Use the email you’ll sign up with. " : ""}Reply to opt out at any time. <a href="/privacy#interest">How we use your details</a></p>
 	<button class="primary" type="submit" disabled>${p.action} <span aria-hidden="true" class="arrow">→</span></button>
 	</form>
 	<p role="status" tabindex="-1" data-done="${p.done}">${email ? "If the form is unavailable, use the email below." : ""}</p>
 	<p class="fine fallback">${fallback}</p>
-	<p class="switch">${p.alternative} <a href="/${p.other}.html">${programs[p.other].title}</a></p></section>
+	<p class="switch">${p.alternative} <a href="/${p.other}">${programs[p.other].title}</a></p></section>
 	</div>`;
 	return { body, title: p.title, description: p.intro };
 }

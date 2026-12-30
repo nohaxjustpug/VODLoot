@@ -1,5 +1,9 @@
 # VODLoot private beta
 
+## Search visibility
+
+Audit public crawl access and branded search results. Align primary URLs, titles, social previews, the sitemap and visible language around stream and podcast highlights. Use the original sample to teach a clipping technique. Keep the existing beta forms and policies intact. Test in an isolated copy of the public site. Publish only with approval, then verify the served pages and check indexing through Google Search Console.
+
 ## Reliability, desktop updates and guided reviews
 
 - [x] Review and sync previously tested owner, licensing, notification and documentation changes. Exclude local deployment material, credentials and media.

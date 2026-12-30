@@ -1,5 +1,9 @@
 # Decisions
 
+## Public search visibility · 30 December 2026
+
+Use https://vodloot.com as the primary host. Keep extensionless links, canonical URLs, social previews and sitemap entries consistent. Keep existing .html bookmarks working. Redirect the default Netlify hostname to the primary domain and exclude branch previews from indexing. Keep the public site free of tracking scripts. Use the actual sample transcript to explain how to choose clip boundaries. The search release preserves the beta and affiliate interest forms. Search Console verification, indexing and ranking are separate checks.
+
 ## Desktop updates and owner recovery · 29 December 2026
 
 Use separate keys for update authenticity, license issuance and dashboard recovery. Only the public update verification key ships in the app. The release signer stays with the owner. Require a linked device with an owner or tester grant, verify the release before and after downloading, and require the user to choose when to open the platform installer. Keep operating system file provenance and security checks intact. The current installer formats and signing status rule out silent replacement through the [standard Electron updater](https://www.electronjs.org/docs/latest/api/auto-updater).

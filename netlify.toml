@@ -5,6 +5,14 @@
   ignore = "sh scripts/skip-marketing-build.sh"
 
 [build.environment]
+  VODLOOT_SITE_ORIGIN = "https://vodloot.com"
   NODE_VERSION = "24.12.0"
   VODLOOT_SUPPORT_EMAIL = "support@vodloot.com"
   VODLOOT_POLICY_DATE = "2026-12-28"
+
+# Consolidate the original project hostname without redirecting branch previews.
+[[redirects]]
+  from = "https://vodloot.netlify.app/*"
+  to = "https://vodloot.com/:splat"
+  status = 301
+  force = true

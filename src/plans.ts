@@ -30,7 +30,7 @@ export const offers = {
 	},
 };
 
-export function planSummary(href?: "/pricing.html" | "#plans") {
+export function planSummary(href?: "/pricing" | "#plans") {
 	const plans = [
 		{ name: "Trial", price: "$0", monthly: trialMonthlyMinutes },
 		offers.starter,

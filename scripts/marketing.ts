@@ -9,6 +9,7 @@ import {
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { type PublicDetails, pages } from "../marketing/pages.ts";
+import { pagePath } from "../marketing/search.ts";
 import { SAMPLE } from "../src/engine.ts";
 
 const mime: Record<string, string> = {
@@ -58,7 +59,9 @@ export function publicDetails(env: NodeJS.ProcessEnv): PublicDetails {
 	const app = env.VODLOOT_PUBLIC_APP;
 	if (app && app !== "https://app.vodloot.com")
 		throw Error("Unexpected public application address.");
-	return { origin, email, reviewed, app: Boolean(app) };
+	const noIndex =
+		env.NETLIFY === "true" && !!env.CONTEXT && env.CONTEXT !== "production";
+	return { origin, email, reviewed, app: Boolean(app), noIndex };
 }
 const headers = {
 	"Content-Security-Policy":
@@ -95,9 +98,10 @@ export function publicFiles(details?: PublicDetails) {
 					.map(([name, value]) => `  ${name}: ${value}\n`)
 					.join(""),
 		);
+		if (details.noIndex) return files;
 		const urls = [...files.keys()]
 			.filter((n) => n.endsWith(".html"))
-			.map((n) => `${details.origin}/${n === "index.html" ? "" : n}`);
+			.map((n) => details.origin + pagePath(n));
 		files.set(
 			"sitemap.xml",
 			`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `<url><loc>${url}</loc></url>`).join("\n")}\n</urlset>\n`,

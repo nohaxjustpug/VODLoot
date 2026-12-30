@@ -21,6 +21,7 @@ test("only labeled sample, public assets and beta copy reach the standalone site
 		"demo.js",
 		"desktop-radar.png",
 		"download.html",
+		"how-to-clip-a-vod.html",
 		"index.html",
 		"interest.js",
 		"motion.js",
@@ -90,8 +91,8 @@ test("review builds require explicit public fields and exclude draft labels and 
 	);
 	assert.match(String(future.get("index.html")), /https:\/\/app.vodloot.com/);
 	assert.match(String(site.get("_headers")), /form-action 'self'/);
-	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 9);
-	assert.equal(site.size, 23);
+	assert.equal(String(site.get("sitemap.xml")).match(/<loc>/g)?.length, 10);
+	assert.equal(site.size, 24);
 	for (const name of ["testers", "affiliates"]) {
 		const doc = String(site.get(`${name}.html`));
 		assert.ok(
@@ -152,9 +153,7 @@ test("Netlify builds use the primary address and shared membership prices withou
 		const site = publicFiles(publicDetails({ ...env, URL }));
 		const page = String(site.get("index.html"));
 		assert.ok(page.includes(`rel="canonical" href="${URL}/"`));
-		assert.ok(
-			String(site.get("sitemap.xml")).includes(`<loc>${URL}/pricing.html`),
-		);
+		assert.ok(String(site.get("sitemap.xml")).includes(`<loc>${URL}/pricing`));
 		for (const plan of Object.values(offers)) {
 			assert.ok(page.includes(plan.price));
 			assert.ok(page.includes(`${plan.monthly / 60} hours of transcription`));
@@ -196,11 +195,9 @@ test("desktop setup never publishes an installer and only links an approved acco
 		])
 			assert.ok(guide.includes(label), label);
 		for (const name of ["mac", "windows"]) {
-			assert.equal(guide.includes(`href="/testers.html#${name}"`), !app);
+			assert.equal(guide.includes(`href="/testers#${name}"`), !app);
 			assert.ok(
-				String(files.get("index.html")).includes(
-					`href="/download.html#${name}"`,
-				),
+				String(files.get("index.html")).includes(`href="/download#${name}"`),
 			);
 			assert.ok(
 				String(files.get("testers.html")).includes(
@@ -252,7 +249,7 @@ test("desktop setup never publishes an installer and only links an approved acco
 		);
 		assert.match(
 			String(files.get("sitemap.xml")),
-			/vodloot\.com\/download\.html/,
+			/vodloot\.com\/download<\/loc>/,
 		);
 		assert.match(
 			String(files.get("billing.html")),
@@ -269,12 +266,91 @@ test("desktop setup never publishes an installer and only links an approved acco
 		for (const [filename, page] of files) {
 			assert.doesNotMatch(filename, /\.(dmg|exe|pkg|zip|app)$/i);
 			if (!filename.endsWith(".html")) continue;
-			assert.match(String(page), /href="\/download\.html"/);
+			assert.match(String(page), /href="\/download"/);
 			assert.doesNotMatch(
 				String(page),
 				/href="[^"]*\.(dmg|exe|zip|pkg)|checkout\.stripe/i,
 			);
 			if (!app) assert.doesNotMatch(String(page), /app\.vodloot\.com/);
 		}
+	}
+});
+
+test("public URLs agree across links, canonical, sharing and sitemap", () => {
+	const origin = "https://vodloot.com";
+	const site = publicFiles({
+		origin,
+		email: "support@vodloot.com",
+		reviewed: "2026-01-01",
+	});
+	const sitemap = String(site.get("sitemap.xml"));
+	const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((v) => v[1]);
+	const documents = [...site.keys()].filter(
+		(name) => name.endsWith(".html") && name !== "referral.html",
+	);
+	assert.equal(urls.length, documents.length);
+	assert.equal(new Set(urls).size, documents.length);
+	assert.ok(
+		String(site.get("robots.txt")).includes(`Sitemap: ${origin}/sitemap.xml`),
+	);
+	const titles = new Set<string>();
+	const descriptions = new Set<string>();
+	for (const name of documents) {
+		const html = String(site.get(name));
+		const path = name === "index.html" ? "/" : `/${name.slice(0, -5)}`;
+		const url = origin + path;
+		assert.ok(urls.includes(url), url);
+		assert.equal(html.match(/rel="canonical"/g)?.length, 1, name);
+		assert.ok(html.includes(`rel="canonical" href="${url}"`), name);
+		assert.ok(html.includes(`property="og:url" content="${url}"`), name);
+		assert.doesNotMatch(html, /href="\/[a-z-]+\.html(?:[?#"])/, name);
+		assert.equal(html.match(/<h1\b/g)?.length, 1, name);
+		const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+		const description = html.match(/name="description" content="([^"]+)"/)?.[1];
+		assert.ok(title && description, name);
+		assert.equal(title.match(/VODLoot/g)?.length, 1, title);
+		titles.add(title);
+		descriptions.add(description);
+	}
+	assert.equal(titles.size, documents.length);
+	assert.equal(descriptions.size, documents.length);
+	const home = String(site.get("index.html"));
+	const data = home.match(
+		/<script type="application\/ld\+json">([^<]+)<\/script>/,
+	);
+	assert.ok(data);
+	assert.deepEqual(JSON.parse(data[1]), {
+		"@context": "https://schema.org",
+		"@type": "WebSite",
+		name: "VODLoot",
+		url: `${origin}/`,
+	});
+	assert.match(home, /href="\/how-to-clip-a-vod"/);
+	const guide = String(site.get("how-to-clip-a-vod.html"));
+	assert.match(guide, /href="\/#sample"/);
+	assert.match(guide, /00:23 – 00:34/);
+	assert.ok(guide.includes(SAMPLE.split("\n")[3]));
+});
+
+test("branch and deploy previews have no indexing or discovery metadata", () => {
+	for (const CONTEXT of ["branch-deploy", "deploy-preview", "dev"]) {
+		const files = publicFiles(
+			publicDetails({
+				NETLIFY: "true",
+				CONTEXT,
+				URL: "https://vodloot.com",
+				VODLOOT_SUPPORT_EMAIL: "support@vodloot.com",
+				VODLOOT_POLICY_DATE: "2026-01-01",
+			}),
+		);
+		assert.ok(!files.has("sitemap.xml"));
+		for (const [path, html] of files)
+			if (path.endsWith(".html")) {
+				assert.match(String(html), /noindex,nofollow/);
+				assert.doesNotMatch(
+					String(html),
+					/rel="canonical"|application\/ld\+json|property="og:url"/,
+				);
+			}
 	}
 });
